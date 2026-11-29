@@ -1,4 +1,4 @@
-import type { AuditAction, EnrollmentChildStatus, EnrollmentRequestState, ImportRowProblem, ImportRowStatus, MemberRole, Weekday } from "@repo/shared";
+import type { AuditAction, EnrollmentChildStatus, EnrollmentRequestState, ImportRowProblem, ImportRowStatus, MemberRole, TeamRole, Weekday } from "@repo/shared";
 import type { ParseProblem } from "@repo/enrollment";
 import type {
   AcceptEnrollmentFieldError,
@@ -11,6 +11,7 @@ import type {
   MemberFieldError,
   MonthCommentError,
   SubscriptionFieldError,
+  TeamMemberFieldError,
 } from "@repo/shared/client";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -91,3 +92,7 @@ export const acceptFieldErrorKey = (code: AcceptEnrollmentFieldError): MessageKe
 export const enrollmentStateKey = (state: EnrollmentRequestState): MessageKey => `enrollments.${state}` as const;
 
 export const enrollmentEmptyKey = (state: EnrollmentRequestState): MessageKey => `enrollments.empty.${state}` as const;
+
+export const teamRoleKey = (role: TeamRole): MessageKey => `team.role.${role}` as const;
+
+export const teamFieldErrorKey = (code: TeamMemberFieldError): MessageKey => `teamForm.error.${code}` as const;

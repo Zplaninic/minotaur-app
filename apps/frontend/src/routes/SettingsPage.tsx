@@ -1,0 +1,30 @@
+import { Link, Outlet } from "@tanstack/react-router";
+import { useAbility } from "../api/auth";
+import { useMessages } from "../lib/messages";
+import styles from "./SettingsPage.module.css";
+
+// Admin settings: a list of sections beside the section that is open.
+export const SettingsPage = () => {
+  const { t } = useMessages();
+  const ability = useAbility();
+
+  if (!ability.can("read", "Team")) {
+    return <p role="alert">{t("auth.noAccess")}</p>;
+  }
+
+  return (
+    <div className={styles.page}>
+      <h1>{t("settings.title")}</h1>
+      <div className={styles.layout}>
+        <nav className={styles.sections} aria-label={t("settings.sections")}>
+          <Link to="/settings/team" className={styles.section} activeProps={{ "aria-current": "page" }}>
+            {t("settings.team")}
+          </Link>
+        </nav>
+        <div className={styles.content}>
+          <Outlet />
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,73 @@
+.form {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+}
+
+.kindRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.kindLegend {
+  padding: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-12);
+  cursor: pointer;
+}
+
+.kind input {
+  width: var(--space-4);
+  height: var(--space-4);
+  margin: 0;
+  accent-color: var(--color-green-dark);
+}
+
+.hint {
+  font-size: var(--text-sm);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-6);
+  border-top: var(--border-width) solid var(--color-green-dark-20);
+}
+
+.section:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.section h3 {
+  font-size: var(--text-lg);
+}
+
+.formError {
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-red-10);
+  border-left: var(--space-1) solid var(--color-red);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}

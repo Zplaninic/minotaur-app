@@ -1,4 +1,11 @@
-import { createRootRoute, createRoute, createRouter, Outlet, type RouterHistory } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  redirect,
+  type RouterHistory,
+} from "@tanstack/react-router";
 import { month } from "@repo/shared";
 import { z } from "zod";
 import { ActivityPage } from "./ActivityPage";
@@ -11,6 +18,8 @@ import { HomePage } from "./HomePage";
 import { LoginPage } from "./LoginPage";
 import { MembersPage } from "./MembersPage";
 import { NotFoundPage } from "./NotFoundPage";
+import { SettingsPage } from "./SettingsPage";
+import { SettingsTeamPage } from "./SettingsTeamPage";
 import { SubscriptionsPage } from "./SubscriptionsPage";
 
 const rootRoute = createRootRoute({
@@ -82,9 +91,40 @@ const attendanceRoute = createRoute({
   component: AttendancePage,
 });
 
+// Admin settings, one child route per section.
+const settingsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/settings",
+  component: SettingsPage,
+});
+
+const settingsIndexRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/team", replace: true });
+  },
+});
+
+const settingsTeamRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "team",
+  component: SettingsTeamPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  appRoute.addChildren([homeRoute, membersRoute, groupsRoute, groupRoute, attendanceRoute, subscriptionsRoute, enrollmentsRoute, activityRoute]),
+  appRoute.addChildren([
+    homeRoute,
+    membersRoute,
+    groupsRoute,
+    groupRoute,
+    attendanceRoute,
+    subscriptionsRoute,
+    enrollmentsRoute,
+    activityRoute,
+    settingsRoute.addChildren([settingsIndexRoute, settingsTeamRoute]),
+  ]),
 ]);
 
 export const createAppRouter = (history?: RouterHistory) =>

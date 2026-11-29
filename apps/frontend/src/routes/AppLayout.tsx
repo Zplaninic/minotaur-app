@@ -75,6 +75,11 @@ export const AppLayout = () => {
               {t("nav.activity")}
             </Link>
           ) : null}
+          {ability.can("read", "Team") ? (
+            <Link to="/settings" className={styles.link} activeProps={{ "aria-current": "page" }}>
+              {t("nav.settings")}
+            </Link>
+          ) : null}
           <div className={styles.account}>
             <LanguageSwitcher />
             <span className={styles.name}>{t("nav.loggedInAs", { name: `${me.data.name} ${me.data.surname}` })}</span>
