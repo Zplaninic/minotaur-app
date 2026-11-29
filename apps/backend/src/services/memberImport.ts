@@ -106,7 +106,7 @@ const guardianFor = async (
     return known;
   }
   const guardian = await tx.guardian.create({
-    data: { orgId, name: row.guardianName, email: row.guardianEmail ?? null },
+    data: { orgId, name: row.guardianName, email: row.guardianEmail ?? null, phone: row.guardianPhone ?? null },
     select: { id: true },
   });
   if (row.guardianEmail) {

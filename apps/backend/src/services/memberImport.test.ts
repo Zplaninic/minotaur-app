@@ -51,6 +51,14 @@ describe("importMembers", () => {
     expect(await prisma.auditEvent.count({ where: { action: "member_created" } })).toBe(1);
   });
 
+  it("saves the guardian's email and phone", async () => {
+    await run([child({ guardianPhone: "+385 91 123 4567" }), child({ name: "Ena", guardianEmail: undefined })]);
+    expect(await prisma.guardian.findMany({ orderBy: { id: "asc" }, select: { email: true, phone: true } })).toEqual([
+      { email: "iva@example.com", phone: "+385 91 123 4567" },
+      { email: null, phone: null },
+    ]);
+  });
+
   it("writes nothing on a dry run", async () => {
     const result = await run([child()], true);
     expect(result).toEqual({ imported: false, rows: [{ status: "create", problems: [] }] });
