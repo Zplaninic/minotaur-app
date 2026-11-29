@@ -12,8 +12,8 @@ vi.mock("../../api/client", () => ({ api: { fetch: vi.fn() } }));
 const fetchMock = vi.mocked(api.fetch);
 
 const csv = [
-  "Name\tSurname\tBirthday\tGuardian\tGuardian email\tName Guardian\tSupscription",
-  "Lovro\tGolub\t2.4.2016.\t\tiva@example.com\tIva Golub\tKids 2x",
+  "Name\tSurname\tBirthday\tGuardian\tGuardian email\tName Guardian\tSupscription\tGuardian phone",
+  "Lovro\tGolub\t2.4.2016.\t\tiva@example.com\tIva Golub\tKids 2x\t091 123 4567",
   "Ana\tHorvat\t12.3.1990.\t\t\t\t",
 ].join("\n");
 
@@ -57,6 +57,7 @@ describe("ImportMembers", () => {
 
     expect(await screen.findByText(t("membersImport.summary.create", { count: 1 }))).toBeInTheDocument();
     expect(screen.getByText(t("membersImport.status.duplicate"))).toBeInTheDocument();
+    expect(screen.getByText("091 123 4567")).toBeInTheDocument();
     expect(imports).toEqual([
       {
         dryRun: true,
@@ -67,6 +68,7 @@ describe("ImportMembers", () => {
             birthday: "2016-04-02",
             guardianName: "Iva Golub",
             guardianEmail: "iva@example.com",
+            guardianPhone: "091 123 4567",
             subscription: "Kids 2x",
           },
           { name: "Ana", surname: "Horvat", birthday: "1990-03-12" },

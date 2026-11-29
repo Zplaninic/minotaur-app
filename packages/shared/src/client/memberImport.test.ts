@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { importableMembers, readImportFile, toIsoBirthday } from "./memberImport.js";
 
-const header = "Name\tSurname\tBirthday\tGuardian\tGuardian email\tName Guardian\tSupscription";
+const header = "Name\tSurname\tBirthday\tGuardian\tGuardian email\tName Guardian\tSupscription\tGuardian phone";
 
 describe("toIsoBirthday", () => {
   it("reads Croatian and ISO dates", () => {
@@ -18,7 +18,7 @@ describe("toIsoBirthday", () => {
 describe("readImportFile", () => {
   it("maps the club's columns by header and ignores the Guardian column", () => {
     const file = readImportFile(
-      `${header}\nLovro\tGolub\t2.4.2016.\tyes\tIVA@example.com\tIva Golub\tKids 2x\n`,
+      `${header}\nLovro\tGolub\t2.4.2016.\tyes\tIVA@example.com\tIva Golub\tKids 2x\t091 123 4567\n`,
     );
     expect(file).toEqual({
       ok: true,
@@ -31,6 +31,7 @@ describe("readImportFile", () => {
             birthday: "2.4.2016.",
             guardianName: "Iva Golub",
             guardianEmail: "IVA@example.com",
+            guardianPhone: "091 123 4567",
             subscription: "Kids 2x",
           },
           errors: [],
@@ -40,6 +41,7 @@ describe("readImportFile", () => {
             birthday: "2016-04-02",
             guardianName: "Iva Golub",
             guardianEmail: "iva@example.com",
+            guardianPhone: "091 123 4567",
             subscription: "Kids 2x",
           },
         },
@@ -55,13 +57,24 @@ describe("readImportFile", () => {
   });
 
   it("reports invalid fields per row", () => {
-    const file = readImportFile(`${header}\n\tGolub\t31.13.2016\t\tiva@\t\t\n`);
-    expect(file.ok && file.lines[0]?.errors).toEqual(["name", "birthday", "guardianName", "guardianEmail"]);
+    const file = readImportFile(`${header}\n\tGolub\t31.13.2016\t\tiva@\t\t\tcall me\n`);
+    expect(file.ok && file.lines[0]?.errors).toEqual([
+      "name",
+      "birthday",
+      "guardianName",
+      "guardianEmail",
+      "guardianPhone",
+    ]);
     expect(file.ok && importableMembers(file.lines)).toEqual([]);
   });
 
   it("requires a guardian name when a guardian email is given", () => {
     const file = readImportFile(`${header}\nLovro\tGolub\t\t\tiva@example.com\t\t\n`);
+    expect(file.ok && file.lines[0]?.errors).toEqual(["guardianName"]);
+  });
+
+  it("requires a guardian name when a guardian phone is given", () => {
+    const file = readImportFile(`${header}\nLovro\tGolub\t\t\t\t\t\t091 123 4567\n`);
     expect(file.ok && file.lines[0]?.errors).toEqual(["guardianName"]);
   });
 

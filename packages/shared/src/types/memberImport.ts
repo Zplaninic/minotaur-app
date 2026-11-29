@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { birthday } from "./member.js";
-import { email, personName } from "./person.js";
+import { email, personName, phone } from "./person.js";
 import { MAX_SUBSCRIPTION_NAME_LENGTH } from "./subscription.js";
 
 export const MAX_IMPORT_ROWS = 500;
@@ -14,13 +14,14 @@ export const importMemberRow = z
     birthday: birthday.optional(),
     guardianName: personName.optional(),
     guardianEmail: email.optional(),
+    guardianPhone: phone.optional(),
     // A subscription's name, set on the member's current month.
     subscription: z.string().trim().min(1).max(MAX_SUBSCRIPTION_NAME_LENGTH).optional(),
   })
-  .refine((row) => row.guardianEmail === undefined || row.guardianName !== undefined, {
-    path: ["guardianName"],
-    message: "A guardian with an email needs a name",
-  });
+  .refine(
+    (row) => (row.guardianEmail === undefined && row.guardianPhone === undefined) || row.guardianName !== undefined,
+    { path: ["guardianName"], message: "A guardian with an email or a phone needs a name" },
+  );
 export type ImportMemberRow = z.infer<typeof importMemberRow>;
 
 // The members join the org of whoever is logged in.

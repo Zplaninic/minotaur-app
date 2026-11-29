@@ -5,9 +5,11 @@ import {
   type CreateMemberInput,
   type MemberResponse,
 } from "../types/member.js";
+import type { GuardianResponse, ListedGuardianResponse } from "../types/guardian.js";
 import { ageOn, toIsoDate } from "./age.js";
 
 // Form state for the add-member form: every field as the text the user typed.
+// An existing guardian carries its details too, so they can be edited.
 export type GuardianDraft = {
   key: string;
   kind: "new" | "existing";
@@ -68,6 +70,31 @@ export const newGuardianDraft = (key: string): GuardianDraft => ({
 
 const optional = (value: string): string | undefined => (value.trim() === "" ? undefined : value);
 
+const guardianDetails = (guardian: GuardianDraft) => ({
+  name: guardian.name,
+  surname: optional(guardian.surname),
+  email: optional(guardian.email),
+  phone: optional(guardian.phone),
+});
+
+// The draft of an existing guardian, with that guardian's details to edit.
+// Without a guardian the choice is cleared.
+export const withExistingGuardian = (draft: GuardianDraft, guardian: GuardianResponse | undefined): GuardianDraft => ({
+  ...draft,
+  kind: "existing",
+  guardianId: guardian?.id ?? "",
+  name: guardian?.name ?? "",
+  surname: guardian?.surname ?? "",
+  email: guardian?.email ?? "",
+  phone: guardian?.phone ?? "",
+});
+
+// The other members a guardian's details show for, besides the one being edited.
+export const otherMembersOfGuardian = (
+  guardian: ListedGuardianResponse,
+  memberId: string | undefined,
+): ListedGuardianResponse["members"] => guardian.members.filter((member) => member.id !== memberId);
+
 export const toCreateMemberInput = (draft: MemberDraft): CreateMemberInput => ({
   name: draft.name,
   surname: draft.surname,
@@ -77,14 +104,8 @@ export const toCreateMemberInput = (draft: MemberDraft): CreateMemberInput => ({
   phone: optional(draft.phone),
   guardians: draft.guardians.map((guardian) =>
     guardian.kind === "existing"
-      ? { kind: "existing", guardianId: guardian.guardianId }
-      : {
-          kind: "new",
-          name: guardian.name,
-          surname: optional(guardian.surname),
-          email: optional(guardian.email),
-          phone: optional(guardian.phone),
-        },
+      ? { kind: "existing", guardianId: guardian.guardianId, details: guardianDetails(guardian) }
+      : { kind: "new", ...guardianDetails(guardian) },
   ),
 });
 
@@ -119,7 +140,8 @@ export const validateMemberDraft = (
 
   if (!result.success) {
     for (const issue of result.error.issues) {
-      const key = issue.path.map(String).join(".");
+      // An existing guardian's fields sit under "details"; the form shows them like a new one's.
+      const key = issue.path.map(String).filter((part) => part !== "details").join(".");
       errors[key] ??= errorForPath(issue.path);
     }
   }
@@ -148,9 +170,5 @@ export const memberDraftFrom = (member: MemberResponse): MemberDraft => ({
   taxNumber: member.taxNumber ?? "",
   email: member.email ?? "",
   phone: member.phone ?? "",
-  guardians: member.guardians.map((guardian) => ({
-    ...newGuardianDraft(guardian.id),
-    kind: "existing",
-    guardianId: guardian.id,
-  })),
+  guardians: member.guardians.map((guardian) => withExistingGuardian(newGuardianDraft(guardian.id), guardian)),
 });

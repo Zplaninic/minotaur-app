@@ -1,0 +1,64 @@
+.page {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.page h1 {
+  font-size: var(--text-3xl);
+}
+
+/* The section list sits beside the content, and above it when the page gets
+   too narrow for both. */
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.sections {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.content {
+  display: grid;
+  flex: 999 1 32rem;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.section {
+  display: inline-flex;
+  flex: 1 1 8rem;
+  align-items: center;
+  min-height: var(--space-12);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) ease;
+}
+
+.section:hover {
+  background-color: var(--color-green-light-30);
+}
+
+.section[aria-current="page"] {
+  background-color: var(--color-green-dark);
+  color: var(--color-beige-10);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.header h2 {
+  font-size: var(--text-2xl);
+}

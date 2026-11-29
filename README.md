@@ -43,11 +43,12 @@ after every change to `packages/shared`.
 ## Run
 
 All at once: `pnpm dev` starts the database, then shared (build in watch
-mode), backend, frontend, and mobile in a 2x2 grid of panes.
+mode), backend, frontend, mobile, and mobile-web (the mobile app in a
+browser) in a grid of panes.
 
-- In iTerm: a new tab in the current window, split into the four panes.
+- In iTerm: a new tab in the current window, split into the five panes.
   Stop a service with Ctrl+C in its pane.
-- Elsewhere: one tmux session (`brew install tmux`) with the four panes.
+- Elsewhere: one tmux session (`brew install tmux`) with the five panes.
   Running `pnpm dev` again reattaches; `pnpm dev:stop` stops every server.
 
 Or one at a time:
@@ -57,6 +58,18 @@ pnpm --filter @repo/backend dev     # API on http://127.0.0.1:3000
 pnpm --filter @repo/frontend dev    # web app on http://localhost:5173
 pnpm --filter @repo/mobile dev      # Expo dev server
 ```
+
+The mobile app in a browser, for a quick look without a phone or simulator:
+
+```sh
+pnpm --filter @repo/mobile dev:web  # http://localhost:8082
+```
+
+`pnpm dev` starts it too. The backend sends no CORS headers, so this dev
+server forwards the app's `/api` requests to the backend (`metro.config.js`).
+The browser build keeps the login in memory only, so reloading the page logs
+out. Native behaviour (safe areas, keyboard, pickers, tap-to-call) still needs
+a simulator or a phone.
 
 ### Another database
 

@@ -5,6 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "dev": "expo start",
+    "dev:web": "./scripts/dev-web.sh",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint app src",
     "test": "jest"

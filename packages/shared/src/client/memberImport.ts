@@ -21,6 +21,7 @@ export const IMPORT_FIELDS: readonly ImportField[] = [
   "birthday",
   "guardianName",
   "guardianEmail",
+  "guardianPhone",
   "subscription",
 ];
 
@@ -33,6 +34,7 @@ const HEADERS: Record<ImportField, readonly string[]> = {
   birthday: ["birthday"],
   guardianName: ["nameguardian", "guardianname"],
   guardianEmail: ["guardianemail", "emailguardian"],
+  guardianPhone: ["guardianphone", "phoneguardian"],
   subscription: ["subscription", "supscription"],
 };
 
@@ -75,6 +77,7 @@ const toLine = (row: number, cells: Record<ImportField, string>): ImportLine => 
     birthday: optional(cells.birthday) && toIsoBirthday(cells.birthday),
     guardianName: optional(cells.guardianName),
     guardianEmail: optional(cells.guardianEmail),
+    guardianPhone: optional(cells.guardianPhone),
     subscription: optional(cells.subscription),
   });
   if (result.success) {
@@ -119,6 +122,7 @@ export const readImportFile = (text: string): ImportFile => {
       birthday: cell("birthday"),
       guardianName: cell("guardianName"),
       guardianEmail: cell("guardianEmail"),
+      guardianPhone: cell("guardianPhone"),
       subscription: cell("subscription"),
     };
     return [toLine(index + 2, cells)];

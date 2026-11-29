@@ -1,9 +1,23 @@
-import { errorResponse, importMembersResponse, listMembersResponse, memberResponse } from "@repo/shared";
+import {
+  errorResponse,
+  importMembersResponse,
+  listMembersResponse,
+  memberHistoryResponse,
+  memberResponse,
+} from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createOrg, loggedInAs, resetDb } from "../../test/db.js";
+import { createLoginMember, createOrg, loggedInAs, resetDb } from "../../test/db.js";
 import { buildServer } from "../server.js";
+import {
+  addTrainingSession,
+  markAttendance,
+  setMonthComment,
+  setMonthPaid,
+  setMonthSubscription,
+} from "../services/attendance.js";
 import { systemActor } from "../services/audit.js";
+import { addGroupMember, archiveGroup, createGroup } from "../services/groups.js";
 import { createSubscription } from "../services/subscriptions.js";
 
 let app: FastifyInstance;
@@ -324,5 +338,84 @@ describe("POST /members/import", () => {
 
   it("answers 401 when logged out", async () => {
     expect((await app.inject({ method: "POST", url: "/members/import", payload: {} })).statusCode).toBe(401);
+  });
+});
+
+describe("GET /members/:id/history", () => {
+  const TODAY = "2026-11-16";
+  const history = (id: string, as = headers) => app.inject({ method: "GET", url: `/members/${id}/history`, headers: as });
+
+  it("lists the member's groups and months with subscription, payment and attendance", async () => {
+    const actor = systemActor(Number(orgId));
+    const owner = await createLoginMember(app.db, orgId, "trainer", "owner@example.com");
+    const group = await createGroup(app.db, actor, {
+      ownerId: String(owner.memberId),
+      days: ["monday"],
+      from: "18:00",
+      to: "19:00",
+      ageFrom: 7,
+      ageTo: null,
+      maxMembers: null,
+    });
+    const member = memberResponse.parse((await post(body())).json());
+    await addGroupMember(app.db, actor, group.id, member.id, TODAY);
+    const first = await addTrainingSession(app.db, actor, group.id, "2026-11-02", TODAY);
+    await addTrainingSession(app.db, actor, group.id, "2026-11-09", TODAY);
+    await markAttendance(app.db, actor, { groupId: group.id, sessionId: first.id, memberId: member.id }, TODAY);
+    const subscription = await createSubscription(app.db, actor, { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 });
+    const target = { groupId: group.id, month: "2026-11", memberId: member.id };
+    await setMonthSubscription(app.db, actor, target, subscription.id);
+    await setMonthPaid(app.db, actor, target, true);
+    await setMonthComment(app.db, actor, target, "Borrowed shoes");
+
+    const response = await history(member.id);
+    expect(response.statusCode).toBe(200);
+    const historyGroup = {
+      id: group.id,
+      owner: { id: String(owner.memberId), name: "Test", surname: "trainer" },
+      days: ["monday"],
+      from: "18:00",
+      to: "19:00",
+      ageFrom: 7,
+      ageTo: null,
+      archived: false,
+    };
+    expect(memberHistoryResponse.parse(response.json())).toEqual({
+      groups: [historyGroup],
+      months: [
+        {
+          month: "2026-11",
+          subscription: { id: subscription.id, name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
+          paid: true,
+          comment: "Borrowed shoes",
+          groups: [{ group: historyGroup, sessions: 2, attended: 1 }],
+        },
+      ],
+    });
+
+    // An archived group leaves the current groups but stays in the months.
+    await archiveGroup(app.db, actor, group.id, new Date());
+    const after = memberHistoryResponse.parse((await history(member.id)).json());
+    expect(after.groups).toEqual([]);
+    expect(after.months[0]?.groups[0]?.group.archived).toBe(true);
+  });
+
+  it("is empty for a member who was never on a roster", async () => {
+    const member = memberResponse.parse((await post(body())).json());
+    expect(memberHistoryResponse.parse((await history(member.id)).json())).toEqual({ groups: [], months: [] });
+  });
+
+  it("answers NOT_FOUND for an unknown member or one of another club", async () => {
+    const otherOrg = await createOrg(app.db, "Other club");
+    const other = await createLoginMember(app.db, otherOrg, "child", "other@example.com");
+    for (const id of ["999999", "abc", String(other.memberId)]) {
+      const response = await history(id);
+      expect(response.statusCode).toBe(404);
+      expect(errorResponse.parse(response.json()).code).toBe("NOT_FOUND");
+    }
+  });
+
+  it("answers UNAUTHORIZED without a session", async () => {
+    expect((await history("1", { authorization: "" })).statusCode).toBe(401);
   });
 });

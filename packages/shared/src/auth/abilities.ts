@@ -2,7 +2,7 @@ import { AbilityBuilder, createMongoAbility, type MongoAbility } from "@casl/abi
 import type { MemberRole } from "../types/member.js";
 
 export type Action = "manage" | "read" | "create" | "update" | "delete";
-export type Subject = "Guardian" | "Member" | "Group" | "Attendance" | "Subscription" | "AuditEvent" | "EnrollmentRequest" | "all";
+export type Subject = "Guardian" | "Member" | "Group" | "Attendance" | "Subscription" | "AuditEvent" | "EnrollmentRequest" | "Team" | "all";
 export type AppAbility = MongoAbility<[Action, Subject]>;
 
 export type AbilityUser = { memberId: string; role: MemberRole };
@@ -26,6 +26,8 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       cannot("manage", "AuditEvent");
       // Enrollment requests hold parents' and children's contact data; admins only.
       cannot("manage", "EnrollmentRequest");
+      // Who can log in, and with which role, is for admins only.
+      cannot("manage", "Team");
       break;
     case "member":
     case "child":

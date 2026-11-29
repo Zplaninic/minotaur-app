@@ -191,6 +191,53 @@ describe("updateMember", () => {
     expect(await prisma.guardian.count()).toBe(2);
   });
 
+  it("saves an existing guardian's edited details, for every member they are guardian of", async () => {
+    const guardianId = await createGuardian(prisma, orgId, "Iva", "Horvat");
+    const child = adult({ birthday: "2016-04-02", guardians: [{ kind: "existing", guardianId }] });
+    const first = await createMember(prisma, actor, child, today);
+    const sibling = await createMember(prisma, actor, { ...child, name: "Mia" }, today);
+    await prisma.auditEvent.deleteMany();
+
+    const details = { name: "Ivana", email: "ivana@example.com", phone: "091 123 4567" };
+    const updated = await updateMember(
+      prisma,
+      actor,
+      first.id,
+      { ...edit, birthday: "2016-04-02", guardians: [{ kind: "existing", guardianId, details }] },
+      today,
+    );
+    const saved = { id: guardianId, name: "Ivana", surname: null, email: "ivana@example.com", phone: "091 123 4567" };
+    expect(updated.guardians).toEqual([saved]);
+    expect((await getMember(prisma, actor.orgId, sibling.id)).guardians).toEqual([saved]);
+    expect(await prisma.guardian.count()).toBe(1);
+    // The log marks the change without the personal values.
+    expect(await prisma.auditEvent.findMany({ select: { action: true, changes: true } })).toEqual([
+      { action: "member_updated", changes: { guardians: { changed: true } } },
+    ]);
+  });
+
+  it("leaves an existing guardian as it is without details, and logs nothing", async () => {
+    const guardianId = await createGuardian(prisma, orgId, "Iva", "Horvat");
+    const guardians = [{ kind: "existing" as const, guardianId }];
+    const created = await createMember(prisma, actor, adult({ birthday: "2016-04-02", guardians }), today);
+    await prisma.auditEvent.deleteMany();
+
+    const updated = await updateMember(prisma, actor, created.id, { ...edit, birthday: "2016-04-02", guardians }, today);
+    expect(updated.guardians).toMatchObject([{ name: "Iva", surname: "Horvat" }]);
+    expect(await prisma.auditEvent.count()).toBe(0);
+  });
+
+  it("does not edit a guardian of another club", async () => {
+    const otherOrg = await createOrg(prisma, "Other club");
+    const guardianId = await createGuardian(prisma, otherOrg, "Iva", "Horvat");
+    const created = await createMember(prisma, actor, adult(), today);
+    const guardians = [{ kind: "existing" as const, guardianId, details: { name: "Changed" } }];
+    await expect(updateMember(prisma, actor, created.id, { ...edit, guardians }, today)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    expect(await prisma.guardian.findFirst({ select: { name: true } })).toEqual({ name: "Iva" });
+  });
+
   it("keeps at least one guardian for a member under 18", async () => {
     const guardianId = await createGuardian(prisma, orgId);
     const created = await createMember(

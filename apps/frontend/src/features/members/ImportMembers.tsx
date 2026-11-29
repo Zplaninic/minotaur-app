@@ -175,6 +175,7 @@ export const ImportMembers = ({ onClose }: ImportMembersProps) => {
                       <td>
                         {line.cells.guardianName}
                         {line.cells.guardianEmail ? <div className={styles.secondary}>{line.cells.guardianEmail}</div> : null}
+                        {line.cells.guardianPhone ? <div className={styles.secondary}>{line.cells.guardianPhone}</div> : null}
                       </td>
                       <td>{line.cells.subscription}</td>
                       <td>

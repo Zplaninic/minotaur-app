@@ -8,19 +8,19 @@ import { bodyLineHeight, colors, fonts, fontSizes, minTouchSize, radii, shadows,
 type MemberRowProps = {
   member: MemberResponse;
   // Without it the row cannot be tapped.
-  onEdit?: (() => void) | undefined;
+  onOpen?: (() => void) | undefined;
 };
 
-// Read by screen readers as one item; with onEdit, a tap opens the edit form.
-export const MemberRow = ({ member, onEdit }: MemberRowProps) => {
+// Read by screen readers as one item; with onOpen, a tap opens the member.
+export const MemberRow = ({ member, onOpen }: MemberRowProps) => {
   const { t } = useMessages();
   return (
     <Pressable
-      onPress={onEdit}
-      disabled={!onEdit}
+      onPress={onOpen}
+      disabled={!onOpen}
       accessible
-      accessibilityRole={onEdit ? "button" : undefined}
-      accessibilityHint={onEdit ? t("members.editLabel", { name: formatPersonName(member) }) : undefined}
+      accessibilityRole={onOpen ? "button" : undefined}
+      accessibilityHint={onOpen ? t("members.openLabel", { name: formatPersonName(member) }) : undefined}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
       <View style={styles.nameLine}>

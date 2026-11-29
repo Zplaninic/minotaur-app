@@ -49,7 +49,15 @@ beforeEach(() => {
       return undefined;
     }
     if (path === "/guardians") {
-      return { items: ana.guardians };
+      return {
+        items: ana.guardians.map((guardian) => ({
+          ...guardian,
+          members: [
+            { id: "1", name: "Ana", surname: "Horvat" },
+            { id: "5", name: "Luka", surname: "Horvat" },
+          ],
+        })),
+      };
     }
     if (path === "/members/1" && init?.method === "PUT") {
       putBody = JSON.parse(String(init.body));
@@ -74,6 +82,9 @@ describe("EditMemberScreen", () => {
     await renderScreen();
     const name = await screen.findByDisplayValue("Ana");
     await fireEvent.changeText(name, "Anamarija");
+    // The linked guardian's details are there to edit, with who else they show for.
+    expect(await screen.findByText(t("memberForm.guardianShared", { names: "Luka Horvat" }))).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByDisplayValue("+385 91 123 4567"), "091 000 1111");
     await fireEvent.press(screen.getByRole("button", { name: t("memberForm.saveChanges") }));
 
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
@@ -81,7 +92,9 @@ describe("EditMemberScreen", () => {
       name: "Anamarija",
       surname: "Horvat",
       birthday: "2014-03-12",
-      guardians: [{ kind: "existing", guardianId: "1" }],
+      guardians: [
+        { kind: "existing", guardianId: "1", details: { name: "Iva", surname: "Horvat", phone: "091 000 1111" } },
+      ],
     });
   });
 

@@ -4,7 +4,9 @@ import {
   emptyMemberDraft,
   memberDraftFrom,
   newGuardianDraft,
+  otherMembersOfGuardian,
   validateMemberDraft,
+  withExistingGuardian,
   type MemberDraft,
 } from "./memberDraft.js";
 
@@ -78,10 +80,44 @@ describe("validateMemberDraft", () => {
     });
   });
 
-  it("sends an existing guardian by id only", () => {
-    const guardian = { ...newGuardianDraft("a"), kind: "existing" as const, guardianId: "3", name: "ignored" };
+  it("sends an existing guardian with its edited details", () => {
+    const picked = { id: "3", name: "Maja", surname: "Golub", email: "maja@example.com", phone: null };
+    const guardian = { ...withExistingGuardian(newGuardianDraft("a"), picked), surname: "", phone: "091 123 4567" };
     const result = validateMemberDraft({ ...adult, guardians: [guardian] }, today);
-    expect(result.ok && result.body.guardians).toEqual([{ kind: "existing", guardianId: "3" }]);
+    expect(result.ok && result.body.guardians).toEqual([
+      { kind: "existing", guardianId: "3", details: { name: "Maja", email: "maja@example.com", phone: "091 123 4567" } },
+    ]);
+  });
+
+  it("reports an existing guardian's invalid details like a new guardian's", () => {
+    const picked = { id: "3", name: "Maja", surname: null, email: null, phone: null };
+    const guardian = { ...withExistingGuardian(newGuardianDraft("a"), picked), name: "", email: "maja@" };
+    expect(validateMemberDraft({ ...adult, guardians: [guardian] }, today)).toEqual({
+      ok: false,
+      errors: { "guardians.0.name": "name", "guardians.0.email": "email" },
+    });
+  });
+
+  it("clears the choice and the details when no guardian is picked", () => {
+    const picked = { id: "3", name: "Maja", surname: "Golub", email: null, phone: null };
+    const guardian = withExistingGuardian(withExistingGuardian(newGuardianDraft("a"), picked), undefined);
+    expect(guardian).toMatchObject({ kind: "existing", guardianId: "", name: "", surname: "" });
+  });
+
+  it("lists the other members of a guardian", () => {
+    const guardian = {
+      id: "3",
+      name: "Maja",
+      surname: "Golub",
+      email: null,
+      phone: null,
+      members: [
+        { id: "7", name: "Lovro", surname: "Golub" },
+        { id: "8", name: "Mia", surname: "Golub" },
+      ],
+    };
+    expect(otherMembersOfGuardian(guardian, "7")).toEqual([{ id: "8", name: "Mia", surname: "Golub" }]);
+    expect(otherMembersOfGuardian(guardian, undefined)).toHaveLength(2);
   });
 
   it("accepts a new guardian without a surname", () => {
@@ -109,7 +145,9 @@ describe("editing a member", () => {
   it("starts the draft from the member, with its guardians as existing ones", () => {
     const draft = memberDraftFrom(member);
     expect(draft).toMatchObject({ name: "Lovro", taxNumber: "", email: "", phone: "+385 91 000 0000" });
-    expect(draft.guardians).toMatchObject([{ kind: "existing", guardianId: "3" }]);
+    expect(draft.guardians).toMatchObject([
+      { kind: "existing", guardianId: "3", name: "Maja", surname: "Golub", email: "", phone: "" },
+    ]);
   });
 
   it("turns the unchanged draft into an update body", () => {
@@ -122,7 +160,7 @@ describe("editing a member", () => {
       surname: "Golub",
       birthday: "2016-04-02",
       phone: "+385 91 000 0000",
-      guardians: [{ kind: "existing", guardianId: "3" }],
+      guardians: [{ kind: "existing", guardianId: "3", details: { name: "Maja", surname: "Golub" } }],
     });
   });
 });

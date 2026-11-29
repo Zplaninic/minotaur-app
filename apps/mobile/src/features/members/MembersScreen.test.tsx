@@ -120,11 +120,11 @@ describe("MembersScreen", () => {
     expect(await screen.findByText("Ana Horvat")).toBeOnTheScreen();
   });
 
-  it("opens a member's edit screen on tap", async () => {
+  it("opens a member on tap", async () => {
     membersAnswer(async () => ({ items: [ana], page: 1, pageSize: 20, total: 1 }));
     await renderScreen();
     await fireEvent.press(await screen.findByText("Ana Horvat"));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/members/[id]/edit", params: { id: "1" } });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/members/[id]", params: { id: "1" } });
   });
 
   it("opens the add-member screen", async () => {

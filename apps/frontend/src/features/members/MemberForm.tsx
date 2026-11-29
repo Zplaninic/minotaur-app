@@ -177,6 +177,7 @@ export const MemberForm = ({ member, onCancel, onSaved }: MemberFormProps) => {
             errorFor={(field) => fieldError(`guardians.${index}.${field}`)}
             existingGuardians={guardians.data?.items}
             existingState={guardiansState}
+            memberId={member?.id}
           />
         ))}
         <FieldMessage id="guardians-error" error={fieldError("guardians")} />

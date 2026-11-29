@@ -4,6 +4,7 @@ import {
   importMembersResponse,
   listMembersQuery,
   listMembersResponse,
+  memberHistoryResponse,
   memberParams,
   memberResponse,
   setMemberNewBody,
@@ -15,6 +16,7 @@ import { z } from "zod";
 import { config } from "../config.js";
 import { AppError } from "../errors.js";
 import { isoDateIn } from "../services/dates.js";
+import { getMemberHistory } from "../services/memberHistory.js";
 import { importMembers } from "../services/memberImport.js";
 import {
   archiveMember,
@@ -53,8 +55,12 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
   routes.post(
     "/",
     {
-      // A new member may bring new guardians, so both abilities are needed.
-      onRequest: [app.requireAbility("create", "Member"), app.requireAbility("create", "Guardian")],
+      // A new member may bring new guardians and edit the details of existing ones.
+      onRequest: [
+        app.requireAbility("create", "Member"),
+        app.requireAbility("create", "Guardian"),
+        app.requireAbility("update", "Guardian"),
+      ],
       schema: {
         body: createMemberBody,
         response: { 201: memberResponse, ...guardedErrorResponses(400, 404, 409) },
@@ -93,11 +99,28 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
     async (request) => getMember(app.db, orgIdOf(request), request.params.id),
   );
 
+  routes.get(
+    "/:id/history",
+    {
+      // Subscriptions, payments and comments per month: what the attendance sheets show.
+      onRequest: [app.requireAbility("read", "Member"), app.requireAbility("read", "Attendance")],
+      schema: {
+        params: memberParams,
+        response: { 200: memberHistoryResponse, ...guardedErrorResponses(404) },
+      },
+    },
+    async (request) => getMemberHistory(app.db, orgIdOf(request), request.params.id),
+  );
+
   routes.put(
     "/:id",
     {
-      // The edit may bring new guardians, so both abilities are needed.
-      onRequest: [app.requireAbility("update", "Member"), app.requireAbility("create", "Guardian")],
+      // The edit may bring new guardians and edit the details of existing ones.
+      onRequest: [
+        app.requireAbility("update", "Member"),
+        app.requireAbility("create", "Guardian"),
+        app.requireAbility("update", "Guardian"),
+      ],
       schema: {
         params: memberParams,
         body: updateMemberBody,

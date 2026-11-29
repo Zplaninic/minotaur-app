@@ -27,11 +27,24 @@ export const toGuardianResponse = (guardian: GuardianRow): GuardianResponse => (
 });
 
 // Only guardians of at least one active member: the ones worth picking again.
+// Each comes with those members, so a form can say who else an edit shows for.
 export const listGuardians = async (db: Db, orgId: number): Promise<ListGuardiansResponse> => {
   const guardians = await db.guardian.findMany({
     where: { orgId, members: { some: { member: { deletedAt: null } } } },
-    select: guardianSelect,
+    select: {
+      ...guardianSelect,
+      members: {
+        where: { member: { deletedAt: null } },
+        select: { member: { select: { id: true, name: true, surname: true } } },
+        orderBy: [{ member: { name: "asc" } }, { member: { surname: "asc" } }, { memberId: "asc" }],
+      },
+    },
     orderBy: [{ name: "asc" }, { surname: "asc" }, { id: "asc" }],
   });
-  return { items: guardians.map(toGuardianResponse) };
+  return {
+    items: guardians.map((guardian) => ({
+      ...toGuardianResponse(guardian),
+      members: guardian.members.map(({ member }) => ({ ...member, id: toApiId(member.id) })),
+    })),
+  };
 };
