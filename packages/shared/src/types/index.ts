@@ -7,6 +7,7 @@ export * from "./enrollmentRequest.js";
 export * from "./group.js";
 export * from "./guardian.js";
 export * from "./member.js";
+export * from "./memberHistory.js";
 export * from "./memberImport.js";
 export * from "./org.js";
 export * from "./payment.js";

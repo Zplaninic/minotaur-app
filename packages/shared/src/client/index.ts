@@ -12,6 +12,7 @@ export * from "./groupDraft.js";
 export * from "./groups.js";
 export * from "./guardians.js";
 export * from "./memberDraft.js";
+export * from "./memberHistory.js";
 export * from "./memberImport.js";
 export * from "./members.js";
 export * from "./monthCommentDraft.js";

@@ -25,8 +25,11 @@ export const birthday = z.iso
 // Croatian OIB format: 11 digits. The checksum is not verified.
 export const taxNumber = z.string().trim().regex(/^\d{11}$/);
 
+// details replace an existing guardian's fields: a missing surname, email or
+// phone is cleared. The guardian is one record, so this shows for every member
+// they are guardian of.
 export const memberGuardianInput = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("existing"), guardianId: id }),
+  z.object({ kind: z.literal("existing"), guardianId: id, details: createGuardianBody.optional() }),
   createGuardianBody.extend({ kind: z.literal("new") }),
 ]);
 export type MemberGuardianInput = z.infer<typeof memberGuardianInput>;

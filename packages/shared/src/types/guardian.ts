@@ -19,7 +19,13 @@ export const guardianResponse = z.object({
 });
 export type GuardianResponse = z.infer<typeof guardianResponse>;
 
+// A guardian in the guardians list, with the active members they are guardian of.
+export const listedGuardianResponse = guardianResponse.extend({
+  members: z.array(z.object({ id, name: z.string(), surname: z.string() })),
+});
+export type ListedGuardianResponse = z.infer<typeof listedGuardianResponse>;
+
 export const listGuardiansResponse = z.object({
-  items: z.array(guardianResponse),
+  items: z.array(listedGuardianResponse),
 });
 export type ListGuardiansResponse = z.infer<typeof listGuardiansResponse>;
