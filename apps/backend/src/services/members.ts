@@ -39,7 +39,9 @@ const memberSelect = {
 
 type MemberRow = Prisma.MemberGetPayload<{ select: typeof memberSelect }>;
 
-type ResolvedGuardian = { kind: "existing"; id: number } | ({ kind: "new" } & CreateGuardianBody);
+type ResolvedGuardian =
+  | { kind: "existing"; id: number; details: CreateGuardianBody | undefined }
+  | ({ kind: "new" } & CreateGuardianBody);
 
 // Age in whole years. Both dates are YYYY-MM-DD; today is the day at the gym.
 // The MM-DD parts sort like the days of the year they stand for.
@@ -130,7 +132,7 @@ const requireValidBirthday = (
 const resolveGuardians = (guardians: readonly MemberGuardianInput[]): ResolvedGuardian[] =>
   guardians.map((guardian) =>
     guardian.kind === "existing"
-      ? { kind: "existing", id: requireDbId(guardian.guardianId, "Guardian not found") }
+      ? { kind: "existing", id: requireDbId(guardian.guardianId, "Guardian not found"), details: guardian.details }
       : guardian,
   );
 
@@ -145,7 +147,15 @@ const requireExistingGuardians = async (
   }
 };
 
-// Creates the new guardians and links every guardian to the member.
+const guardianData = (guardian: CreateGuardianBody) => ({
+  name: guardian.name,
+  surname: guardian.surname ?? null,
+  email: guardian.email ?? null,
+  phone: guardian.phone ?? null,
+});
+
+// Creates the new guardians, saves the edited details of existing ones, and
+// links every guardian to the member.
 const linkGuardians = async (
   db: DbClient,
   orgId: number,
@@ -153,21 +163,13 @@ const linkGuardians = async (
   guardians: readonly ResolvedGuardian[],
 ): Promise<void> => {
   for (const guardian of guardians) {
+    if (guardian.kind === "existing" && guardian.details) {
+      await db.guardian.update({ where: { id: guardian.id, orgId }, data: guardianData(guardian.details) });
+    }
     const guardianId =
       guardian.kind === "existing"
         ? guardian.id
-        : (
-            await db.guardian.create({
-              data: {
-                orgId,
-                name: guardian.name,
-                surname: guardian.surname ?? null,
-                email: guardian.email ?? null,
-                phone: guardian.phone ?? null,
-              },
-              select: { id: true },
-            })
-          ).id;
+        : (await db.guardian.create({ data: { orgId, ...guardianData(guardian) }, select: { id: true } })).id;
     await db.memberGuardian.create({ data: { memberId, guardianId } });
   }
 };
@@ -226,7 +228,7 @@ const editableSelect = {
   taxNumber: true,
   email: true,
   phone: true,
-  guardians: { select: { guardianId: true } },
+  guardians: { select: { guardian: { select: guardianSelect } } },
 } satisfies Prisma.MemberSelect;
 
 // Every editable field is personal, so the log only marks which ones changed.
@@ -239,7 +241,8 @@ const editableFieldsOf = (member: Prisma.MemberGetPayload<{ select: typeof edita
   taxNumber: member.taxNumber,
   email: member.email,
   phone: member.phone,
-  guardians: member.guardians.map((link) => String(link.guardianId)).toSorted(),
+  // Which guardians, and their details: an edit of either counts as a change.
+  guardians: member.guardians.map(({ guardian }) => JSON.stringify(Object.values(toGuardianResponse(guardian)))).toSorted(),
 });
 
 export const updateMember = async (

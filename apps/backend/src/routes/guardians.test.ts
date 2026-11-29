@@ -33,10 +33,9 @@ describe("GET /guardians", () => {
     await createGuardian(app.db, orgId, "Nitko", "Nevezan");
     const response = await app.inject({ method: "GET", url: "/guardians", headers });
     expect(response.statusCode).toBe(200);
-    expect(listGuardiansResponse.parse(response.json()).items.map((guardian) => guardian.name)).toEqual([
-      "Iva",
-      "Ivan",
-    ]);
+    const { items } = listGuardiansResponse.parse(response.json());
+    expect(items.map((guardian) => guardian.name)).toEqual(["Iva", "Ivan"]);
+    expect(items[0]?.members).toEqual([{ id: String(memberId), name: "Test", surname: "admin" }]);
   });
 
   it("answers UNAUTHORIZED without a session", async () => {
