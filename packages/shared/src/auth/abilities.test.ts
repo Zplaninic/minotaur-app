@@ -57,6 +57,19 @@ describe("defineAbilityFor", () => {
     }
   });
 
+  it("lets an admin manage the team", () => {
+    const ability = defineAbilityFor({ memberId: "1", role: "admin" });
+    expect(ability.can("read", "Team")).toBe(true);
+    expect(ability.can("create", "Team")).toBe(true);
+  });
+
+  it("gives a trainer no access to the team", () => {
+    const ability = defineAbilityFor({ memberId: "1", role: "trainer" });
+    for (const action of ["read", "create", "update", "delete"] as const) {
+      expect(ability.can(action, "Team")).toBe(false);
+    }
+  });
+
   it.each(["admin", "trainer"] as const)("lets %s keep attendance in every group", (role) => {
     const ability = defineAbilityFor({ memberId: "1", role });
     for (const action of ["read", "create", "update", "delete"] as const) {

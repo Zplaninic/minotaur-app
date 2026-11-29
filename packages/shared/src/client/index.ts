@@ -17,4 +17,6 @@ export * from "./members.js";
 export * from "./monthCommentDraft.js";
 export * from "./subscriptionDraft.js";
 export * from "./subscriptions.js";
+export * from "./team.js";
+export * from "./teamMemberDraft.js";
 export * from "./timeOfDay.js";
