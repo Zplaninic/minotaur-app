@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Starts the database and every dev server in a 2x2 grid of panes:
+# Starts the database and every dev server in a grid of panes:
 #   shared   | backend
-#   frontend | mobile
-# - in iTerm: a new tab in the current window, split into four panes
-# - elsewhere: a tmux session with four panes; running the script again
+#   frontend | mobile | mobile-web
+# mobile-web is the mobile app in a browser, on http://localhost:8082.
+# - in iTerm: a new tab in the current window, split into the five panes
+# - elsewhere: a tmux session with the five panes; running the script again
 #   reattaches instead of starting a second one
 set -euo pipefail
 
@@ -18,13 +19,23 @@ if [ -n "${DATABASE_URL:-}" ]; then
   SESSION=minotaur-prod
 fi
 
+# The command that starts a pane's service.
+service_command() {
+  if [ "$1" = "mobile-web" ]; then
+    echo "pnpm --filter @repo/mobile dev:web"
+  else
+    echo "pnpm --filter @repo/$1 dev"
+  fi
+}
+
 # Runs inside one iTerm pane: titles the pane, then starts its service.
 # The title is set after the shell's own auto-title (oh-my-zsh) has run.
 if [ "${1:-}" = "--pane" ]; then
   service="$2"
   printf '\033]0;%s\007' "$service"
   cd "$ROOT"
-  exec pnpm --filter "@repo/$service" dev
+  # shellcheck disable=SC2046 # the command is split into words on purpose
+  exec $(service_command "$service")
 fi
 
 docker compose -f "$ROOT/docker-compose.yml" up -d --wait
@@ -50,12 +61,14 @@ on run argv
       tell topLeft to set topRight to (split vertically with default profile)
       tell topLeft to set bottomLeft to (split horizontally with default profile)
       tell topRight to set bottomRight to (split horizontally with default profile)
+      tell bottomRight to set bottomFarRight to (split vertically with default profile)
     end tell
   end tell
   my start(topLeft, root, envPrefix, "shared")
   my start(topRight, root, envPrefix, "backend")
   my start(bottomLeft, root, envPrefix, "frontend")
   my start(bottomRight, root, envPrefix, "mobile")
+  my start(bottomFarRight, root, envPrefix, "mobile-web")
 end run
 APPLESCRIPT
   exit 0
@@ -68,15 +81,16 @@ if ! tmux has-session -t "$SESSION" 2>/dev/null; then
   tmux split-window -t "$SESSION" -h -c "$ROOT"
   tmux split-window -t "$SESSION:0.0" -v -c "$ROOT"
   tmux split-window -t "$SESSION:0.2" -v -c "$ROOT"
+  tmux split-window -t "$SESSION:0.3" -h -c "$ROOT"
   tmux select-layout -t "$SESSION" tiled
   # Each pane shows its service name in its top border; the servers may not rename it.
   tmux set-option -w -t "$SESSION" pane-border-status top
   tmux set-option -w -t "$SESSION" pane-border-format " #{pane_title} "
   tmux set-option -w -t "$SESSION" allow-set-title off
   pane=0
-  for service in shared backend frontend mobile; do
+  for service in shared backend frontend mobile mobile-web; do
     tmux select-pane -t "$SESSION:0.$pane" -T "$service"
-    tmux send-keys -t "$SESSION:0.$pane" "${ENV_PREFIX}pnpm --filter @repo/$service dev" C-m
+    tmux send-keys -t "$SESSION:0.$pane" "${ENV_PREFIX}$(service_command "$service")" C-m
     pane=$((pane + 1))
   done
 fi
