@@ -29,7 +29,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (path, _schema, init) => {
     if (path === "/guardians") {
-      return { items: [iva] };
+      return { items: [{ ...iva, members: [{ id: "1", name: "Ana", surname: "Horvat" }] }] };
     }
     if (path === "/members" && init?.method === "POST") {
       postedBody = JSON.parse(String(init.body));
@@ -105,7 +105,13 @@ describe("MemberFormScreen", () => {
       name: "Luka",
       surname: "Horvat",
       birthday: "2016-06-01",
-      guardians: [{ kind: "existing", guardianId: "1" }],
+      guardians: [
+        {
+          kind: "existing",
+          guardianId: "1",
+          details: { name: "Iva", surname: "Horvat", phone: "+385 91 123 4567" },
+        },
+      ],
     });
   });
 });

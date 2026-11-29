@@ -60,6 +60,7 @@ export const RootNavigator = () => {
           name="members/new"
           options={{ ...headerOptions, title: t("memberForm.title"), presentation: "modal" }}
         />
+        <Stack.Screen name="members/[id]/index" options={{ ...headerOptions, title: t("member.title") }} />
         <Stack.Screen
           name="members/[id]/edit"
           options={{ ...headerOptions, title: t("memberForm.editTitle"), presentation: "modal" }}

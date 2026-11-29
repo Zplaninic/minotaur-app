@@ -187,6 +187,7 @@ export const MemberFormScreen = ({ member, onCreated }: MemberFormScreenProps) =
             errorFor={(field) => fieldError(`guardians.${index}.${field}`)}
             existingGuardians={guardians.data?.items}
             existingState={guardiansState}
+            memberId={member?.id}
           />
         ))}
         <FieldError error={fieldError("guardians")} />

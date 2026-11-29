@@ -70,9 +70,9 @@ export const MembersScreen = () => {
         renderItem={({ item }) => (
           <MemberRow
             member={item}
-            onEdit={
-              ability.can("update", "Member")
-                ? () => router.push({ pathname: "/members/[id]/edit", params: { id: item.id } })
+            onOpen={
+              ability.can("read", "Member")
+                ? () => router.push({ pathname: "/members/[id]", params: { id: item.id } })
                 : undefined
             }
           />

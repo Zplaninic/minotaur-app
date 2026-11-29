@@ -1,13 +1,19 @@
-import type { GuardianResponse } from "@repo/shared";
-import type { GuardianDraft } from "@repo/shared/client";
+import type { ListedGuardianResponse } from "@repo/shared";
+import {
+  newGuardianDraft,
+  otherMembersOfGuardian,
+  withExistingGuardian,
+  type GuardianDraft,
+} from "@repo/shared/client";
 import { StyleSheet, Text, View } from "react-native";
 import { Button } from "../../components/Button";
 import { fieldStyles } from "../../components/fieldStyles";
 import { OptionList } from "../../components/OptionList";
-import { TextField } from "../../components/TextField";
+import { formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { borders, colors, fonts, fontSizes, headingLineHeight, radii, spacing } from "../../theme/tokens";
 import { ExistingGuardianPicker } from "./ExistingGuardianPicker";
+import { GuardianDetailFields } from "./GuardianDetailFields";
 
 type GuardianFieldsProps = {
   index: number;
@@ -15,8 +21,10 @@ type GuardianFieldsProps = {
   onChange: (guardian: GuardianDraft) => void;
   onRemove: () => void;
   errorFor: (field: string) => string | undefined;
-  existingGuardians: readonly GuardianResponse[] | undefined;
+  existingGuardians: readonly ListedGuardianResponse[] | undefined;
   existingState: "loading" | "error" | "ready";
+  // The member being edited; undefined while adding a new one.
+  memberId: string | undefined;
 };
 
 export const GuardianFields = ({
@@ -27,10 +35,17 @@ export const GuardianFields = ({
   errorFor,
   existingGuardians,
   existingState,
+  memberId,
 }: GuardianFieldsProps) => {
   const { t } = useMessages();
   const number = index + 1;
   const update = (changes: Partial<GuardianDraft>) => onChange({ ...guardian, ...changes });
+  // A new guardian does not start with the details of the existing one that was chosen.
+  const setKind = (kind: GuardianDraft["kind"]) =>
+    onChange(kind === "new" && guardian.guardianId !== "" ? newGuardianDraft(guardian.key) : { ...guardian, kind });
+
+  const chosen = existingGuardians?.find((candidate) => candidate.id === guardian.guardianId);
+  const sharedWith = chosen ? otherMembersOfGuardian(chosen, memberId) : [];
 
   const existing = () => {
     if (existingState === "loading") {
@@ -46,7 +61,14 @@ export const GuardianFields = ({
       <ExistingGuardianPicker
         guardians={existingGuardians}
         selectedId={guardian.guardianId}
-        onSelect={(guardianId) => update({ guardianId })}
+        onSelect={(guardianId) =>
+          onChange(
+            withExistingGuardian(
+              guardian,
+              existingGuardians.find((candidate) => candidate.id === guardianId),
+            ),
+          )
+        }
         error={errorFor("guardianId")}
       />
     );
@@ -64,45 +86,24 @@ export const GuardianFields = ({
           { value: "existing", label: t("memberForm.guardianExisting") },
         ]}
         selected={guardian.kind}
-        onSelect={(kind) => update({ kind: kind === "existing" ? "existing" : "new" })}
+        onSelect={(kind) => setKind(kind === "existing" ? "existing" : "new")}
       />
       {guardian.kind === "existing" ? (
-        existing()
-      ) : (
         <>
-          <TextField
-            label={t("memberForm.name")}
-            value={guardian.name}
-            onChangeText={(name) => update({ name })}
-            error={errorFor("name")}
-            autoCapitalize="words"
-          />
-          <TextField
-            label={t("memberForm.surname")}
-            value={guardian.surname}
-            onChangeText={(surname) => update({ surname })}
-            error={errorFor("surname")}
-            autoCapitalize="words"
-            optional
-          />
-          <TextField
-            label={t("memberForm.email")}
-            value={guardian.email}
-            onChangeText={(email) => update({ email })}
-            error={errorFor("email")}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            optional
-          />
-          <TextField
-            label={t("memberForm.phone")}
-            value={guardian.phone}
-            onChangeText={(phone) => update({ phone })}
-            error={errorFor("phone")}
-            keyboardType="phone-pad"
-            optional
-          />
+          {existing()}
+          {guardian.guardianId !== "" ? (
+            <>
+              <GuardianDetailFields guardian={guardian} onChange={update} errorFor={errorFor} />
+              {sharedWith.length > 0 ? (
+                <Text style={fieldStyles.hint}>
+                  {t("memberForm.guardianShared", { names: sharedWith.map(formatPersonName).join(", ") })}
+                </Text>
+              ) : null}
+            </>
+          ) : null}
         </>
+      ) : (
+        <GuardianDetailFields guardian={guardian} onChange={update} errorFor={errorFor} />
       )}
       <Button label={t("memberForm.guardianRemove", { number })} variant="secondary" onPress={onRemove} />
     </View>

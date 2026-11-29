@@ -7,6 +7,7 @@ import {
   keysToInvalidateAfterCreateMember,
   keysToInvalidateAfterSetMemberNew,
   keysToInvalidateAfterUpdateMember,
+  memberHistoryQueries,
   memberKeys,
   memberQueries,
   nextMembersPage,
@@ -31,6 +32,9 @@ export const useMemberPages = (pageSize: number, unpaid = false, search = "") =>
 // Not kept after the edit form closes: the form starts from what it is given,
 // so it must be the member as it is now, not a copy from an earlier visit.
 export const useMember = (memberId: string) => useQuery({ ...memberQueries.detail(api, memberId), gcTime: 0 });
+
+// The member's groups and months: subscription, payment, attendance, comment.
+export const useMemberHistory = (memberId: string) => useQuery(memberHistoryQueries.detail(api, memberId));
 
 // Every member of the club, for pickers.
 export const useAllMembers = () => useQuery(memberQueries.everyone(api));
