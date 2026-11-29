@@ -1,5 +1,6 @@
 import { DEFAULT_PAGE_SIZE, type MemberResponse } from "@repo/shared";
 import { toErrorCode, type ClientErrorCode } from "@repo/shared/client";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAbility, useMe } from "../../api/auth";
 import { useArchiveMember, useMembers } from "../../api/members";
@@ -92,7 +93,9 @@ export const MembersTable = ({ onEdit, unpaidOnly, search }: MembersTableProps) 
             {items.map((member) => (
               <tr key={member.id}>
                 <th scope="row">
-                  {formatPersonName(member)}
+                  <Link to="/members/$memberId" params={{ memberId: member.id }}>
+                    {formatPersonName(member)}
+                  </Link>
                   {member.role === "trainer" ? <span className={styles.label}>{t("members.trainerLabel")}</span> : null}
                 </th>
                 <td className={styles.nowrap}>{member.birthday ? formatCalendarDate(member.birthday) : t("common.empty")}</td>

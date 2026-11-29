@@ -16,6 +16,7 @@ import { GroupPage } from "./GroupPage";
 import { GroupsPage } from "./GroupsPage";
 import { HomePage } from "./HomePage";
 import { LoginPage } from "./LoginPage";
+import { MemberPage } from "./MemberPage";
 import { MembersPage } from "./MembersPage";
 import { NotFoundPage } from "./NotFoundPage";
 import { SettingsPage } from "./SettingsPage";
@@ -51,6 +52,12 @@ const membersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/members",
   component: MembersPage,
+});
+
+const memberRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/members/$memberId",
+  component: MemberPage,
 });
 
 const groupsRoute = createRoute({
@@ -117,6 +124,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     homeRoute,
     membersRoute,
+    memberRoute,
     groupsRoute,
     groupRoute,
     attendanceRoute,

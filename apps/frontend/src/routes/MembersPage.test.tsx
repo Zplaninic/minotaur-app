@@ -1,11 +1,12 @@
 import type { MemberResponse } from "@repo/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@repo/shared/client";
 import { api } from "../api/client";
 import { translate as t } from "../lib/messages";
-import { MembersPage } from "./MembersPage";
+import { createAppRouter } from "./router";
 
 vi.mock("../api/client", () => ({ api: { fetch: vi.fn() } }));
 
@@ -44,7 +45,15 @@ beforeEach(() => {
       };
     }
     if (path === "/guardians") {
-      return { items: ana.guardians };
+      return {
+        items: ana.guardians.map((guardian) => ({
+          ...guardian,
+          members: [
+            { id: "1", name: "Ana", surname: "Horvat" },
+            { id: "5", name: "Luka", surname: "Horvat" },
+          ],
+        })),
+      };
     }
     if (path === "/members" && init?.method === "POST") {
       members = [marko, ...members];
@@ -80,7 +89,7 @@ beforeEach(() => {
 const renderPage = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MembersPage />
+      <RouterProvider router={createAppRouter(createMemoryHistory({ initialEntries: ["/members"] }))} />
     </QueryClientProvider>,
   );
 
@@ -114,10 +123,22 @@ describe("MembersPage", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: t("members.editLabel", { name: "Ana Horvat" }) }));
     const dialog = screen.getByRole("dialog", { name: t("memberForm.editTitle") });
-    const name = await within(dialog).findByLabelText(t("memberForm.name"));
+    const memberFields = within(within(dialog).getByRole("group", { name: t("memberForm.member") }));
+    const name = memberFields.getByLabelText(t("memberForm.name"));
     expect(name).toHaveValue("Ana");
 
+    // The linked guardian's details are there to edit, with who else they show for.
+    const guardian = within(within(dialog).getByRole("group", { name: t("memberForm.guardianNumber", { number: 1 }) }));
+    expect(guardian.getByLabelText(t("memberForm.name"))).toHaveValue("Iva");
+    expect(await guardian.findByText(t("memberForm.guardianShared", { names: "Luka Horvat" }))).toBeInTheDocument();
+    const guardianEmail = guardian.getByLabelText(new RegExp(`^${t("memberForm.email")}`));
+
     fireEvent.change(name, { target: { value: "Anamarija" } });
+    fireEvent.change(guardianEmail, { target: { value: "iva@" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: t("memberForm.saveChanges") }));
+    expect(await guardian.findByText(t("memberForm.error.email"))).toBeInTheDocument();
+
+    fireEvent.change(guardianEmail, { target: { value: "Iva@example.com" } });
     fireEvent.click(within(dialog).getByRole("button", { name: t("memberForm.saveChanges") }));
 
     expect(await screen.findByRole("rowheader", { name: "Anamarija Horvat" })).toBeInTheDocument();
@@ -126,7 +147,13 @@ describe("MembersPage", () => {
       name: "Anamarija",
       surname: "Horvat",
       birthday: "2014-03-12",
-      guardians: [{ kind: "existing", guardianId: "1" }],
+      guardians: [
+        {
+          kind: "existing",
+          guardianId: "1",
+          details: { name: "Iva", surname: "Horvat", email: "iva@example.com", phone: "+385 91 123 4567" },
+        },
+      ],
     });
   });
 

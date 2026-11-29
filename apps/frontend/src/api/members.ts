@@ -9,6 +9,7 @@ import {
   keysToInvalidateAfterCreateMember,
   keysToInvalidateAfterImportMembers,
   keysToInvalidateAfterUpdateMember,
+  memberHistoryQueries,
   memberQueries,
   updateMember,
   type MembersPageQuery,
@@ -18,6 +19,15 @@ import { api } from "./client";
 
 export const useMembers = (query: MembersPageQuery) =>
   useQuery({ ...memberQueries.list(api, query), placeholderData: keepPreviousData });
+
+type QueryToggle = { enabled?: boolean };
+
+export const useMember = (memberId: string, options: QueryToggle = {}) =>
+  useQuery({ ...memberQueries.detail(api, memberId), ...options });
+
+// The member's groups and months: subscription, payment, attendance, comment.
+export const useMemberHistory = (memberId: string, options: QueryToggle = {}) =>
+  useQuery({ ...memberHistoryQueries.detail(api, memberId), ...options });
 
 // Every member of the club, for pickers.
 export const useAllMembers = () => useQuery(memberQueries.everyone(api));

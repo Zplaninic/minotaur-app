@@ -1,12 +1,17 @@
-import type { GuardianResponse } from "@repo/shared";
-import type { GuardianDraft } from "@repo/shared/client";
+import type { ListedGuardianResponse } from "@repo/shared";
+import {
+  newGuardianDraft,
+  otherMembersOfGuardian,
+  withExistingGuardian,
+  type GuardianDraft,
+} from "@repo/shared/client";
 import { Button } from "../../components/Button";
+import { LoadingState } from "../../components/LoadingState";
 import { SelectField } from "../../components/SelectField";
-import { TextField } from "../../components/TextField";
 import { formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
+import { GuardianDetailFields } from "./GuardianDetailFields";
 import styles from "./MemberForm.module.css";
-import { LoadingState } from "../../components/LoadingState";
 
 type GuardianFieldsetProps = {
   index: number;
@@ -14,8 +19,10 @@ type GuardianFieldsetProps = {
   onChange: (guardian: GuardianDraft) => void;
   onRemove: () => void;
   errorFor: (field: string) => string | undefined;
-  existingGuardians: readonly GuardianResponse[] | undefined;
+  existingGuardians: readonly ListedGuardianResponse[] | undefined;
   existingState: "loading" | "error" | "ready";
+  // The member being edited; undefined while adding a new one.
+  memberId: string | undefined;
 };
 
 export const GuardianFieldset = ({
@@ -26,10 +33,17 @@ export const GuardianFieldset = ({
   errorFor,
   existingGuardians,
   existingState,
+  memberId,
 }: GuardianFieldsetProps) => {
   const { t } = useMessages();
   const number = index + 1;
   const update = (changes: Partial<GuardianDraft>) => onChange({ ...guardian, ...changes });
+  // A new guardian does not start with the details of the existing one that was chosen.
+  const setKind = (kind: GuardianDraft["kind"]) =>
+    onChange(kind === "new" && guardian.guardianId !== "" ? newGuardianDraft(guardian.key) : { ...guardian, kind });
+
+  const chosen = existingGuardians?.find((existing) => existing.id === guardian.guardianId);
+  const sharedWith = chosen ? otherMembersOfGuardian(chosen, memberId) : [];
 
   return (
     <fieldset className={styles.guardian}>
@@ -43,7 +57,7 @@ export const GuardianFieldset = ({
               name={`guardian-kind-${guardian.key}`}
               value={kind}
               checked={guardian.kind === kind}
-              onChange={() => update({ kind })}
+              onChange={() => setKind(kind)}
             />
             {t(kind === "new" ? "memberForm.guardianNew" : "memberForm.guardianExisting")}
           </label>
@@ -51,59 +65,42 @@ export const GuardianFieldset = ({
       </div>
 
       {guardian.kind === "existing" ? (
-        existingState === "loading" ? (
-          <LoadingState label={t("memberForm.guardiansLoading")} />
-        ) : existingState === "error" || !existingGuardians ? null : existingGuardians.length === 0 ? (
-          <p>{t("memberForm.guardiansEmpty")}</p>
-        ) : (
-          <SelectField
-            label={t("memberForm.guardianPick")}
-            placeholder={t("memberForm.guardianPlaceholder")}
-            value={guardian.guardianId}
-            onChange={(guardianId) => update({ guardianId })}
-            options={existingGuardians.map((existing) => ({ value: existing.id, label: formatPersonName(existing) }))}
-            error={errorFor("guardianId")}
-            required
-          />
-        )
+        <>
+          {existingState === "loading" ? (
+            <LoadingState label={t("memberForm.guardiansLoading")} />
+          ) : existingState === "error" || !existingGuardians ? null : existingGuardians.length === 0 ? (
+            <p>{t("memberForm.guardiansEmpty")}</p>
+          ) : (
+            <SelectField
+              label={t("memberForm.guardianPick")}
+              placeholder={t("memberForm.guardianPlaceholder")}
+              value={guardian.guardianId}
+              onChange={(guardianId) =>
+                onChange(
+                  withExistingGuardian(
+                    guardian,
+                    existingGuardians.find((existing) => existing.id === guardianId),
+                  ),
+                )
+              }
+              options={existingGuardians.map((existing) => ({ value: existing.id, label: formatPersonName(existing) }))}
+              error={errorFor("guardianId")}
+              required
+            />
+          )}
+          {guardian.guardianId !== "" ? (
+            <>
+              <GuardianDetailFields guardian={guardian} onChange={update} errorFor={errorFor} />
+              {sharedWith.length > 0 ? (
+                <p className={styles.hint}>
+                  {t("memberForm.guardianShared", { names: sharedWith.map(formatPersonName).join(", ") })}
+                </p>
+              ) : null}
+            </>
+          ) : null}
+        </>
       ) : (
-        <div className={styles.grid}>
-          <TextField
-            label={t("memberForm.name")}
-            value={guardian.name}
-            onChange={(name) => update({ name })}
-            error={errorFor("name")}
-            autoComplete="off"
-            required
-          />
-          <TextField
-            label={t("memberForm.surname")}
-            value={guardian.surname}
-            onChange={(surname) => update({ surname })}
-            error={errorFor("surname")}
-            autoComplete="off"
-            optional
-          />
-          <TextField
-            label={t("memberForm.email")}
-            type="email"
-            value={guardian.email}
-            onChange={(email) => update({ email })}
-            error={errorFor("email")}
-            autoComplete="off"
-            optional
-          />
-          <TextField
-            label={t("memberForm.phone")}
-            type="tel"
-            inputMode="tel"
-            value={guardian.phone}
-            onChange={(phone) => update({ phone })}
-            error={errorFor("phone")}
-            autoComplete="off"
-            optional
-          />
-        </div>
+        <GuardianDetailFields guardian={guardian} onChange={update} errorFor={errorFor} />
       )}
 
       <div>
