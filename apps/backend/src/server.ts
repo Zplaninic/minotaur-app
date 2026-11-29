@@ -14,6 +14,7 @@ import { guardianRoutes } from "./routes/guardians.js";
 import { memberRoutes } from "./routes/members.js";
 import { meRoutes } from "./routes/me.js";
 import { subscriptionRoutes } from "./routes/subscriptions.js";
+import { teamRoutes } from "./routes/team.js";
 
 export const buildServer = async (): Promise<FastifyInstance> => {
   const app = Fastify({
@@ -44,6 +45,7 @@ export const buildServer = async (): Promise<FastifyInstance> => {
   await app.register(dashboardRoutes, { prefix: "/dashboard" });
   await app.register(auditEventRoutes, { prefix: "/audit-events" });
   await app.register(enrollmentRequestRoutes, { prefix: "/enrollment-requests" });
+  await app.register(teamRoutes, { prefix: "/team" });
 
   return app;
 };
