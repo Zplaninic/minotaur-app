@@ -1,9 +1,10 @@
 import type { MemberResponse } from "@repo/shared";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { GuardianList } from "../../components/GuardianList";
-import { formatCalendarDate, formatPersonName } from "../../lib/format";
+import { formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { bodyLineHeight, colors, fonts, fontSizes, minTouchSize, radii, shadows, spacing } from "../../theme/tokens";
+import { memberSummary } from "./memberSummary";
 
 type MemberRowProps = {
   member: MemberResponse;
@@ -14,6 +15,9 @@ type MemberRowProps = {
 // Read by screen readers as one item; with onOpen, a tap opens the member.
 export const MemberRow = ({ member, onOpen }: MemberRowProps) => {
   const { t } = useMessages();
+  // Fixed for the life of the row, so the age does not change while it is shown.
+  const [today] = useState(() => new Date());
+  const summary = memberSummary(member, t, today);
   return (
     <Pressable
       onPress={onOpen}
@@ -27,12 +31,7 @@ export const MemberRow = ({ member, onOpen }: MemberRowProps) => {
         <Text style={styles.name}>{formatPersonName(member)}</Text>
         {member.role === "trainer" ? <Text style={styles.label}>{t("members.trainerLabel")}</Text> : null}
       </View>
-      {member.birthday ? (
-        <Text style={styles.detail}>{t("members.birthday", { date: formatCalendarDate(member.birthday) })}</Text>
-      ) : null}
-      {member.email ? <Text style={styles.detail}>{member.email}</Text> : null}
-      {member.phone ? <Text style={styles.detail}>{member.phone}</Text> : null}
-      <GuardianList guardians={member.guardians} />
+      {summary ? <Text style={styles.detail}>{summary}</Text> : null}
     </Pressable>
   );
 };
@@ -40,6 +39,7 @@ export const MemberRow = ({ member, onOpen }: MemberRowProps) => {
 const styles = StyleSheet.create({
   row: {
     minHeight: minTouchSize,
+    justifyContent: "center",
     gap: spacing[1],
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],

@@ -28,7 +28,7 @@ const group: GroupResponse = {
   updatedAt: "2026-11-15T17:00:00.000Z",
 };
 
-const groupName = /^Petra Kovač - Monday, Wednesday - 5:00\sPM - 6:30\sPM$/;
+const groupName = /^Monday, Wednesday · 5:00\sPM – 6:30\sPM$/;
 
 // Answers /me with the given member and /groups with the given result.
 const answer = (me: typeof admin, result: () => Promise<unknown>) =>
@@ -47,18 +47,29 @@ const renderScreen = () =>
   );
 
 describe("GroupsScreen", () => {
-  it("lists groups named after their trainer, days and time", async () => {
+  it("lists groups by their days and time, with the trainer below", async () => {
     answer(admin, async () => ({ items: [group] }));
     await renderScreen();
     expect(await screen.findByText(groupName)).toBeOnTheScreen();
+    expect(screen.getByText("Petra Kovač")).toBeOnTheScreen();
+  });
+
+  it("puts the logged-in trainer's own groups first and marks them", async () => {
+    const mine = { ...group, id: "2", owner: { id: admin.memberId, name: "Zvonimir", surname: "Admin" } };
+    answer(admin, async () => ({ items: [group, mine] }));
+    await renderScreen();
+    const rows = await screen.findAllByRole("button", { name: /^Open group/ });
+    expect(rows.map((row) => row.props.accessibilityLabel)).toEqual([
+      expect.stringContaining("Zvonimir Admin"),
+      expect.stringContaining("Petra Kovač"),
+    ]);
+    expect(screen.getAllByText(t("dashboard.today.mine"))).toHaveLength(1);
   });
 
   it("puts a group's age range after the trainer", async () => {
     answer(admin, async () => ({ items: [{ ...group, ageFrom: null, ageTo: 10 }] }));
     await renderScreen();
-    expect(
-      await screen.findByText(/^Petra Kovač \(up to 10 yrs\) - Monday, Wednesday - 5:00\sPM - 6:30\sPM$/),
-    ).toBeOnTheScreen();
+    expect(await screen.findByText("Petra Kovač · up to 10 yrs")).toBeOnTheScreen();
   });
 
   it("shows the empty state when there are no groups", async () => {

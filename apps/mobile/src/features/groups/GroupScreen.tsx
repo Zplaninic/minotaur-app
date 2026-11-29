@@ -11,7 +11,7 @@ import { useMessages } from "../../lib/messages";
 import { useManualRefresh } from "../../lib/useManualRefresh";
 import { bodyLineHeight, colors, fonts, fontSizes, headingLineHeight, radii, spacing } from "../../theme/tokens";
 import { GroupMemberRow } from "./GroupMemberRow";
-import { groupName } from "./groupName";
+import { groupMemberCount, groupSchedule, groupTrainer } from "./groupName";
 import { SkeletonList } from "../../components/SkeletonList";
 
 type GroupScreenProps = {
@@ -66,6 +66,11 @@ export const GroupScreen = ({ groupId }: GroupScreenProps) => {
         renderItem={({ item }) => (
           <GroupMemberRow
             member={item}
+            onOpen={
+              ability.can("read", "Member")
+                ? () => router.push({ pathname: "/members/[id]", params: { id: item.id } })
+                : undefined
+            }
             onRemove={
               canChange
                 ? () =>
@@ -82,35 +87,22 @@ export const GroupScreen = ({ groupId }: GroupScreenProps) => {
         ListHeaderComponent={
           <View style={styles.header}>
             <Text accessibilityRole="header" style={styles.title}>
-              {groupName(group.data, t)}
+              {groupSchedule(group.data, t)}
             </Text>
+            <Text style={styles.text}>{groupTrainer(group.data, t)}</Text>
             {ability.can("read", "Attendance") ? (
               <Button
                 label={t("group.attendance")}
                 onPress={() => router.push({ pathname: "/groups/[id]/attendance", params: { id: groupId } })}
               />
             ) : null}
-            {ability.can("delete", "Group") ? (
-              <Button
-                label={archiveGroup.isPending ? t("common.deleting") : t("group.delete")}
-                variant="secondary"
-                pending={archiveGroup.isPending}
-                onPress={() =>
-                  confirmRemove({
-                    title: t("group.deleteConfirmTitle"),
-                    message: t("group.deleteConfirmText"),
-                    confirmLabel: t("common.delete"),
-                    onConfirm: () => archiveGroup.mutate(undefined, { onSuccess: () => router.back() }),
-                  })
-                }
-              />
-            ) : null}
             <Text accessibilityRole="header" style={styles.subtitle}>
-              {t("groupMembers.title")}
+              {groupMemberCount({ ...group.data, memberCount: members.data.items.length }, t)}
             </Text>
             {canChange ? (
               <Button
                 label={t("groupMembers.add")}
+                variant="secondary"
                 onPress={() => router.push({ pathname: "/groups/[id]/add-member", params: { id: groupId } })}
               />
             ) : null}
@@ -125,6 +117,25 @@ export const GroupScreen = ({ groupId }: GroupScreenProps) => {
           <View style={styles.state}>
             <Text style={styles.text}>{t("groupMembers.empty")}</Text>
           </View>
+        }
+        ListFooterComponent={
+          ability.can("delete", "Group") ? (
+            <View style={styles.footer}>
+                <Button
+                  label={archiveGroup.isPending ? t("common.deleting") : t("group.delete")}
+                  variant="secondary"
+                  pending={archiveGroup.isPending}
+                  onPress={() =>
+                    confirmRemove({
+                      title: t("group.deleteConfirmTitle"),
+                      message: t("group.deleteConfirmText"),
+                      confirmLabel: t("common.delete"),
+                      onConfirm: () => archiveGroup.mutate(undefined, { onSuccess: () => router.back() }),
+                    })
+                  }
+                />
+            </View>
+          ) : undefined
         }
         refreshing={refreshing}
         onRefresh={onRefresh}
@@ -151,6 +162,10 @@ const styles = StyleSheet.create({
     gap: spacing[3],
     paddingHorizontal: spacing[4],
     paddingBottom: spacing[4],
+  },
+  footer: {
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[6],
   },
   state: {
     gap: spacing[3],

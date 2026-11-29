@@ -3,14 +3,16 @@ import { ApiError } from "@repo/shared/client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { api } from "../../api/client";
 import { translate as t } from "../../lib/messages";
-import { Providers } from "../members/testUtils";
+import { Linking } from "react-native";
+import { ana, iva, Providers } from "../members/testUtils";
 import { MemberSubscriptionScreen } from "./MemberSubscriptionScreen";
 
 jest.mock("../../api/client", () => ({ api: { fetch: jest.fn() } }));
 jest.mock("../../lib/sessionToken", () => ({ clearSessionToken: jest.fn(), saveSessionToken: jest.fn() }));
 
 const mockBack = jest.fn();
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn(), back: mockBack }) }));
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush, back: mockBack }) }));
 
 const fetchMock = jest.mocked(api.fetch);
 
@@ -49,6 +51,7 @@ let isNewMember: boolean;
 
 beforeEach(() => {
   mockBack.mockReset();
+  mockPush.mockReset();
   sentBody = undefined;
   offline = false;
   paidMonth = false;
@@ -63,6 +66,9 @@ beforeEach(() => {
     }
     if (path === "/me") {
       return { memberId: "9", name: "Test", surname: "Admin", email: "admin@example.com", role };
+    }
+    if (path === "/members/4") {
+      return { ...ana, id: "4", name: "Leo", surname: "Perić", guardians: [iva] };
     }
     if (path === "/members/4/new" && init?.method === "PUT") {
       sentBody = JSON.parse(String(init.body));
@@ -111,7 +117,21 @@ const renderScreen = (memberId = "4") =>
     </Providers>,
   );
 
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 describe("MemberSubscriptionScreen", () => {
+  it("offers the guardian's phone number and the member's page", async () => {
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue();
+    await renderScreen();
+    await fireEvent.press(await screen.findByRole("link", { name: t("contact.call", { name: "Iva Horvat" }) }));
+    expect(openURL).toHaveBeenCalledWith("tel:+385 91 123 4567");
+
+    await fireEvent.press(screen.getByRole("button", { name: t("contact.openMember") }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/members/[id]", params: { id: "4" } });
+  });
+
   it("marks the current subscription and saves a new one", async () => {
     await renderScreen();
     expect(await screen.findByText("Leo Perić in November 2026")).toBeOnTheScreen();

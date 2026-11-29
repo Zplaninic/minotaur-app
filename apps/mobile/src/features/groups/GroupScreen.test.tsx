@@ -1,7 +1,7 @@
 import type { GroupMemberResponse, GroupResponse } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { Alert } from "react-native";
+import { Alert, Linking } from "react-native";
 import { api } from "../../api/client";
 import { translate as t } from "../../lib/messages";
 import { admin, Providers } from "../members/testUtils";
@@ -41,7 +41,7 @@ const group: GroupResponse = {
   updatedAt: "2026-11-15T17:00:00.000Z",
 };
 
-const groupName = /^Petra Kovač - Monday, Wednesday - 5:00\sPM - 6:30\sPM$/;
+const groupName = /^Monday, Wednesday · 5:00\sPM – 6:30\sPM$/;
 
 let me: typeof admin;
 let members: GroupMemberResponse[];
@@ -104,7 +104,7 @@ describe("GroupScreen", () => {
     expect(screen.queryByText(t("member.newBadge"))).toBeNull();
   });
 
-  it("shows each member's guardians with their email", async () => {
+  it("shows each member's age and guardians on one line", async () => {
     members = [
       {
         id: "4",
@@ -118,9 +118,32 @@ describe("GroupScreen", () => {
       },
     ];
     await renderScreen();
-    expect(await screen.findByText("Iva Horvat")).toBeOnTheScreen();
-    expect(screen.getByText("iva@example.com")).toBeOnTheScreen();
+    expect(await screen.findByText(/ yrs · Iva Horvat$/)).toBeOnTheScreen();
     expect(screen.getByText(t("member.newBadge"))).toBeOnTheScreen();
+    // Nobody has a phone number, so there is nobody to call.
+    expect(screen.queryByRole("link", { name: /^Call/ })).toBeNull();
+  });
+
+  it("calls a member's guardian and opens the member", async () => {
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue();
+    members = [
+      {
+        id: "4",
+        name: "Ana",
+        surname: "Horvat",
+        birthday: "2014-03-12",
+        email: null,
+        phone: null,
+        guardians: [{ id: "1", name: "Iva", surname: "Horvat", email: null, phone: "+385 91 123 4567" }],
+        isNew: false,
+      },
+    ];
+    await renderScreen();
+    await fireEvent.press(await screen.findByRole("link", { name: t("contact.call", { name: "Iva Horvat" }) }));
+    expect(openURL).toHaveBeenCalledWith("tel:+385 91 123 4567");
+
+    await fireEvent.press(screen.getByText("Ana Horvat"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/members/[id]", params: { id: "4" } });
   });
 
   it("shows the empty state when the group has no members", async () => {

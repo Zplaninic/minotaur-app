@@ -26,7 +26,7 @@ const group = {
   archived: false,
 };
 
-const groupName = /^Petra Kovač - Monday - 5:00\sPM - 6:30\sPM$/;
+const groupName = /^Monday · 5:00\sPM – 6:30\sPM · Petra Kovač$/;
 
 let history: MemberHistoryResponse;
 let online: boolean;

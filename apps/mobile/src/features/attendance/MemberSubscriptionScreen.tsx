@@ -14,6 +14,7 @@ import { Screen } from "../../components/Screen";
 import { formatMoney, formatMonth, formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { MonthCommentForm } from "./MonthCommentForm";
+import { MonthMemberContacts } from "./MonthMemberContacts";
 import { bodyLineHeight, colors, fonts, fontSizes, headingLineHeight } from "../../theme/tokens";
 
 type MemberSubscriptionScreenProps = {
@@ -116,6 +117,13 @@ export const MemberSubscriptionScreen = ({ groupId, month, memberId }: MemberSub
         {t("monthSubscriptionForm.hint", { name: formatPersonName(member), month: formatMonth(month) })}
       </Text>
       <Text style={fieldStyles.value}>{t("monthSubscriptionForm.allGroups")}</Text>
+      <OptionList
+        label={t("monthSubscriptionForm.label")}
+        options={options}
+        selected={selected}
+        onSelect={onSelect}
+        error={error}
+      />
       <CheckboxList
         label={t("monthSubscriptionForm.payment")}
         options={[{ value: "paid", label: t("monthSubscriptionForm.paid") }]}
@@ -129,6 +137,7 @@ export const MemberSubscriptionScreen = ({ groupId, month, memberId }: MemberSub
         error={paidError}
       />
       {canPay ? null : <Text style={fieldStyles.value}>{t("monthSubscriptionForm.paidNeedsSubscription")}</Text>}
+      <MonthCommentForm groupId={groupId} month={month} member={member} />
       {canMarkNew ? (
         <CheckboxList
           label={t("monthSubscriptionForm.newLabel")}
@@ -142,14 +151,7 @@ export const MemberSubscriptionScreen = ({ groupId, month, memberId }: MemberSub
           error={setNew.error ? errorMessage(toErrorCode(setNew.error)) : undefined}
         />
       ) : null}
-      <MonthCommentForm groupId={groupId} month={month} member={member} />
-      <OptionList
-        label={t("monthSubscriptionForm.label")}
-        options={options}
-        selected={selected}
-        onSelect={onSelect}
-        error={error}
-      />
+      <MonthMemberContacts memberId={memberId} />
       {setSubscription.isPending || setPaid.isPending || setNew.isPending ? (
         <Text style={fieldStyles.value} accessibilityLiveRegion="polite">
           {t("monthSubscriptionForm.saving")}

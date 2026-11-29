@@ -7,7 +7,7 @@ import { useAbility } from "../../api/auth";
 import { useMember, useMemberHistory } from "../../api/members";
 import { Button } from "../../components/Button";
 import { SkeletonList } from "../../components/SkeletonList";
-import { formatCalendarDate, formatNumber, formatPersonName } from "../../lib/format";
+import { formatCalendarDate, formatNumber, formatPersonName, joinDetails } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { useManualRefresh } from "../../lib/useManualRefresh";
 import {
@@ -20,7 +20,7 @@ import {
   shadows,
   spacing,
 } from "../../theme/tokens";
-import { groupName } from "../groups/groupName";
+import { groupSchedule, groupTrainer } from "../groups/groupName";
 import { ContactLink } from "./ContactLink";
 import { MemberMonthCard } from "./MemberMonthCard";
 
@@ -82,14 +82,6 @@ export const MemberScreen = ({ memberId }: MemberScreenProps) => {
               </Text>
               {member.data.role === "trainer" ? <Text style={styles.label}>{t("members.trainerLabel")}</Text> : null}
             </View>
-            {ability.can("update", "Member") ? (
-              <Button
-                label={t("member.edit")}
-                variant="secondary"
-                onPress={() => router.push({ pathname: "/members/[id]/edit", params: { id: memberId } })}
-              />
-            ) : null}
-
             <View style={styles.card}>
               {birthday ? (
                 <Text style={styles.text}>
@@ -140,7 +132,7 @@ export const MemberScreen = ({ memberId }: MemberScreenProps) => {
             {history.data.groups.map((group) => (
               <Button
                 key={group.id}
-                label={groupName(group, t)}
+                label={joinDetails([groupSchedule(group, t), groupTrainer(group, t)])}
                 variant="secondary"
                 onPress={() => router.push({ pathname: "/groups/[id]", params: { id: group.id } })}
               />
@@ -156,6 +148,17 @@ export const MemberScreen = ({ memberId }: MemberScreenProps) => {
             <Text style={styles.text}>{t("member.months.empty")}</Text>
           </View>
         }
+        ListFooterComponent={
+          ability.can("update", "Member") ? (
+            <View style={styles.footer}>
+              <Button
+                label={t("member.edit")}
+                variant="secondary"
+                onPress={() => router.push({ pathname: "/members/[id]/edit", params: { id: memberId } })}
+              />
+            </View>
+          ) : undefined
+        }
         refreshing={refreshing}
         onRefresh={onRefresh}
         contentContainerStyle={styles.content}
@@ -168,6 +171,10 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.beige40,
+  },
+  footer: {
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[6],
   },
   content: {
     flexGrow: 1,

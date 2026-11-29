@@ -1,8 +1,7 @@
 import type { GroupResponse } from "@repo/shared";
 import { isGroupOverLimit } from "@repo/shared/client";
-import { Pressable, StyleSheet, Text } from "react-native";
-import { formatNumber } from "../../lib/format";
-import { type Translate, useMessages } from "../../lib/messages";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useMessages } from "../../lib/messages";
 import {
   bodyLineHeight,
   borders,
@@ -14,21 +13,16 @@ import {
   shadows,
   spacing,
 } from "../../theme/tokens";
-import { groupName } from "./groupName";
+import { groupMemberCount, groupName, groupSchedule, groupTrainer } from "./groupName";
 
 type GroupRowProps = {
   group: GroupResponse;
+  // The logged-in trainer's own group.
+  mine?: boolean;
   onPress: () => void;
 };
 
-const memberCountText = (group: GroupResponse, t: Translate): string => {
-  const count = formatNumber(group.memberCount);
-  return group.maxMembers === null
-    ? t("groups.memberCount", { count })
-    : t("groups.memberCountWithLimit", { count, max: formatNumber(group.maxMembers) });
-};
-
-export const GroupRow = ({ group, onPress }: GroupRowProps) => {
+export const GroupRow = ({ group, mine = false, onPress }: GroupRowProps) => {
   const { t } = useMessages();
   return (
     <Pressable
@@ -37,9 +31,13 @@ export const GroupRow = ({ group, onPress }: GroupRowProps) => {
       accessibilityLabel={t("groups.open", { name: groupName(group, t) })}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <Text style={styles.name}>{groupName(group, t)}</Text>
-      <Text style={styles.detail}>{memberCountText(group, t)}</Text>
-      {isGroupOverLimit(group) ? <Text style={styles.overLimit}>{t("groups.overLimit")}</Text> : null}
+      <Text style={styles.name}>{groupSchedule(group, t)}</Text>
+      <Text style={styles.detail}>{groupTrainer(group, t)}</Text>
+      <View style={styles.tags}>
+        <Text style={styles.detail}>{groupMemberCount(group, t)}</Text>
+        {mine ? <Text style={styles.mine}>{t("dashboard.today.mine")}</Text> : null}
+        {isGroupOverLimit(group) ? <Text style={styles.overLimit}>{t("groups.overLimit")}</Text> : null}
+      </View>
     </Pressable>
   );
 };
@@ -72,8 +70,23 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.sm,
     lineHeight: bodyLineHeight(fontSizes.sm),
   },
+  tags: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing[2],
+  },
+  mine: {
+    paddingHorizontal: spacing[3],
+    borderRadius: radii.pill,
+    overflow: "hidden",
+    backgroundColor: colors.greenLight30,
+    color: colors.greenDark,
+    fontFamily: fonts.bodySemibold,
+    fontSize: fontSizes.sm,
+    lineHeight: bodyLineHeight(fontSizes.sm),
+  },
   overLimit: {
-    alignSelf: "flex-start",
     paddingHorizontal: spacing[3],
     borderWidth: borders.width,
     borderColor: colors.red50,
