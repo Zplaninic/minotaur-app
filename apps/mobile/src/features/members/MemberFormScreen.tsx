@@ -47,6 +47,7 @@ export const MemberFormScreen = ({ member, onCreated }: MemberFormScreenProps) =
   const saving = member ? updateMember : createMember;
   const [draft, setDraft] = useState<MemberDraft>(() => (member ? memberDraftFrom(member) : emptyMemberDraft));
   const [submitted, setSubmitted] = useState(false);
+  const [failedSubmits, setFailedSubmits] = useState(0);
   // Fixed for the life of the form, so the minor check does not change while typing.
   const [today] = useState(() => new Date());
   // React list keys for guardian entries; crypto.randomUUID is not available in React Native.
@@ -89,6 +90,7 @@ export const MemberFormScreen = ({ member, onCreated }: MemberFormScreenProps) =
   const save = () => {
     setSubmitted(true);
     if (!validation.ok) {
+      setFailedSubmits((count) => count + 1);
       return;
     }
     if (member) {
@@ -101,7 +103,7 @@ export const MemberFormScreen = ({ member, onCreated }: MemberFormScreenProps) =
   const guardiansState = guardians.isPending ? "loading" : guardians.isError ? "error" : "ready";
 
   return (
-    <Screen belowHeader>
+    <Screen belowHeader failedSubmits={failedSubmits}>
       <View style={styles.section}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>
           {t("memberForm.member")}
