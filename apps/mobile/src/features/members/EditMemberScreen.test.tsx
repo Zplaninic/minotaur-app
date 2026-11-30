@@ -59,6 +59,10 @@ beforeEach(() => {
         })),
       };
     }
+    if (path === "/members/1/new" && init?.method === "PUT") {
+      putBody = JSON.parse(String(init.body));
+      return undefined;
+    }
     if (path === "/members/1" && init?.method === "PUT") {
       putBody = JSON.parse(String(init.body));
       return { ...ana, name: "Anamarija" };
@@ -96,6 +100,13 @@ describe("EditMemberScreen", () => {
         { kind: "existing", guardianId: "1", details: { name: "Iva", surname: "Horvat", phone: "091 000 1111" } },
       ],
     });
+  });
+
+  it("marks the member as new to the club at once", async () => {
+    await renderScreen();
+    await fireEvent.press(await screen.findByRole("checkbox", { name: t("monthSubscriptionForm.new") }));
+    await waitFor(() => expect(putBody).toEqual({ isNew: true }));
+    expect(mockBack).not.toHaveBeenCalled();
   });
 
   it("removes a guardian from the form only after confirming", async () => {

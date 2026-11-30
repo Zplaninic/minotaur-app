@@ -1,6 +1,7 @@
 import type { MemberResponse } from "@repo/shared";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { NewBadge } from "../../components/NewBadge";
 import { formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { bodyLineHeight, colors, fonts, fontSizes, minTouchSize, radii, shadows, spacing } from "../../theme/tokens";
@@ -30,6 +31,7 @@ export const MemberRow = ({ member, onOpen }: MemberRowProps) => {
       <View style={styles.nameLine}>
         <Text style={styles.name}>{formatPersonName(member)}</Text>
         {member.role === "trainer" ? <Text style={styles.label}>{t("members.trainerLabel")}</Text> : null}
+        {member.isNew ? <NewBadge /> : null}
       </View>
       {summary ? <Text style={styles.detail}>{summary}</Text> : null}
     </Pressable>

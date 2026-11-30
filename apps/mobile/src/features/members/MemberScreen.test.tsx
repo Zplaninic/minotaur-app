@@ -87,6 +87,12 @@ describe("MemberScreen", () => {
     expect(screen.getByText(t("member.months.comment", { comment: "Borrowed shoes" }))).toBeOnTheScreen();
   });
 
+  it("shows the New badge only on a member who is new to the club", async () => {
+    await renderScreen();
+    await screen.findByRole("header", { name: "Ana Horvat" });
+    expect(screen.queryByText(t("member.newBadge"))).toBeNull();
+  });
+
   it("calls a guardian, and opens the group and the edit form", async () => {
     const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     await renderScreen();

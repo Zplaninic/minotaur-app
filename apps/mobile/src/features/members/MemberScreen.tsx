@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAbility } from "../../api/auth";
 import { useMember, useMemberHistory } from "../../api/members";
 import { Button } from "../../components/Button";
+import { NewBadge } from "../../components/NewBadge";
 import { SkeletonList } from "../../components/SkeletonList";
 import { formatCalendarDate, formatNumber, formatPersonName, joinDetails } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
@@ -81,6 +82,7 @@ export const MemberScreen = ({ memberId }: MemberScreenProps) => {
                 {formatPersonName(member.data)}
               </Text>
               {member.data.role === "trainer" ? <Text style={styles.label}>{t("members.trainerLabel")}</Text> : null}
+              {member.data.isNew ? <NewBadge /> : null}
             </View>
             <View style={styles.card}>
               {birthday ? (
