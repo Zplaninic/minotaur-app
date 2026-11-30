@@ -13,12 +13,15 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
+import { downloadCsv } from "../lib/downloadCsv";
 import { translate as t } from "../lib/messages";
 import { createAppRouter } from "./router";
 
 vi.mock("../api/client", () => ({ api: { fetch: vi.fn() } }));
+vi.mock("../lib/downloadCsv", () => ({ downloadCsv: vi.fn() }));
 
 const fetchMock = vi.mocked(api.fetch);
+const downloadMock = vi.mocked(downloadCsv);
 
 const member = (id: string, name: string, surname: string, role: MemberRole): MemberResponse => ({
   id,
@@ -128,6 +131,7 @@ beforeEach(() => {
   everyone = club;
   me = trainer;
   fetchMock.mockReset();
+  downloadMock.mockReset();
   fetchMock.mockImplementation(async (path, _schema, init) => {
     if (path === "/me") {
       return me;
@@ -458,9 +462,24 @@ describe("AttendancePage, wide screens", () => {
     expect(within(nora).queryByText(/Unpaid/)).not.toBeInTheDocument();
   });
 
+  it("exports the month with attendance and payments as CSV", async () => {
+    me = admin;
+    renderAt("/groups/1/attendance?month=2026-11");
+    await screen.findByRole("rowheader", { name: /Leo Perić/ });
+
+    fireEvent.click(screen.getByRole("button", { name: t("export.csv") }));
+
+    expect(downloadMock).toHaveBeenCalledWith("group-1-attendance-2026-11.csv", [
+      ["Name", "Surname", "2026-11-11", "2026-11-16", "2026-11-18", "Attended", "Subscription", "Price (EUR)", "Paid", "Comment"],
+      ["Leo", "Perić", "x", "", "", "1", "Kids 1x", "30.00", "Yes", "Injured knee"],
+      ["Nora", "Jurić", "", "", "", "0", "", "", "", ""],
+    ]);
+  });
+
   it("does not show a trainer who has not paid", async () => {
     renderAt("/groups/1/attendance?month=2026-11");
     const leo = (await screen.findByRole("rowheader", { name: /Leo Perić/ })) as HTMLElement;
+    expect(screen.queryByRole("button", { name: t("export.csv") })).not.toBeInTheDocument();
     expect(within(leo).queryByText(/Unpaid/)).not.toBeInTheDocument();
   });
 

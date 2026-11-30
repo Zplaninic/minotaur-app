@@ -5,12 +5,15 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@repo/shared/client";
 import { api } from "../api/client";
+import { downloadCsv } from "../lib/downloadCsv";
 import { translate as t } from "../lib/messages";
 import { createAppRouter } from "./router";
 
 vi.mock("../api/client", () => ({ api: { fetch: vi.fn() } }));
+vi.mock("../lib/downloadCsv", () => ({ downloadCsv: vi.fn() }));
 
 const fetchMock = vi.mocked(api.fetch);
+const downloadMock = vi.mocked(downloadCsv);
 
 const ana: MemberResponse = {
   id: "1",
@@ -34,6 +37,7 @@ let members: MemberResponse[];
 beforeEach(() => {
   members = [ana];
   fetchMock.mockReset();
+  downloadMock.mockReset();
   fetchMock.mockImplementation(async (path, _schema, init) => {
     if (path === "/me") {
       return {
@@ -71,6 +75,28 @@ beforeEach(() => {
     }
     if (path === "/members/2" && init?.method === "DELETE") {
       throw new ApiError("CONFLICT", 409);
+    }
+    if (path === "/groups") {
+      return {
+        items: [
+          {
+            id: "1",
+            owner: { id: "2", name: "Petra", surname: "Kovač" },
+            days: ["monday"],
+            from: "17:00",
+            to: "18:30",
+            ageFrom: null,
+            ageTo: null,
+            maxMembers: null,
+            memberCount: 1,
+            createdAt: "2026-11-15T17:00:00.000Z",
+            updatedAt: "2026-11-15T17:00:00.000Z",
+          },
+        ],
+      };
+    }
+    if (path === "/groups/1/members") {
+      return { items: [ana] };
     }
     if (path.startsWith("/members?")) {
       const params = new URLSearchParams(path.split("?")[1]);
@@ -193,6 +219,50 @@ describe("MembersPage", () => {
     await waitFor(() => expect(screen.queryByRole("rowheader", { name: "Marko Babić" })).not.toBeInTheDocument());
     expect(screen.getByRole("rowheader", { name: "Ana Horvat" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith("/members?page=1&pageSize=20&unpaid=true", expect.anything());
+  });
+
+  it("exports the listed members with their groups and guardians as CSV", async () => {
+    members = [marko, ana];
+    renderPage();
+    await screen.findByRole("rowheader", { name: "Marko Babić" });
+    fireEvent.click(screen.getByRole("checkbox", { name: t("members.unpaidOnly") }));
+    await waitFor(() => expect(screen.queryByRole("rowheader", { name: "Marko Babić" })).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: t("export.csv") }));
+
+    await waitFor(() => expect(downloadMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledWith("/members?page=1&pageSize=100&unpaid=true", expect.anything());
+    const [fileName, rows] = downloadMock.mock.calls[0] ?? [];
+    expect(fileName).toMatch(/^members-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(rows).toEqual([
+      ["Name", "Surname", "Birthday", "Email", "Phone", "Groups", "Guardian 1 name", "Guardian 1 email", "Guardian 1 phone"],
+      ["Ana", "Horvat", "2014-03-12", "", "", "Petra Kovač - Monday - 5:00 PM - 6:30 PM", "Iva Horvat", "", "+385 91 123 4567"],
+    ]);
+  });
+
+  it("shows an error when the export cannot be loaded", async () => {
+    renderPage();
+    await screen.findByRole("rowheader", { name: "Ana Horvat" });
+    fetchMock.mockRejectedValue(new ApiError("INTERNAL_ERROR", 500));
+
+    fireEvent.click(screen.getByRole("button", { name: t("export.csv") }));
+
+    expect(await screen.findByText(t("error.INTERNAL_ERROR"))).toBeInTheDocument();
+    expect(downloadMock).not.toHaveBeenCalled();
+  });
+
+  it("offers a trainer no export", async () => {
+    fetchMock.mockImplementationOnce(async () => ({
+      memberId: "9",
+      name: "Petra",
+      surname: "Kovač",
+      email: "petra@example.com",
+      role: "trainer",
+      org: { id: "1", name: "SPK Minotaur" },
+    }));
+    renderPage();
+    await screen.findByRole("rowheader", { name: "Ana Horvat" });
+    expect(screen.queryByRole("button", { name: t("export.csv") })).not.toBeInTheDocument();
   });
 
   it("searches by name, surname or email and starts again from the first page", async () => {
