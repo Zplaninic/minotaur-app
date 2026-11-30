@@ -33,6 +33,7 @@ export const AddGroupScreen = () => {
   const createGroup = useCreateGroup();
   const [draft, setDraft] = useState<GroupDraft>(emptyGroupDraft);
   const [submitted, setSubmitted] = useState(false);
+  const [failedSubmits, setFailedSubmits] = useState(0);
 
   const validation = validateGroupDraft(draft);
   const errors = submitted && !validation.ok ? validation.errors : {};
@@ -48,6 +49,8 @@ export const AddGroupScreen = () => {
     setSubmitted(true);
     if (validation.ok) {
       createGroup.mutate(validation.body, { onSuccess: () => router.back() });
+    } else {
+      setFailedSubmits((count) => count + 1);
     }
   };
 
@@ -77,7 +80,7 @@ export const AddGroupScreen = () => {
   }
 
   return (
-    <Screen belowHeader>
+    <Screen belowHeader failedSubmits={failedSubmits}>
       <OptionList
         label={t("groupForm.owner")}
         options={trainers.data.items.map((trainer) => ({ value: trainer.id, label: formatPersonName(trainer) }))}

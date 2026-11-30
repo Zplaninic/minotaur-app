@@ -6,6 +6,7 @@ import { Button } from "../../components/Button";
 import { Logo } from "../../components/Logo";
 import { Screen } from "../../components/Screen";
 import { useMessages } from "../../lib/messages";
+import { AppMenu } from "../menu/AppMenu";
 import { bodyLineHeight, colors, fonts, fontSizes, headingLineHeight, spacing } from "../../theme/tokens";
 
 // Shows the login screen when logged out and the app screens when logged in.
@@ -13,13 +14,19 @@ import { bodyLineHeight, colors, fonts, fontSizes, headingLineHeight, spacing } 
 // and screens the member's role does not allow cannot be opened either.
 export const RootNavigator = () => {
   const { errorMessage, t } = useMessages();
-  // Native headers only on the list and form screens; other screens draw their own heading.
-  const headerOptions = {
+  const baseHeader = {
     headerShown: true,
     headerTintColor: colors.greenDark,
     headerStyle: { backgroundColor: colors.beige10 },
     headerTitleStyle: { fontFamily: fonts.displayBlack },
     headerBackButtonDisplayMode: "minimal",
+  } as const;
+  // Screens carry the menu. Forms keep the logo instead, so a half-filled
+  // form is only left through its back button.
+  const headerOptions = { ...baseHeader, headerRight: () => <AppMenu /> } as const;
+  const formOptions = {
+    ...baseHeader,
+    presentation: "modal",
     headerRight: () => <Logo variant="app" label={t("app.name")} compact />,
   } as const;
   const me = useMe();
@@ -54,50 +61,57 @@ export const RootNavigator = () => {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={loggedIn}>
-        <Stack.Screen name="index" />
+        <Stack.Screen
+          name="index"
+          options={{
+            ...headerOptions,
+            title: t("menu.home"),
+            headerTitle: () => <Logo variant="app" label={t("app.name")} isHeader compact />,
+          }}
+        />
         <Stack.Screen name="members/index" options={{ ...headerOptions, title: t("members.title") }} />
         <Stack.Screen
           name="members/new"
-          options={{ ...headerOptions, title: t("memberForm.title"), presentation: "modal" }}
+          options={{ ...formOptions, title: t("memberForm.title") }}
         />
         <Stack.Screen name="members/[id]/index" options={{ ...headerOptions, title: t("member.title") }} />
         <Stack.Screen
           name="members/[id]/edit"
-          options={{ ...headerOptions, title: t("memberForm.editTitle"), presentation: "modal" }}
+          options={{ ...formOptions, title: t("memberForm.editTitle") }}
         />
         <Stack.Screen name="groups/index" options={{ ...headerOptions, title: t("groups.title") }} />
         <Stack.Screen
           name="groups/new"
-          options={{ ...headerOptions, title: t("groupForm.title"), presentation: "modal" }}
+          options={{ ...formOptions, title: t("groupForm.title") }}
         />
         <Stack.Screen name="groups/[id]/index" options={{ ...headerOptions, title: t("group.title") }} />
         <Stack.Screen name="groups/[id]/attendance" options={{ ...headerOptions, title: t("attendance.title") }} />
         <Stack.Screen
           name="groups/[id]/add-month-member"
-          options={{ ...headerOptions, title: t("monthMemberForm.title"), presentation: "modal" }}
+          options={{ ...formOptions, title: t("monthMemberForm.title") }}
         />
         <Stack.Screen
           name="groups/[id]/new-month-member"
-          options={{ ...headerOptions, title: t("memberForm.title"), presentation: "modal" }}
+          options={{ ...formOptions, title: t("memberForm.title") }}
         />
         <Stack.Screen
           name="groups/[id]/add-member"
-          options={{ ...headerOptions, title: t("groupMemberForm.title"), presentation: "modal" }}
+          options={{ ...formOptions, title: t("groupMemberForm.title") }}
         />
         <Stack.Screen
           name="groups/[id]/member-subscription"
-          options={{ ...headerOptions, title: t("monthSubscriptionForm.title"), presentation: "modal" }}
+          options={{ ...formOptions, title: t("monthSubscriptionForm.title") }}
         />
         <Stack.Protected guard={ability.can("read", "Subscription")}>
           <Stack.Screen name="subscriptions/index" options={{ ...headerOptions, title: t("subscriptions.title") }} />
           <Stack.Screen name="subscriptions/payments" options={{ ...headerOptions, title: t("payments.title") }} />
           <Stack.Screen
             name="subscriptions/new"
-            options={{ ...headerOptions, title: t("subscriptionForm.title"), presentation: "modal" }}
+            options={{ ...formOptions, title: t("subscriptionForm.title") }}
           />
           <Stack.Screen
             name="subscriptions/[id]/edit"
-            options={{ ...headerOptions, title: t("subscriptionForm.editTitle"), presentation: "modal" }}
+            options={{ ...formOptions, title: t("subscriptionForm.editTitle") }}
           />
         </Stack.Protected>
       </Stack.Protected>

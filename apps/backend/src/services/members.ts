@@ -30,6 +30,7 @@ const memberSelect = {
   taxNumber: true,
   email: true,
   phone: true,
+  isNew: true,
   createdAt: true,
   guardians: {
     select: { guardian: { select: guardianSelect } },
@@ -61,6 +62,7 @@ const toMemberResponse = (member: MemberRow): MemberResponse => ({
   email: member.email,
   phone: member.phone,
   guardians: member.guardians.map((link) => toGuardianResponse(link.guardian)),
+  isNew: member.isNew,
   createdAt: member.createdAt.toISOString(),
 });
 

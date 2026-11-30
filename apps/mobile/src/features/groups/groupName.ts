@@ -25,3 +25,25 @@ export const groupName = (
   const age = groupAgeRange(group, t);
   return age === null ? t("groups.name", params) : t("groups.nameWithAge", { ...params, age });
 };
+
+// When the group trains, e.g. "Monday, Wednesday · 5:00 PM – 6:00 PM".
+export const groupSchedule = (group: Pick<GroupResponse, "days" | "from" | "to">, t: Translate): string =>
+  t("groups.schedule", {
+    days: group.days.map((day) => t(weekdayKey(day))).join(", "),
+    from: formatTimeOfDay(group.from),
+    to: formatTimeOfDay(group.to),
+  });
+
+// Who the group is for, e.g. "Ana Horvat · 7–10 yrs".
+export const groupTrainer = (group: Pick<GroupResponse, "owner" | "ageFrom" | "ageTo">, t: Translate): string => {
+  const trainer = formatPersonName(group.owner);
+  const age = groupAgeRange(group, t);
+  return age === null ? trainer : t("groups.trainerWithAge", { trainer, age });
+};
+
+export const groupMemberCount = (group: Pick<GroupResponse, "memberCount" | "maxMembers">, t: Translate): string => {
+  const count = formatNumber(group.memberCount);
+  return group.maxMembers === null
+    ? t("groups.memberCount", { count })
+    : t("groups.memberCountWithLimit", { count, max: formatNumber(group.maxMembers) });
+};

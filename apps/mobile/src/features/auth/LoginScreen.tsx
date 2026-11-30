@@ -36,6 +36,7 @@ export const LoginScreen = () => {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [failedSubmits, setFailedSubmits] = useState(0);
 
   const validation = loginBody.safeParse({ email, password });
   const fieldErrors: Partial<Record<string, string>> = {};
@@ -63,11 +64,13 @@ export const LoginScreen = () => {
     setSubmitted(true);
     if (validation.success) {
       login.mutate({ email, password });
+    } else {
+      setFailedSubmits((count) => count + 1);
     }
   };
 
   return (
-    <Screen>
+    <Screen failedSubmits={failedSubmits}>
       <View style={styles.content}>
         <Logo variant="club" label={t("app.clubName")} />
         <Text accessibilityRole="header" style={styles.title}>

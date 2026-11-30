@@ -38,6 +38,7 @@ export const SubscriptionFormScreen = ({ subscription }: SubscriptionFormScreenP
     subscription ? subscriptionToDraft(subscription) : emptySubscriptionDraft,
   );
   const [submitted, setSubmitted] = useState(false);
+  const [failedSubmits, setFailedSubmits] = useState(0);
 
   const validation = validateSubscriptionDraft(draft);
   const errors = submitted && !validation.ok ? validation.errors : {};
@@ -57,11 +58,13 @@ export const SubscriptionFormScreen = ({ subscription }: SubscriptionFormScreenP
     setSubmitted(true);
     if (validation.ok) {
       save.mutate(validation.body, { onSuccess: () => router.back() });
+    } else {
+      setFailedSubmits((count) => count + 1);
     }
   };
 
   return (
-    <Screen belowHeader>
+    <Screen belowHeader failedSubmits={failedSubmits}>
       <TextField
         label={t("subscriptionForm.name")}
         value={draft.name}

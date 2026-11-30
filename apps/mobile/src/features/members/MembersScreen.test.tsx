@@ -31,13 +31,12 @@ const renderScreen = () =>
 
 describe("MembersScreen", () => {
   it("lists members with their guardians", async () => {
-    const withEmail = { ...ana, guardians: [{ ...iva, email: "iva@example.com" }] };
+    const withEmail = { ...ana, isNew: true, guardians: [{ ...iva, email: "iva@example.com" }] };
     membersAnswer(async () => ({ items: [withEmail], page: 1, pageSize: 20, total: 1 }));
     await renderScreen();
     expect(await screen.findByText("Ana Horvat")).toBeOnTheScreen();
-    expect(screen.getByText(t("members.guardians"))).toBeOnTheScreen();
-    expect(screen.getByText("Iva Horvat")).toBeOnTheScreen();
-    expect(screen.getByText("iva@example.com")).toBeOnTheScreen();
+    expect(screen.getByText(/ yrs · Iva Horvat$/)).toBeOnTheScreen();
+    expect(screen.getByText(t("member.newBadge"))).toBeOnTheScreen();
     expect(fetchMock).toHaveBeenCalledWith("/members?page=1&pageSize=20", expect.anything());
   });
 

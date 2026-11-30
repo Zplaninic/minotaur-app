@@ -1,10 +1,13 @@
 import { groupMemberCandidates, toErrorCode } from "@repo/shared/client";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAddGroupMember, useGroupMembers } from "../../api/groups";
 import { useAllMembers } from "../../api/members";
 import { Button } from "../../components/Button";
+import { TextField } from "../../components/TextField";
+import { formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { bodyLineHeight, colors, fonts, fontSizes, headingLineHeight, radii, spacing } from "../../theme/tokens";
 import { GroupMemberCandidateRow } from "./GroupMemberCandidateRow";
@@ -19,6 +22,7 @@ export const AddGroupMemberScreen = ({ groupId }: AddGroupMemberScreenProps) => 
   const everyone = useAllMembers();
   const current = useGroupMembers(groupId);
   const addMember = useAddGroupMember(groupId);
+  const [search, setSearch] = useState("");
 
   if (everyone.isPending || current.isPending) {
     return (
@@ -52,11 +56,13 @@ export const AddGroupMemberScreen = ({ groupId }: AddGroupMemberScreenProps) => 
   }
 
   const candidates = groupMemberCandidates(everyone.data, current.data.items);
+  const query = search.trim().toLocaleLowerCase();
+  const matching = candidates.filter((member) => formatPersonName(member).toLocaleLowerCase().includes(query));
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["right", "bottom", "left"]}>
       <FlatList
-        data={candidates}
+        data={matching}
         keyExtractor={(member) => member.id}
         renderItem={({ item }) => (
           <GroupMemberCandidateRow
@@ -68,6 +74,13 @@ export const AddGroupMemberScreen = ({ groupId }: AddGroupMemberScreenProps) => 
         ListHeaderComponent={
           candidates.length > 0 ? (
             <View style={styles.header}>
+              <TextField
+                label={t("monthMemberForm.search")}
+                value={search}
+                onChangeText={setSearch}
+                autoCapitalize="none"
+                inputMode="search"
+              />
               <Text style={styles.text}>{t("groupMemberForm.hint")}</Text>
               {addMember.error ? (
                 <Text style={styles.error} accessibilityLiveRegion="polite">
@@ -79,10 +92,14 @@ export const AddGroupMemberScreen = ({ groupId }: AddGroupMemberScreenProps) => 
         }
         ListEmptyComponent={
           <View style={styles.state}>
-            <Text style={styles.text}>{t("groupMemberForm.membersEmpty")}</Text>
+            <Text style={styles.text}>
+              {candidates.length > 0 ? t("members.searchEmpty") : t("groupMemberForm.membersEmpty")}
+            </Text>
           </View>
         }
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       />
     </SafeAreaView>
   );

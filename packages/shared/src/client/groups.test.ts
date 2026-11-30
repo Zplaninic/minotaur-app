@@ -21,6 +21,7 @@ const member = (id: string, role: MemberRole): MemberResponse => ({
   email: null,
   phone: null,
   guardians: [],
+  isNew: false,
   createdAt: "2026-11-15T17:00:22.251Z",
 });
 

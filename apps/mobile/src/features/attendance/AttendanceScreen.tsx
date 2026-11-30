@@ -187,7 +187,6 @@ export const AttendanceScreen = ({ groupId, now: fixedNow }: AttendanceScreenPro
               {t("attendance.count", { count: formatNumber(attended), total: formatNumber(members.length) })}
             </Text>
             {future ? <Text style={styles.text}>{t("attendance.futureHint")}</Text> : null}
-            {addMemberButton}
             {latestTick?.status === "error" ? (
               <Text style={styles.error} accessibilityLiveRegion="polite">
                 {errorMessage(toErrorCode(latestTick.error))}
@@ -200,6 +199,7 @@ export const AttendanceScreen = ({ groupId, now: fixedNow }: AttendanceScreenPro
             <Text style={styles.text}>{t("attendance.noMembers")}</Text>
           </View>
         }
+        ListFooterComponent={addMemberButton ? <View style={styles.listFooter}>{addMemberButton}</View> : undefined}
         refreshing={refreshing}
         onRefresh={onRefresh}
         contentContainerStyle={styles.content}
@@ -266,6 +266,10 @@ const styles = StyleSheet.create({
     gap: spacing[2],
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],
+  },
+  listFooter: {
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[4],
   },
   state: {
     gap: spacing[3],

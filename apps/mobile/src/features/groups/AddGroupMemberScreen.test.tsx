@@ -59,6 +59,18 @@ describe("AddGroupMemberScreen", () => {
     expect(screen.queryByRole("button", { name: addLabel("Petra Kovač") })).not.toBeOnTheScreen();
   });
 
+  it("narrows the list while searching and says when nobody matches", async () => {
+    await renderScreen();
+    await screen.findByRole("button", { name: addLabel("Marko Novak") });
+
+    await fireEvent.changeText(screen.getByLabelText(t("monthMemberForm.search")), "nova");
+    expect(screen.getByRole("button", { name: addLabel("Marko Novak") })).toBeOnTheScreen();
+
+    await fireEvent.changeText(screen.getByLabelText(t("monthMemberForm.search")), "xyz");
+    expect(screen.queryByRole("button", { name: addLabel("Marko Novak") })).not.toBeOnTheScreen();
+    expect(screen.getByText(t("members.searchEmpty"))).toBeOnTheScreen();
+  });
+
   it("adds the pressed member and goes back", async () => {
     await renderScreen();
     await fireEvent.press(await screen.findByRole("button", { name: addLabel("Marko Novak") }));

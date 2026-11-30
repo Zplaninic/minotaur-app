@@ -32,6 +32,7 @@ const petra: MemberResponse = {
   email: "petra@example.com",
   phone: null,
   guardians: [],
+  isNew: false,
   createdAt: "2026-11-15T17:00:00.000Z",
 };
 

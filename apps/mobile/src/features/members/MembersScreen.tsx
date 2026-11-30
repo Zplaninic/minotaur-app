@@ -79,9 +79,6 @@ export const MembersScreen = () => {
         )}
         ListHeaderComponent={
           <View style={styles.header}>
-            {ability.can("create", "Member") ? (
-              <Button label={t("members.add")} onPress={() => router.push("/members/new")} />
-            ) : null}
             <TextField
               label={t("members.search")}
               value={search}
@@ -90,6 +87,9 @@ export const MembersScreen = () => {
               autoCapitalize="none"
               inputMode="search"
             />
+            {ability.can("create", "Member") ? (
+              <Button label={t("members.add")} variant="secondary" onPress={() => router.push("/members/new")} />
+            ) : null}
             {ability.can("read", "Subscription") ? (
               <CheckboxList
                 label={t("members.filter")}

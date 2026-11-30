@@ -71,6 +71,7 @@ describe("memberResponse", () => {
       email: null,
       phone: null,
       guardians: [],
+      isNew: false,
       createdAt: "2026-11-15T17:00:22.251Z",
     };
     expect(memberResponse.parse(value)).toEqual(value);

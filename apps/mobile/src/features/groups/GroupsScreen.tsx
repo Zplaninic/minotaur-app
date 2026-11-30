@@ -1,8 +1,9 @@
+import type { GroupResponse } from "@repo/shared";
 import { toErrorCode } from "@repo/shared/client";
 import { useRouter } from "expo-router";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useAbility } from "../../api/auth";
+import { useAbility, useMe } from "../../api/auth";
 import { useGroups } from "../../api/groups";
 import { Button } from "../../components/Button";
 import { useMessages } from "../../lib/messages";
@@ -44,15 +45,24 @@ export const GroupsScreen = () => {
   const router = useRouter();
   const ability = useAbility();
   const groups = useGroups();
+  const me = useMe();
   const { refreshing, onRefresh } = useManualRefresh(groups.refetch);
+  const isMine = (group: GroupResponse) => group.owner.id === me.data?.memberId;
+  const items = groups.data?.items ?? [];
+  // A trainer's own groups lead the list.
+  const ordered = [...items.filter(isMine), ...items.filter((group) => !isMine(group))];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["right", "bottom", "left"]}>
       <FlatList
-        data={groups.data?.items ?? []}
+        data={ordered}
         keyExtractor={(group) => group.id}
         renderItem={({ item }) => (
-          <GroupRow group={item} onPress={() => router.push({ pathname: "/groups/[id]", params: { id: item.id } })} />
+          <GroupRow
+            group={item}
+            mine={isMine(item)}
+            onPress={() => router.push({ pathname: "/groups/[id]", params: { id: item.id } })}
+          />
         )}
         ListHeaderComponent={
           ability.can("create", "Group") ? (

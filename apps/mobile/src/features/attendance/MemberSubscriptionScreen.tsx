@@ -4,7 +4,6 @@ import { useRouter } from "expo-router";
 import { ActivityIndicator, StyleSheet, Text } from "react-native";
 import { useGroupAttendance, useSetMonthPaid, useSetMonthSubscription } from "../../api/attendance";
 import { useAbility } from "../../api/auth";
-import { useSetMemberNew } from "../../api/members";
 import { useSubscriptions } from "../../api/subscriptions";
 import { Button } from "../../components/Button";
 import { CheckboxList } from "../../components/CheckboxList";
@@ -14,6 +13,8 @@ import { Screen } from "../../components/Screen";
 import { formatMoney, formatMonth, formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { MonthCommentForm } from "./MonthCommentForm";
+import { MonthMemberContacts } from "./MonthMemberContacts";
+import { NewMemberToggle } from "../members/NewMemberToggle";
 import { bodyLineHeight, colors, fonts, fontSizes, headingLineHeight } from "../../theme/tokens";
 
 type MemberSubscriptionScreenProps = {
@@ -35,7 +36,6 @@ export const MemberSubscriptionScreen = ({ groupId, month, memberId }: MemberSub
   const subscriptions = useSubscriptions();
   const setSubscription = useSetMonthSubscription(groupId, month, memberId);
   const setPaid = useSetMonthPaid(groupId, month, memberId);
-  const setNew = useSetMemberNew(memberId);
   const canMarkNew = useAbility().can("update", "Member");
 
   if (attendance.isPending || subscriptions.isPending) {
@@ -101,8 +101,6 @@ export const MemberSubscriptionScreen = ({ groupId, month, memberId }: MemberSub
   const paid = setPaid.isPending ? setPaid.variables : member.paid;
   const canPay = member.subscription !== null;
   const paidError = setPaid.error ? errorMessage(toErrorCode(setPaid.error)) : undefined;
-  // While saving, show the value being saved rather than jumping back.
-  const isNew = setNew.isPending ? setNew.variables : member.isNew;
 
   const onSelect = (value: string) => {
     if (!setSubscription.isPending) {
@@ -116,6 +114,13 @@ export const MemberSubscriptionScreen = ({ groupId, month, memberId }: MemberSub
         {t("monthSubscriptionForm.hint", { name: formatPersonName(member), month: formatMonth(month) })}
       </Text>
       <Text style={fieldStyles.value}>{t("monthSubscriptionForm.allGroups")}</Text>
+      <OptionList
+        label={t("monthSubscriptionForm.label")}
+        options={options}
+        selected={selected}
+        onSelect={onSelect}
+        error={error}
+      />
       <CheckboxList
         label={t("monthSubscriptionForm.payment")}
         options={[{ value: "paid", label: t("monthSubscriptionForm.paid") }]}
@@ -129,28 +134,10 @@ export const MemberSubscriptionScreen = ({ groupId, month, memberId }: MemberSub
         error={paidError}
       />
       {canPay ? null : <Text style={fieldStyles.value}>{t("monthSubscriptionForm.paidNeedsSubscription")}</Text>}
-      {canMarkNew ? (
-        <CheckboxList
-          label={t("monthSubscriptionForm.newLabel")}
-          options={[{ value: "new", label: t("monthSubscriptionForm.new") }]}
-          selected={isNew ? ["new"] : []}
-          onToggle={() => {
-            if (!setNew.isPending) {
-              setNew.mutate(!isNew);
-            }
-          }}
-          error={setNew.error ? errorMessage(toErrorCode(setNew.error)) : undefined}
-        />
-      ) : null}
       <MonthCommentForm groupId={groupId} month={month} member={member} />
-      <OptionList
-        label={t("monthSubscriptionForm.label")}
-        options={options}
-        selected={selected}
-        onSelect={onSelect}
-        error={error}
-      />
-      {setSubscription.isPending || setPaid.isPending || setNew.isPending ? (
+      {canMarkNew ? <NewMemberToggle memberId={memberId} isNew={member.isNew} /> : null}
+      <MonthMemberContacts memberId={memberId} />
+      {setSubscription.isPending || setPaid.isPending ? (
         <Text style={fieldStyles.value} accessibilityLiveRegion="polite">
           {t("monthSubscriptionForm.saving")}
         </Text>

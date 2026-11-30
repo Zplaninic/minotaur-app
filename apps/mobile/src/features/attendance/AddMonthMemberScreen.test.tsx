@@ -92,6 +92,23 @@ describe("AddMonthMemberScreen", () => {
     );
   });
 
+  it("narrows the list while searching and says when nobody matches", async () => {
+    await render(
+      <Providers>
+        <AddMonthMemberScreen groupId="1" month="2026-11" />
+      </Providers>,
+    );
+    await screen.findByText("Mia Novak");
+    expect(screen.getByText("Ivo Babić")).toBeOnTheScreen();
+
+    await fireEvent.changeText(screen.getByLabelText(t("monthMemberForm.search")), "  babi");
+    expect(screen.getByText("Ivo Babić")).toBeOnTheScreen();
+    expect(screen.queryByText("Mia Novak")).not.toBeOnTheScreen();
+
+    await fireEvent.changeText(screen.getByLabelText(t("monthMemberForm.search")), "xyz");
+    expect(screen.getByText(t("members.searchEmpty"))).toBeOnTheScreen();
+  });
+
   it("adds a member from outside the group to the month and the group", async () => {
     await render(
       <Providers>

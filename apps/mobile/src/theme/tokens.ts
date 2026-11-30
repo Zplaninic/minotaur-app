@@ -41,6 +41,8 @@ export const colors = {
   beige30: "#F8F5F2",
   beige20: "#FAF8F6",
   beige10: "#FDFCFB",
+  // green-dark at 50% alpha, behind an open overlay.
+  backdrop: "#01413180",
 } as const;
 
 // React Native needs one font family name per weight. These match the keys
@@ -95,6 +97,13 @@ export const shadows = {
     shadowRadius: spacing[3],
     elevation: 2,
   },
+  overlay: {
+    shadowColor: colors.greenDark,
+    shadowOffset: { width: 0, height: spacing[2] },
+    shadowOpacity: 0.24,
+    shadowRadius: spacing[6],
+    elevation: 8,
+  },
 } as const;
 
 export const opacity = {
@@ -113,6 +122,11 @@ export const durations = {
 export const minTouchSize = spacing[12];
 
 export const logoWidth = spacing[16] * 4;
+
+export const iconSize = spacing[6];
+
+// The menu panel never grows wider than this on large phones and tablets.
+export const menuMaxWidth = spacing[16] * 5;
 
 const LINE_HEIGHT_HEADING = 1.2;
 const LINE_HEIGHT_BODY = 1.5;

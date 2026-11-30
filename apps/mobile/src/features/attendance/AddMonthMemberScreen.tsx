@@ -8,6 +8,7 @@ import { useAddMonthMember, useGroupAttendance } from "../../api/attendance";
 import { useGroupMembers } from "../../api/groups";
 import { useAllMembers } from "../../api/members";
 import { Button } from "../../components/Button";
+import { TextField } from "../../components/TextField";
 import { formatMonth, formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { bodyLineHeight, colors, fonts, fontSizes, headingLineHeight, radii, spacing } from "../../theme/tokens";
@@ -32,6 +33,7 @@ export const AddMonthMemberScreen = ({ groupId, month, newMemberId }: AddMonthMe
   const attendance = useGroupAttendance(groupId, month);
   const addMember = useAddMonthMember(groupId, month);
   const [joinGroup, setJoinGroup] = useState(false);
+  const [search, setSearch] = useState("");
 
   if (everyone.isPending || groupMembers.isPending || attendance.isPending) {
     return (
@@ -66,9 +68,11 @@ export const AddMonthMemberScreen = ({ groupId, month, newMemberId }: AddMonthMe
 
   const candidates = monthRosterCandidates(everyone.data, groupMembers.data.items, attendance.data.members);
   const isNew = (id: string) => id === newMemberId;
-  const listed = candidates.filter(({ member }) => !isNew(member.id));
+  const query = search.trim().toLocaleLowerCase();
+  const matching = candidates.filter(({ member }) => formatPersonName(member).toLocaleLowerCase().includes(query));
+  const listed = matching.filter(({ member }) => !isNew(member.id));
   const sections = [
-    { title: t("monthMemberForm.newMemberSection"), data: candidates.filter(({ member }) => isNew(member.id)) },
+    { title: t("monthMemberForm.newMemberSection"), data: matching.filter(({ member }) => isNew(member.id)) },
     { title: t("monthMemberForm.groupMembers"), data: listed.filter(({ inGroup }) => inGroup) },
     { title: t("monthMemberForm.otherMembers"), data: listed.filter(({ inGroup }) => !inGroup) },
   ].filter((section) => section.data.length > 0);
@@ -105,6 +109,15 @@ export const AddMonthMemberScreen = ({ groupId, month, newMemberId }: AddMonthMe
         )}
         ListHeaderComponent={
           <View style={styles.header}>
+            {candidates.length > 0 ? (
+              <TextField
+                label={t("monthMemberForm.search")}
+                value={search}
+                onChangeText={setSearch}
+                autoCapitalize="none"
+                inputMode="search"
+              />
+            ) : null}
             <Button
               label={t("monthMemberForm.newMember")}
               variant="secondary"
@@ -131,10 +144,14 @@ export const AddMonthMemberScreen = ({ groupId, month, newMemberId }: AddMonthMe
         }
         ListEmptyComponent={
           <View style={styles.state}>
-            <Text style={styles.text}>{t("monthMemberForm.membersEmpty")}</Text>
+            <Text style={styles.text}>
+              {candidates.length > 0 ? t("members.searchEmpty") : t("monthMemberForm.membersEmpty")}
+            </Text>
           </View>
         }
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       />
     </SafeAreaView>
   );

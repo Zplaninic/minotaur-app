@@ -26,7 +26,7 @@ const group = {
   archived: false,
 };
 
-const groupName = /^Petra Kovač - Monday - 5:00\sPM - 6:30\sPM$/;
+const groupName = /^Monday · 5:00\sPM – 6:30\sPM · Petra Kovač$/;
 
 let history: MemberHistoryResponse;
 let online: boolean;
@@ -85,6 +85,12 @@ describe("MemberScreen", () => {
     expect(screen.getByText(t("member.months.attended", { attended: 6, sessions: 8 }))).toBeOnTheScreen();
     expect(screen.getByText(t("member.months.notPaid"))).toBeOnTheScreen();
     expect(screen.getByText(t("member.months.comment", { comment: "Borrowed shoes" }))).toBeOnTheScreen();
+  });
+
+  it("shows the New badge only on a member who is new to the club", async () => {
+    await renderScreen();
+    await screen.findByRole("header", { name: "Ana Horvat" });
+    expect(screen.queryByText(t("member.newBadge"))).toBeNull();
   });
 
   it("calls a guardian, and opens the group and the edit form", async () => {

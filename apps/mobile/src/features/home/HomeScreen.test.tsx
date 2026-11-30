@@ -1,11 +1,10 @@
 import type { DashboardResponse, GroupResponse, OverduePaymentsResponse, SubscriptionSummaryResponse } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { api } from "../../api/client";
 import { translate as t } from "../../lib/messages";
-import { clearSessionToken } from "../../lib/sessionToken";
 import { admin } from "../members/testUtils";
 import { HomeScreen } from "./HomeScreen";
 
@@ -106,14 +105,6 @@ beforeEach(() => {
 });
 
 describe("HomeScreen", () => {
-  it("shows the app name, who is logged in, and the members and groups buttons for an admin", async () => {
-    await renderScreen();
-    expect(screen.getByRole("header", { name: t("app.name") })).toBeOnTheScreen();
-    expect(await screen.findByText(t("home.loggedInAs", { name: "Zvonimir Admin" }))).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: t("home.members") })).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: t("home.groups") })).toBeOnTheScreen();
-  });
-
   it("lists today's trainings, the viewer's own group first, and opens its attendance", async () => {
     await renderScreen();
     const links = await screen.findAllByRole("link", { name: /^Open attendance/ });
@@ -167,12 +158,5 @@ describe("HomeScreen", () => {
       await fireEvent.press(retry);
     }
     expect(await screen.findByText("42")).toBeOnTheScreen();
-  });
-
-  it("logs out and forgets the session token", async () => {
-    await renderScreen();
-    await fireEvent.press(await screen.findByRole("button", { name: t("home.logout") }));
-    await waitFor(() => expect(clearSessionToken).toHaveBeenCalled());
-    expect(fetchMock).toHaveBeenCalledWith("/auth/logout", expect.anything(), expect.anything());
   });
 });

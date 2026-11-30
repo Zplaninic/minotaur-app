@@ -225,8 +225,11 @@ describe("PUT /members/:id/new", () => {
 
   it("sets and removes the badge, logging each change", async () => {
     const created = memberResponse.parse((await post(body())).json());
+    expect(created.isNew).toBe(false);
     expect((await setNew(created.id, { isNew: true })).statusCode).toBe(204);
     expect((await app.db.member.findUniqueOrThrow({ where: { id: Number(created.id) } })).isNew).toBe(true);
+    const read = await app.inject({ method: "GET", url: `/members/${created.id}`, headers });
+    expect(memberResponse.parse(read.json()).isNew).toBe(true);
     // Setting it again changes nothing and logs nothing.
     expect((await setNew(created.id, { isNew: true })).statusCode).toBe(204);
     expect((await setNew(created.id, { isNew: false })).statusCode).toBe(204);
