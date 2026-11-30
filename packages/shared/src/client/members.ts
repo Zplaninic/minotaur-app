@@ -44,12 +44,15 @@ export const fetchMembersPage = (api: ApiClient, query: MembersPageQuery): Promi
 export const nextMembersPage = (last: ListMembersResponse): number | undefined =>
   last.page * last.pageSize < last.total ? last.page + 1 : undefined;
 
-// Every member, fetched page by page. For pickers that need the whole club.
-export const fetchAllMembers = async (api: ApiClient): Promise<MemberResponse[]> => {
+export type MembersFilter = Pick<MembersPageQuery, "unpaid" | "search">;
+
+// Every member the filter matches, fetched page by page. For pickers that
+// need the whole club, and for exports.
+export const fetchAllMembers = async (api: ApiClient, filter: MembersFilter = {}): Promise<MemberResponse[]> => {
   const members: MemberResponse[] = [];
   let page: number | undefined = 1;
   while (page !== undefined) {
-    const result = await fetchMembersPage(api, { page, pageSize: MAX_PAGE_SIZE });
+    const result = await fetchMembersPage(api, { ...filter, page, pageSize: MAX_PAGE_SIZE });
     members.push(...result.items);
     page = nextMembersPage(result);
   }

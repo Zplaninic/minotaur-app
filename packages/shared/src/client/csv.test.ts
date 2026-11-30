@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectDelimiter, parseCsv } from "./csv.js";
+import { detectDelimiter, parseCsv, toCsv } from "./csv.js";
 
 describe("detectDelimiter", () => {
   it("picks the delimiter the header uses most", () => {
@@ -38,5 +38,28 @@ describe("parseCsv", () => {
 
   it("returns no records for an empty file", () => {
     expect(parseCsv("")).toEqual([]);
+  });
+});
+
+describe("toCsv", () => {
+  it("writes semicolon-separated lines after a byte order mark", () => {
+    expect(toCsv([["Name", "Surname"], ["Ana", "Babić"]])).toBe("\uFEFFName;Surname\r\nAna;Babić\r\n");
+  });
+
+  it("quotes cells with a semicolon, a quote or a line break", () => {
+    expect(toCsv([["Horvat; Ana", 'line 1\nline "2"']])).toBe('\uFEFF"Horvat; Ana";"line 1\nline ""2"""\r\n');
+  });
+
+  it("reads back what it wrote", () => {
+    const rows = [["Name", "Note"], ["Ana", 'said "hi"; left\nearly'], ["", ""]];
+    expect(parseCsv(toCsv(rows))).toEqual(rows);
+  });
+
+  it("turns cells a spreadsheet would run as a formula into text", () => {
+    expect(toCsv([["=SUM(A1)", "@cmd", "+1+2", "-A1"]])).toBe("\uFEFF'=SUM(A1);'@cmd;'+1+2;'-A1\r\n");
+  });
+
+  it("leaves phone numbers and negative numbers as they are", () => {
+    expect(toCsv([["+385 91 123 4567", "-12.5"]])).toBe("\uFEFF+385 91 123 4567;-12.5\r\n");
   });
 });

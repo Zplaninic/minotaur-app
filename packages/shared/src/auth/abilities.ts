@@ -1,7 +1,7 @@
 import { AbilityBuilder, createMongoAbility, type MongoAbility } from "@casl/ability";
 import type { MemberRole } from "../types/member.js";
 
-export type Action = "manage" | "read" | "create" | "update" | "delete";
+export type Action = "manage" | "read" | "create" | "update" | "delete" | "export";
 export type Subject = "Guardian" | "Member" | "Group" | "Attendance" | "Subscription" | "AuditEvent" | "EnrollmentRequest" | "Team" | "all";
 export type AppAbility = MongoAbility<[Action, Subject]>;
 
@@ -28,6 +28,8 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       cannot("manage", "EnrollmentRequest");
       // Who can log in, and with which role, is for admins only.
       cannot("manage", "Team");
+      // Exported files take members' and guardians' data out of the app; admins only.
+      cannot("export", "all");
       break;
     case "member":
     case "child":

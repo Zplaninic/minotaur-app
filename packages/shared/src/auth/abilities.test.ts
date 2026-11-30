@@ -57,6 +57,19 @@ describe("defineAbilityFor", () => {
     }
   });
 
+  it("lets an admin export members and attendance", () => {
+    const ability = defineAbilityFor({ memberId: "1", role: "admin" });
+    expect(ability.can("export", "Member")).toBe(true);
+    expect(ability.can("export", "Attendance")).toBe(true);
+  });
+
+  it("lets a trainer export nothing", () => {
+    const ability = defineAbilityFor({ memberId: "1", role: "trainer" });
+    expect(ability.can("export", "Member")).toBe(false);
+    expect(ability.can("export", "Attendance")).toBe(false);
+    expect(ability.can("read", "Member")).toBe(true);
+  });
+
   it("lets an admin manage the team", () => {
     const ability = defineAbilityFor({ memberId: "1", role: "admin" });
     expect(ability.can("read", "Team")).toBe(true);

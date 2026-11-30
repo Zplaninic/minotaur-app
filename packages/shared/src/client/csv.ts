@@ -68,3 +68,34 @@ export const parseCsv = (input: string, delimiter = detectDelimiter(input)): str
   }
   return records;
 };
+
+// Semicolons and a byte order mark: Croatian Excel then opens the file with a
+// double click, in columns and with č, ć, š, ž and đ intact.
+const EXPORT_DELIMITER = ";";
+
+// A "+" or "-" followed only by digits and punctuation is a phone number or
+// a number, not a formula.
+const PLAIN_SIGNED = /^[+-][\d\s()./-]*$/;
+
+// Spreadsheets run a cell that starts with one of these as a formula. Names
+// and comments are typed in by people, so such a cell gets a leading
+// apostrophe, which makes it plain text.
+const neutralizeFormula = (cell: string): string => {
+  const first = cell[0];
+  const formula =
+    first === "=" ||
+    first === "@" ||
+    first === "\t" ||
+    first === "\r" ||
+    ((first === "+" || first === "-") && !PLAIN_SIGNED.test(cell));
+  return formula ? `'${cell}` : cell;
+};
+
+const toCsvField = (cell: string): string => {
+  const safe = neutralizeFormula(cell);
+  return /[";\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+};
+
+// Rows of cells as a CSV file for a spreadsheet; the first row is the header.
+export const toCsv = (rows: readonly (readonly string[])[]): string =>
+  BOM + rows.map((row) => row.map(toCsvField).join(EXPORT_DELIMITER) + "\r\n").join("");
