@@ -5,12 +5,15 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
+import { downloadCsv } from "../lib/downloadCsv";
 import { translate as t } from "../lib/messages";
 import { createAppRouter } from "./router";
 
 vi.mock("../api/client", () => ({ api: { fetch: vi.fn() } }));
+vi.mock("../lib/downloadCsv", () => ({ downloadCsv: vi.fn() }));
 
 const fetchMock = vi.mocked(api.fetch);
+const downloadMock = vi.mocked(downloadCsv);
 
 const admin: MeResponse = {
   memberId: "9",
@@ -77,6 +80,7 @@ beforeEach(() => {
     },
   ];
   fetchMock.mockReset();
+  downloadMock.mockReset();
   fetchMock.mockImplementation(async (path, _schema, init) => {
     if (path === "/me") {
       return me;
@@ -259,10 +263,25 @@ describe("GroupPage", () => {
     expect(fetchMock).not.toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ method: "DELETE" }));
   });
 
+  it("exports the group's members as CSV", async () => {
+    renderAt("/groups/1");
+    await screen.findByRole("rowheader", { name: /^Ana Horvat/ });
+
+    fireEvent.click(screen.getByRole("button", { name: t("export.csv") }));
+
+    const [fileName, rows] = downloadMock.mock.calls[0] ?? [];
+    expect(fileName).toMatch(/^group-1-members-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(rows).toEqual([
+      ["Name", "Surname", "Birthday", "Email", "Phone", "Guardian 1 name", "Guardian 1 email", "Guardian 1 phone"],
+      ["Ana", "Horvat", "2014-03-12", "", "+385 91 123 4567", "Iva Horvat", "iva@example.com", ""],
+    ]);
+  });
+
   it("shows a trainer the members without the add and remove buttons", async () => {
     me = { ...admin, role: "trainer" };
     renderAt("/groups/1");
     expect(await screen.findByRole("rowheader", { name: /^Ana Horvat/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("export.csv") })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: t("groupMembers.add") })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: t("group.delete") })).not.toBeInTheDocument();

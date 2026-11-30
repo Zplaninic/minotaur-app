@@ -20,11 +20,13 @@ import { AddMonthMemberForm } from "../features/attendance/AddMonthMemberForm";
 import { AddSessionForm } from "../features/attendance/AddSessionForm";
 import navStyles from "../features/attendance/Attendance.module.css";
 import { AttendanceError } from "../features/attendance/AttendanceError";
+import { attendanceCsvRows } from "../features/attendance/attendanceCsv";
 import { AttendanceGrid } from "../features/attendance/AttendanceGrid";
 import { CreateMonthSessions } from "../features/attendance/CreateMonthSessions";
 import { SessionChecklist } from "../features/attendance/SessionChecklist";
 import { groupName } from "../features/groups/groupName";
 import { MemberForm } from "../features/members/MemberForm";
+import { downloadCsv } from "../lib/downloadCsv";
 import { formatMonth, formatSessionDate } from "../lib/format";
 import { useMessages } from "../lib/messages";
 import { useNarrowScreen } from "../lib/useNarrowScreen";
@@ -87,6 +89,19 @@ export const AttendancePage = () => {
           {group.isSuccess ? <p className={styles.group}>{groupName(group.data, t)}</p> : null}
         </div>
         <div className={styles.actions}>
+          {ability.can("export", "Attendance") && attendance.isSuccess && attendance.data.members.length > 0 ? (
+            <Button
+              variant="secondary"
+              onClick={() =>
+                downloadCsv(
+                  t("export.fileName.attendance", { group: groupId, month }),
+                  attendanceCsvRows(attendance.data, t, ability.can("read", "Subscription")),
+                )
+              }
+            >
+              {t("export.csv")}
+            </Button>
+          ) : null}
           {ability.can("update", "Attendance") && sessions.length > 0 ? (
             <Button variant="secondary" onClick={() => setDialog("member")}>
               {t("attendance.addMember")}

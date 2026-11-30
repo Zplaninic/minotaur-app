@@ -1,8 +1,10 @@
-import type { CreateMemberBody, ImportMembersBody, UpdateMemberBody } from "@repo/shared";
+import type { CreateMemberBody, GroupResponse, ImportMembersBody, MemberResponse, UpdateMemberBody } from "@repo/shared";
 import {
   archiveMember,
   setMemberNew,
   createMember,
+  fetchAllMembers,
+  groupQueries,
   importMembers,
   keysToInvalidateAfterArchiveMember,
   keysToInvalidateAfterSetMemberNew,
@@ -12,6 +14,7 @@ import {
   memberHistoryQueries,
   memberQueries,
   updateMember,
+  type MembersFilter,
   type MembersPageQuery,
 } from "@repo/shared/client";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -95,6 +98,36 @@ export const useImportMembers = () => {
       await Promise.all(
         keysToInvalidateAfterImportMembers.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       );
+    },
+  });
+};
+
+export type MembersExport = {
+  members: MemberResponse[];
+  // The groups each member is in, by member id.
+  groupsByMember: Map<string, GroupResponse[]>;
+};
+
+// Everything a members export holds, fetched fresh when asked for: every
+// member the filter matches, and the roster of every group.
+export const useExportMembers = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (filter: MembersFilter): Promise<MembersExport> => {
+      const [members, groups] = await Promise.all([
+        fetchAllMembers(api, filter),
+        queryClient.fetchQuery(groupQueries.list(api)),
+      ]);
+      const rosters = await Promise.all(
+        groups.items.map((group) => queryClient.fetchQuery(groupQueries.members(api, group.id))),
+      );
+      const groupsByMember = new Map<string, GroupResponse[]>();
+      groups.items.forEach((group, index) => {
+        for (const member of rosters[index]?.items ?? []) {
+          groupsByMember.set(member.id, [...(groupsByMember.get(member.id) ?? []), group]);
+        }
+      });
+      return { members, groupsByMember };
     },
   });
 };

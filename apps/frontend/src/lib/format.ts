@@ -30,3 +30,11 @@ export const formatNumber = (value: number): string => new Intl.NumberFormat(cur
 // A share from 0 to 1, as a whole percentage.
 export const formatPercent = (share: number): string =>
   new Intl.NumberFormat(currentLanguage(), { style: "percent", maximumFractionDigits: 0 }).format(share);
+
+// A plain number with two decimals and no grouping, for spreadsheet cells, e.g. "45.50".
+export const formatDecimal = (value: number): string =>
+  new Intl.NumberFormat(currentLanguage(), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    useGrouping: false,
+  }).format(value);

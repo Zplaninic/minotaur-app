@@ -33,6 +33,21 @@ describe("fetchAllMembers", () => {
     expect(await fetchAllMembers(api)).toEqual([]);
     expect(paths).toEqual(["/members?page=1&pageSize=100", "/members?page=2&pageSize=100"]);
   });
+
+  it("keeps the filter on every page", async () => {
+    const paths: string[] = [];
+    const api: ApiClient = {
+      fetch: async (path, schema) => {
+        paths.push(path);
+        return schema.parse({ items: [], page: paths.length, pageSize: 100, total: 150 });
+      },
+    };
+    await fetchAllMembers(api, { unpaid: true, search: " ana " });
+    expect(paths).toEqual([
+      "/members?page=1&pageSize=100&unpaid=true&search=ana",
+      "/members?page=2&pageSize=100&unpaid=true&search=ana",
+    ]);
+  });
 });
 
 describe("fetchMembersPage", () => {

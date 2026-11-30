@@ -2,7 +2,7 @@ import { toErrorCode } from "@repo/shared/client";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAbility } from "../api/auth";
-import { useArchiveGroup, useGroup } from "../api/groups";
+import { useArchiveGroup, useGroup, useGroupMembers } from "../api/groups";
 import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
@@ -11,8 +11,11 @@ import { GroupForm } from "../features/groups/GroupForm";
 import { GroupMemberCount } from "../features/groups/GroupMemberCount";
 import { GroupMembersTable } from "../features/groups/GroupMembersTable";
 import { groupAgeRange, groupName } from "../features/groups/groupName";
+import { memberCsvRows } from "../features/members/memberCsv";
+import { downloadCsv } from "../lib/downloadCsv";
 import { formatPersonName, formatTimeOfDay } from "../lib/format";
 import { useMessages, weekdayKey } from "../lib/messages";
+import { useToday } from "../lib/useToday";
 import styles from "./GroupPage.module.css";
 import { LoadingState } from "../components/LoadingState";
 
@@ -21,6 +24,9 @@ export const GroupPage = () => {
   const { groupId } = useParams({ from: "/app/groups/$groupId" });
   const ability = useAbility();
   const group = useGroup(groupId);
+  // The same query as the members table below.
+  const members = useGroupMembers(groupId);
+  const today = useToday();
   const navigate = useNavigate();
   const archiveGroup = useArchiveGroup(groupId);
   const [adding, setAdding] = useState(false);
@@ -109,9 +115,24 @@ export const GroupPage = () => {
           <section className={styles.members} aria-labelledby="group-members-title">
             <div className={styles.header}>
               <h2 id="group-members-title">{t("groupMembers.title")}</h2>
-              {ability.can("update", "Group") ? (
-                <Button onClick={() => setAdding(true)}>{t("groupMembers.add")}</Button>
-              ) : null}
+              <div className={styles.headerActions}>
+                {ability.can("export", "Member") && members.isSuccess && members.data.items.length > 0 ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      downloadCsv(
+                        t("export.fileName.groupMembers", { group: groupId, date: today }),
+                        memberCsvRows(members.data.items, t),
+                      )
+                    }
+                  >
+                    {t("export.csv")}
+                  </Button>
+                ) : null}
+                {ability.can("update", "Group") ? (
+                  <Button onClick={() => setAdding(true)}>{t("groupMembers.add")}</Button>
+                ) : null}
+              </div>
             </div>
             <GroupMembersTable groupId={groupId} />
           </section>
