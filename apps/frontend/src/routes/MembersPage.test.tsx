@@ -23,6 +23,7 @@ const ana: MemberResponse = {
   email: null,
   phone: null,
   guardians: [{ id: "1", name: "Iva", surname: "Horvat", email: null, phone: "+385 91 123 4567" }],
+  isNew: false,
   createdAt: "2026-11-15T17:00:00.000Z",
 };
 

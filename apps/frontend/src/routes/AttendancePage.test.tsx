@@ -31,6 +31,7 @@ const member = (id: string, name: string, surname: string, role: MemberRole): Me
   email: null,
   phone: null,
   guardians: [],
+  isNew: false,
   createdAt: "2026-11-15T17:00:00.000Z",
 });
 

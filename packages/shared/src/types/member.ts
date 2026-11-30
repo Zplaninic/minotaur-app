@@ -80,6 +80,8 @@ export const memberResponse = z.object({
   email: z.string().nullable(),
   phone: z.string().nullable(),
   guardians: z.array(guardianResponse),
+  // New to the club: came in through an enrollment, or marked by hand.
+  isNew: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 export type MemberResponse = z.infer<typeof memberResponse>;

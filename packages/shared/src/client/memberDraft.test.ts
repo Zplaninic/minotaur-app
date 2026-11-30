@@ -139,6 +139,7 @@ describe("editing a member", () => {
     email: null,
     phone: "+385 91 000 0000",
     guardians: [{ id: "3", name: "Maja", surname: "Golub", email: null, phone: null }],
+    isNew: false,
     createdAt: "2026-11-15T17:00:00.000Z",
   };
 

@@ -32,6 +32,7 @@ const trainer: MemberResponse = {
   email: "ana@example.com",
   phone: null,
   guardians: [],
+  isNew: false,
   createdAt: "2026-09-01T10:00:00.000Z",
 };
 
