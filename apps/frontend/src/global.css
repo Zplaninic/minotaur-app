@@ -4,6 +4,12 @@
   box-sizing: border-box;
 }
 
+/* Keep room for the scrollbar on every page, so short and long pages are
+   equally wide and the header does not shift when switching between them. */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
   background-color: var(--color-beige-40);
