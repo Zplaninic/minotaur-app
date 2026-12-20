@@ -83,6 +83,19 @@ export const RoutePage = () => {
 
           <div className={styles.layout}>
             <section className={styles.photoColumn} aria-label={t("route.photo")}>
+              {canSet && !markingHolds ? (
+                <div className={styles.photoActions}>
+                  {route.data.photo ? (
+                    <Button onClick={() => setMarkingHolds(true)}>{t("route.markHolds")}</Button>
+                  ) : null}
+                  <RoutePhotoUpload
+                    routeId={routeId}
+                    hasPhoto={route.data.photo !== null}
+                    holdCount={route.data.holds.length}
+                    onUploaded={() => setMarkingHolds(true)}
+                  />
+                </div>
+              ) : null}
               {route.data.photo && markingHolds ? (
                 <HoldEditor
                   routeId={routeId}
@@ -106,19 +119,6 @@ export const RoutePage = () => {
                 </>
               ) : null}
               {route.data.photo ? null : <p className={styles.state}>{t("route.noPhoto")}</p>}
-              {canSet && !markingHolds ? (
-                <div className={styles.photoActions}>
-                  {route.data.photo ? (
-                    <Button onClick={() => setMarkingHolds(true)}>{t("route.markHolds")}</Button>
-                  ) : null}
-                  <RoutePhotoUpload
-                    routeId={routeId}
-                    hasPhoto={route.data.photo !== null}
-                    holdCount={route.data.holds.length}
-                    onUploaded={() => setMarkingHolds(true)}
-                  />
-                </div>
-              ) : null}
             </section>
 
             <div className={styles.infoColumn}>
