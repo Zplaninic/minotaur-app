@@ -14,7 +14,6 @@ import styles from "./RouteList.module.css";
 import { routeTitle } from "./routeTitle";
 
 const toQuery = (filters: RouteFilterState, today: string): ListRoutesQuery => ({
-  ...(filters.sectorId ? { sectorId: filters.sectorId } : {}),
   ...(filters.gradeFrom ? { gradeFrom: filters.gradeFrom } : {}),
   ...(filters.gradeTo ? { gradeTo: filters.gradeTo } : {}),
   ...(filters.holdColorId ? { holdColorId: filters.holdColorId } : {}),
@@ -76,7 +75,6 @@ export const RouteList = ({ filters }: { filters: RouteFilterState }) => {
               </div>
               <p className={styles.meta}>
                 {t("routes.meta", {
-                  sector: route.sector.name,
                   setter: formatPersonName(route.setter),
                   date: formatCalendarDate(route.setOn),
                 })}

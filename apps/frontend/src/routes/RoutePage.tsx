@@ -124,10 +124,6 @@ export const RoutePage = () => {
             <div className={styles.infoColumn}>
               <dl className={styles.facts}>
                 <div>
-                  <dt>{t("route.sector")}</dt>
-                  <dd>{route.data.sector.name}</dd>
-                </div>
-                <div>
                   <dt>{t("route.grade")}</dt>
                   <dd>{route.data.grade}</dd>
                 </div>

@@ -17,8 +17,7 @@ export const HoldColorsManager = () => {
   const close = () => setEditing(null);
 
   return (
-    <section className={styles.section} aria-labelledby="hold-colors-title">
-      <h2 id="hold-colors-title">{t("routeSetup.holdColors")}</h2>
+    <section className={styles.section} aria-labelledby="route-setup-title">
       {colors.isPending ? <LoadingState label={t("routeSetup.holdColorsLoading")} /> : null}
       {colors.isError ? (
         <div role="alert" className={styles.state}>

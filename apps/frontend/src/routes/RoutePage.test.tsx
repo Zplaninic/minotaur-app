@@ -25,7 +25,6 @@ const route: RouteDetailResponse = {
   id: "1",
   name: "Prvi korak",
   grade: "6b",
-  sector: { id: "3", name: "Kot" },
   holdColor: null,
   setter: { id: "9", name: "Iva", surname: "Trainer" },
   setOn: "2026-12-17",

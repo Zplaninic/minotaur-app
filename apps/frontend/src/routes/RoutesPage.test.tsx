@@ -25,7 +25,6 @@ const krompir: RouteResponse = {
   id: "1",
   name: "Prvi korak",
   grade: "6b",
-  sector: { id: "3", name: "Kot" },
   holdColor: { id: "4", name: "Yellow", hex: "#ffd400" },
   setter: { id: "9", name: "Iva", surname: "Trainer" },
   setOn: "2026-12-17",
@@ -44,9 +43,6 @@ beforeEach(() => {
   fetchMock.mockImplementation(async (path, _schema, init) => {
     if (path === "/me") {
       return trainer;
-    }
-    if (path === "/sectors") {
-      return { items: [{ id: "3", name: "Kot", routeCount: 2, createdAt: krompir.createdAt, updatedAt: krompir.createdAt }] };
     }
     if (path === "/hold-colors") {
       return { items: [krompir.holdColor] };
@@ -78,7 +74,7 @@ const renderPage = () =>
   );
 
 describe("RoutesPage", () => {
-  it("lists routes with their grade, sector and the member's own status", async () => {
+  it("lists routes with their grade, color and the member's own status", async () => {
     renderPage();
     const link = await screen.findByRole("link", { name: "Prvi korak" });
     expect(link).toHaveAttribute("href", "/routes/1");
@@ -86,7 +82,7 @@ describe("RoutesPage", () => {
     expect(within(card).getByText("6b")).toBeInTheDocument();
     expect(within(card).getByText("Yellow")).toBeInTheDocument();
     expect(within(card).getByText(t("routes.mine", { status: t("ascentStatus.flash") }))).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: t("routes.unnamed", { grade: "7a", sector: "Kot" }) })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: t("routes.unnamed", { grade: "7a" }) })).toBeInTheDocument();
   });
 
   it("filters by grade on the server and hides sent routes in the page", async () => {
@@ -106,8 +102,7 @@ describe("RoutesPage", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: t("routes.add") }));
     const dialog = screen.getByRole("dialog", { name: t("routeForm.title") });
-    fireEvent.change(await within(dialog).findByLabelText(t("routeForm.sector")), { target: { value: "3" } });
-    fireEvent.change(within(dialog).getByLabelText(t("routeForm.grade")), { target: { value: "7a" } });
+    fireEvent.change(await within(dialog).findByLabelText(t("routeForm.grade")), { target: { value: "7a" } });
     fireEvent.click(within(dialog).getByRole("button", { name: t("routeForm.submit") }));
 
     await waitFor(() =>
@@ -118,7 +113,7 @@ describe("RoutesPage", () => {
       ),
     );
     const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes" && call?.method === "POST") ?? [];
-    expect(JSON.parse(String(init?.body))).toMatchObject({ sectorId: "3", grade: "7a", setterId: "9", holdColorId: null });
+    expect(JSON.parse(String(init?.body))).toMatchObject({ grade: "7a", setterId: "9", holdColorId: null });
     expect(await screen.findByRole("link", { name: t("route.back") })).toBeInTheDocument();
   });
 
@@ -127,7 +122,6 @@ describe("RoutesPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: t("routes.add") }));
     const dialog = screen.getByRole("dialog", { name: t("routeForm.title") });
     fireEvent.click(await within(dialog).findByRole("button", { name: t("routeForm.submit") }));
-    expect(within(dialog).getByText(t("routeForm.error.sector"))).toBeInTheDocument();
     expect(within(dialog).getByText(t("routeForm.error.grade"))).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalledWith("/routes", expect.anything(), expect.objectContaining({ method: "POST" }));
   });

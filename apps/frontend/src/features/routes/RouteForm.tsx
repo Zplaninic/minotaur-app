@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 import { useMe } from "../../api/auth";
 import { useHoldColors } from "../../api/holdColors";
 import { useRouteSetters, useSaveRoute } from "../../api/routes";
-import { useSectors } from "../../api/sectors";
 import { Button } from "../../components/Button";
 import { LoadingState } from "../../components/LoadingState";
 import { SelectField } from "../../components/SelectField";
@@ -25,7 +24,6 @@ export const RouteForm = ({ route, onCancel, onSaved }: RouteFormProps) => {
   const { errorMessage, t } = useMessages();
   const me = useMe();
   const today = useToday();
-  const sectors = useSectors();
   const holdColors = useHoldColors();
   const setters = useRouteSetters();
   const saveRoute = useSaveRoute(route?.id);
@@ -51,11 +49,11 @@ export const RouteForm = ({ route, onCancel, onSaved }: RouteFormProps) => {
     }
   };
 
-  if (sectors.isPending || holdColors.isPending || setters.isPending) {
+  if (holdColors.isPending || setters.isPending) {
     return <LoadingState label={t("routeForm.loading")} />;
   }
-  if (sectors.isError || holdColors.isError || setters.isError) {
-    const error = sectors.error ?? holdColors.error ?? setters.error;
+  if (holdColors.isError || setters.isError) {
+    const error = holdColors.error ?? setters.error;
     return (
       <div className={styles.form}>
         <p role="alert">{errorMessage(toErrorCode(error))}</p>
@@ -65,7 +63,6 @@ export const RouteForm = ({ route, onCancel, onSaved }: RouteFormProps) => {
           </Button>
           <Button
             onClick={() => {
-              void sectors.refetch();
               void holdColors.refetch();
               void setters.refetch();
             }}
@@ -76,22 +73,10 @@ export const RouteForm = ({ route, onCancel, onSaved }: RouteFormProps) => {
       </div>
     );
   }
-  if (sectors.data.items.length === 0) {
-    return <p>{t("routeForm.noSectors")}</p>;
-  }
 
   return (
     <form className={styles.form} onSubmit={onSubmit} noValidate>
       <div className={styles.grid}>
-        <SelectField
-          label={t("routeForm.sector")}
-          placeholder={t("routeForm.sectorPlaceholder")}
-          value={draft.sectorId}
-          onChange={(sectorId) => update({ sectorId })}
-          options={sectors.data.items.map((sector) => ({ value: sector.id, label: sector.name }))}
-          error={fieldError("sectorId")}
-          required
-        />
         <SelectField
           label={t("routeForm.grade")}
           placeholder={t("routeForm.gradePlaceholder")}

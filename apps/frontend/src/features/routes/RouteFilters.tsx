@@ -1,12 +1,10 @@
 import { FRENCH_GRADES, type FrenchGrade } from "@repo/shared";
 import { useHoldColors } from "../../api/holdColors";
-import { useSectors } from "../../api/sectors";
 import { SelectField } from "../../components/SelectField";
 import { useMessages } from "../../lib/messages";
 import styles from "./RouteFilters.module.css";
 
 export type RouteFilterState = {
-  sectorId: string;
   gradeFrom: FrenchGrade | "";
   gradeTo: FrenchGrade | "";
   holdColorId: string;
@@ -16,7 +14,6 @@ export type RouteFilterState = {
 };
 
 export const noRouteFilters: RouteFilterState = {
-  sectorId: "",
   gradeFrom: "",
   gradeTo: "",
   holdColorId: "",
@@ -34,7 +31,6 @@ const isGrade = (value: string): value is FrenchGrade => FRENCH_GRADES.some((gra
 
 export const RouteFilters = ({ filters, onChange }: RouteFiltersProps) => {
   const { t } = useMessages();
-  const sectors = useSectors();
   const holdColors = useHoldColors();
   const update = (changes: Partial<RouteFilterState>) => onChange({ ...filters, ...changes });
   const gradeOptions = FRENCH_GRADES.map((grade) => ({ value: grade, label: grade }));
@@ -49,14 +45,6 @@ export const RouteFilters = ({ filters, onChange }: RouteFiltersProps) => {
   return (
     <section className={styles.filters} aria-label={t("routes.filters")}>
       <div className={styles.fields}>
-        <SelectField
-          filter
-          label={t("routes.filter.sector")}
-          placeholder={t("routes.filter.allSectors")}
-          value={filters.sectorId}
-          onChange={(sectorId) => update({ sectorId })}
-          options={(sectors.data?.items ?? []).map((sector) => ({ value: sector.id, label: sector.name }))}
-        />
         <SelectField
           filter
           label={t("routes.filter.gradeFrom")}

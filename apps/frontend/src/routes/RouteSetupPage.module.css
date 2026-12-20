@@ -12,10 +12,3 @@
   font-weight: var(--weight-semibold);
   text-underline-offset: var(--space-1);
 }
-
-.sections {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: var(--space-6);
-  align-items: start;
-}
