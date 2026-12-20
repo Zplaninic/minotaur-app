@@ -5,10 +5,10 @@ import { createRouteBody, FRENCH_GRADES, gradesBetween, routeHold } from "./rout
 const route = { grade: "6a+", setterId: "2", setOn: "2026-12-20" };
 
 describe("FRENCH_GRADES", () => {
-  it("runs from 3a to 9c with plus grades in between", () => {
-    expect(FRENCH_GRADES[0]).toBe("3a");
-    expect(FRENCH_GRADES.at(-1)).toBe("9c");
-    expect(FRENCH_GRADES.slice(18, 21)).toEqual(["6a", "6a+", "6b"]);
+  it("runs from 3 to 7b with plus grades in between", () => {
+    expect(FRENCH_GRADES.slice(0, 5)).toEqual(["3", "3+", "4", "4+", "5a"]);
+    expect(FRENCH_GRADES.at(-1)).toBe("7b");
+    expect(FRENCH_GRADES.slice(4, 9)).toEqual(["5a", "5b", "5c", "6a", "6a+"]);
   });
 });
 
@@ -18,8 +18,8 @@ describe("gradesBetween", () => {
   });
 
   it("leaves a missing end open", () => {
-    expect(gradesBetween("9b+")).toEqual(["9b+", "9c"]);
-    expect(gradesBetween(undefined, "3a+")).toEqual(["3a", "3a+"]);
+    expect(gradesBetween("7a+")).toEqual(["7a+", "7b"]);
+    expect(gradesBetween(undefined, "3+")).toEqual(["3", "3+"]);
   });
 });
 
