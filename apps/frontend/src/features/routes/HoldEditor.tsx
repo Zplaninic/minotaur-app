@@ -151,6 +151,51 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
   return (
     <div className={styles.editor}>
       <p className={styles.hint}>{t("holdEditor.hint")}</p>
+      <div className={styles.toolbar}>
+        <div className={styles.toolbarHeader}>
+          <p className={styles.count}>{t("holdEditor.count", { count: holds.length, max: MAX_ROUTE_HOLDS })}</p>
+          <div className={styles.actions}>
+            <output className={styles.saveStatus}>
+              {status === "saving" ? t("holdEditor.saving") : status === "saved" ? t("holdEditor.saved") : null}
+            </output>
+            <Button pending={finishing} onClick={() => void finish()}>
+              {t("holdEditor.done")}
+            </Button>
+          </div>
+        </div>
+        {/* Always shown, so the photo below does not move when a hold is chosen. */}
+        <fieldset className={styles.roles} disabled={!selectedHold}>
+          <legend>
+            {selected !== null && selectedHold
+              ? t("holdEditor.role", { number: selected + 1 })
+              : full
+                ? t("holdEditor.full")
+                : t("holdEditor.noneSelected")}
+          </legend>
+          {holdRole.options.map((role) => (
+            <Button
+              key={role}
+              variant={selectedHold?.role === role ? "primary" : "secondary"}
+              aria-pressed={selectedHold?.role === role}
+              onClick={() => setRole(role)}
+            >
+              {t(holdRoleKey(role))}
+            </Button>
+          ))}
+          <Button variant="secondary" onClick={() => selected !== null && remove(selected)}>
+            {t("holdEditor.remove")}
+          </Button>
+        </fieldset>
+        {status === "error" ? (
+          <div role="alert" className={styles.error}>
+            <p>{t("holdEditor.saveFailed", { reason: errorMessage(toErrorCode(saveHolds.error)) })}</p>
+            <Button variant="secondary" onClick={() => void flush()}>
+              {t("common.retry")}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
       <RoutePhoto
         ref={svgRef}
         src={src}
@@ -206,51 +251,6 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
           );
         })}
       </RoutePhoto>
-
-      <div className={styles.toolbar}>
-        <p className={styles.count}>{t("holdEditor.count", { count: holds.length, max: MAX_ROUTE_HOLDS })}</p>
-        {selectedHold && selected !== null ? (
-          <>
-            <fieldset className={styles.roles}>
-              <legend>{t("holdEditor.role", { number: selected + 1 })}</legend>
-              {holdRole.options.map((role) => (
-                <Button
-                  key={role}
-                  variant={selectedHold.role === role ? "primary" : "secondary"}
-                  aria-pressed={selectedHold.role === role}
-                  onClick={() => setRole(role)}
-                >
-                  {t(holdRoleKey(role))}
-                </Button>
-              ))}
-            </fieldset>
-            <div className={styles.holdActions}>
-              <Button variant="secondary" onClick={() => remove(selected)}>
-                {t("holdEditor.remove")}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <p>{full ? t("holdEditor.full") : t("holdEditor.noneSelected")}</p>
-        )}
-      </div>
-
-      {status === "error" ? (
-        <div role="alert" className={styles.error}>
-          <p>{t("holdEditor.saveFailed", { reason: errorMessage(toErrorCode(saveHolds.error)) })}</p>
-          <Button variant="secondary" onClick={() => void flush()}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      ) : null}
-      <div className={styles.actions}>
-        <output className={styles.saveStatus}>
-          {status === "saving" ? t("holdEditor.saving") : status === "saved" ? t("holdEditor.saved") : null}
-        </output>
-        <Button pending={finishing} onClick={() => void finish()}>
-          {t("holdEditor.done")}
-        </Button>
-      </div>
     </div>
   );
 };
