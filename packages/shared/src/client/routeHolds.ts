@@ -57,7 +57,7 @@ export const scaleHold = (holds: readonly RouteHold[], index: number, factor: nu
 export const setHoldRole = (holds: readonly RouteHold[], index: number, role: HoldRole): RouteHold[] =>
   holds.map((hold, i) => (i === index ? { ...hold, role } : hold));
 
-// The role after this one, back to the first after the last: start, hand, foot, finish.
+// The role after this one, back to the first after the last: start, hand, finish.
 export const nextHoldRole = (role: HoldRole): HoldRole => {
   const roles = holdRole.options;
   return roles[(roles.indexOf(role) + 1) % roles.length] ?? "hand";

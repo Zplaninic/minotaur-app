@@ -25,7 +25,7 @@ export const gradesBetween = (from?: FrenchGrade, to?: FrenchGrade): FrenchGrade
 };
 
 // Mirrored by the Postgres enum hold_role.
-export const holdRole = z.enum(["start", "hand", "foot", "finish"]);
+export const holdRole = z.enum(["start", "hand", "finish"]);
 export type HoldRole = z.infer<typeof holdRole>;
 
 export const MAX_ROUTE_NAME_LENGTH = 80;

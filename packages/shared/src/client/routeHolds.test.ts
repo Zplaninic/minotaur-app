@@ -37,10 +37,9 @@ describe("moveHold and resizeHold", () => {
 });
 
 describe("roles", () => {
-  it("cycles start, hand, foot, finish", () => {
-    expect(["start", "hand", "foot", "finish"].map((role) => nextHoldRole(role as RouteHold["role"]))).toEqual([
+  it("cycles start, hand, finish", () => {
+    expect(["start", "hand", "finish"].map((role) => nextHoldRole(role as RouteHold["role"]))).toEqual([
       "hand",
-      "foot",
       "finish",
       "start",
     ]);
@@ -53,7 +52,7 @@ describe("roles", () => {
 
 describe("removeHold", () => {
   it("removes the chosen hold", () => {
-    expect(removeHold([hold, { ...hold, role: "foot" }], 0)).toEqual([{ ...hold, role: "foot" }]);
+    expect(removeHold([hold, { ...hold, role: "finish" }], 0)).toEqual([{ ...hold, role: "finish" }]);
   });
 });
 
