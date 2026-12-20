@@ -207,6 +207,29 @@ describe("RoutePage", () => {
     expect(screen.getByRole("button", { name: startLabel })).toBeInTheDocument();
   });
 
+  it("cycles a chosen hold's role when it is clicked again", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
+    const hold = screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) });
+    const svg = hold.closest("svg");
+    if (!svg) {
+      throw new Error("hold editor photo missing");
+    }
+    svg.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 });
+    svg.setPointerCapture = vi.fn();
+    const click = (pointerId: number) => {
+      fireEvent.pointerDown(hold, { clientX: 100, clientY: 50, pointerId });
+      fireEvent.pointerUp(svg, { clientX: 100, clientY: 50, pointerId });
+    };
+
+    click(1);
+    expect(hold).toHaveAccessibleName(t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }));
+    click(2);
+    expect(hold).toHaveAccessibleName(t("holdEditor.holdLabel", { number: 2, role: t("holdRole.finish") }));
+    click(3);
+    expect(hold).toHaveAccessibleName(t("holdEditor.holdLabel", { number: 2, role: t("holdRole.start") }));
+  });
+
   it("lets go of the chosen hold with Escape", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
@@ -227,10 +250,11 @@ describe("RoutePage", () => {
     svg.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 });
     svg.setPointerCapture = vi.fn();
 
-    // Hold 2 is centered at (100, 50); grab it 4px right of center and move 2px.
+    // Hold 2 is centered at (100, 50); grab it 4px right of center and move 10px.
     fireEvent.pointerDown(hold, { clientX: 104, clientY: 50, pointerId: 1 });
-    fireEvent.pointerMove(svg, { clientX: 106, clientY: 50, pointerId: 1 });
-    fireEvent.pointerUp(svg, { clientX: 106, clientY: 50, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 110, clientY: 50, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 114, clientY: 50, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 114, clientY: 50, pointerId: 1 });
 
     fireEvent.pointerDown(hold, { clientX: 102, clientY: 50, pointerId: 2, shiftKey: true });
     expect(
@@ -240,7 +264,7 @@ describe("RoutePage", () => {
     fireEvent.click(screen.getByRole("button", { name: t("holdEditor.done") }));
     await waitFor(() => expect(holdSaves()).toHaveLength(1));
     const saved = JSON.parse(String(holdSaves()[0]?.[2]?.body)).holds as { cx: number }[];
-    expect(saved[1]?.cx).toBeCloseTo(0.51);
+    expect(saved[1]?.cx).toBeCloseTo(0.55);
     expect(saved[2]?.cx).toBeCloseTo(0.51);
   });
 

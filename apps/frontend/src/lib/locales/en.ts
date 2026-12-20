@@ -752,7 +752,7 @@ export const en = {
   "routePhoto.replaceTitle": "Replace the photo?",
   "routePhoto.replaceMessage": "The marked holds belong to the current photo and will be removed. You mark them again on the new photo.",
   "routePhoto.replaceConfirm": "Choose a new photo",
-  "holdEditor.hint": "Click the photo to add a hold. Drag a hold to move it, drag its round handle to resize it. With the keyboard: arrows move, + and − resize, Enter changes the role, Delete removes, Esc lets go of the hold, Ctrl+Z undoes. Shift+click adds a hold on top of another.",
+  "holdEditor.hint": "Click the photo to add a hold. Click a chosen hold again to change its role. Drag a hold to move it, drag its round handle to resize it. With the keyboard: arrows move, + and − resize, Enter changes the role, Delete removes, Esc lets go of the hold, Ctrl+Z undoes. Shift+click adds a hold on top of another.",
   "holdEditor.holdLabel": "Hold {number}, {role}",
   "holdEditor.role": "Role of the chosen hold",
   "holdEditor.remove": "Remove hold",

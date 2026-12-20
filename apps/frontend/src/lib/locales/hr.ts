@@ -756,7 +756,7 @@ export const hr: Record<keyof typeof en, string> = {
   "routePhoto.replaceTitle": "Zamijeniti fotografiju?",
   "routePhoto.replaceMessage": "Označena hvatišta pripadaju trenutnoj fotografiji i bit će uklonjena. Na novoj fotografiji označite ih ponovno.",
   "routePhoto.replaceConfirm": "Odaberi novu fotografiju",
-  "holdEditor.hint": "Kliknite na fotografiju da dodate hvatište. Povucite hvatište da ga pomaknete, povucite okruglu ručku da mu promijenite veličinu. Tipkovnicom: strelice pomiču, + i − mijenjaju veličinu, Enter mijenja ulogu, Delete uklanja, Esc otpušta hvatište, Ctrl+Z poništava zadnju promjenu. Shift+klik dodaje hvatište i preko drugog.",
+  "holdEditor.hint": "Kliknite na fotografiju da dodate hvatište. Ponovni klik na odabrano hvatište mijenja mu ulogu. Povucite hvatište da ga pomaknete, povucite okruglu ručku da mu promijenite veličinu. Tipkovnicom: strelice pomiču, + i − mijenjaju veličinu, Enter mijenja ulogu, Delete uklanja, Esc otpušta hvatište, Ctrl+Z poništava zadnju promjenu. Shift+klik dodaje hvatište i preko drugog.",
   "holdEditor.holdLabel": "Hvatište {number}, {role}",
   "holdEditor.role": "Uloga odabranog hvatišta",
   "holdEditor.remove": "Ukloni hvatište",

@@ -29,7 +29,21 @@ type HoldEditorProps = {
 };
 
 // dx, dy: where on the hold it was grabbed. before: the holds when the drag began.
-type Drag = { index: number; mode: "move" | "resize"; pointerId: number; dx: number; dy: number; before: RouteHold[] };
+// wasChosen: the hold was already chosen, so a click without a drag cycles its role.
+type Drag = {
+  index: number;
+  mode: "move" | "resize";
+  pointerId: number;
+  dx: number;
+  dy: number;
+  before: RouteHold[];
+  wasChosen: boolean;
+  // Where the pointer went down, in screen pixels, and whether it has since
+  // moved far enough to count as a drag rather than a wobbly click.
+  startX: number;
+  startY: number;
+  moved: boolean;
+};
 
 // How far one arrow key press moves a hold, and how much +/- grows or shrinks it.
 const KEY_STEP = 0.005;
@@ -37,6 +51,8 @@ const SCALE_STEP = 1.15;
 // How long the holds stay unchanged before they are saved.
 const SAVE_DELAY_MS = 1000;
 const MAX_UNDO = 50;
+// How far a pointer may wander during a click before it counts as a drag.
+const CLICK_SLOP_PX = 4;
 // Resize handle size, as a share of the photo's long side.
 const HANDLE_RADIUS = 0.009;
 const HANDLE_GRAB_RADIUS = 0.02;
@@ -131,7 +147,18 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
     svgRef.current?.setPointerCapture(event.pointerId);
     setSelected(index);
     // The hold keeps the spot under the pointer instead of jumping to it.
-    setDrag({ index, mode, pointerId: event.pointerId, dx: point.x - hold.cx, dy: point.y - hold.cy, before: holds });
+    setDrag({
+      index,
+      mode,
+      pointerId: event.pointerId,
+      dx: point.x - hold.cx,
+      dy: point.y - hold.cy,
+      before: holds,
+      wasChosen: selected === index,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+    });
   };
 
   const addAt = (event: PointerEvent<SVGElement>) => {
@@ -161,6 +188,12 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
     if (!drag || drag.pointerId !== event.pointerId || !point) {
       return;
     }
+    if (!drag.moved) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < CLICK_SLOP_PX) {
+        return;
+      }
+      setDrag({ ...drag, moved: true });
+    }
     setHolds((current) =>
       drag.mode === "move"
         ? moveHold(current, drag.index, point.x - drag.dx, point.y - drag.dy)
@@ -172,9 +205,12 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
     if (drag?.pointerId !== event.pointerId) {
       return;
     }
-    // A plain click on a hold chooses it and changes nothing to undo.
+    const hold = holds[drag.index];
     if (holds !== drag.before) {
       remember(drag.before);
+    } else if (drag.mode === "move" && drag.wasChosen && hold) {
+      // A click on the chosen hold cycles its role, as on board apps.
+      change(setHoldRole(holds, drag.index, nextHoldRole(hold.role)));
     }
     setDrag(null);
   };
