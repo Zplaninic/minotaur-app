@@ -8,17 +8,6 @@ CREATE TYPE "hold_role" AS ENUM ('start', 'hand', 'finish');
 CREATE TYPE "ascent_status" AS ENUM ('flash', 'sent', 'project', 'attempt');
 
 -- CreateTable
-CREATE TABLE "sector" (
-    "id" SERIAL NOT NULL,
-    "orgId" INTEGER NOT NULL,
-    "name" TEXT NOT NULL,
-    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMPTZ NOT NULL,
-
-    CONSTRAINT "sector_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
 CREATE TABLE "hold_color" (
     "id" SERIAL NOT NULL,
     "orgId" INTEGER NOT NULL,
@@ -34,7 +23,6 @@ CREATE TABLE "hold_color" (
 CREATE TABLE "route" (
     "id" SERIAL NOT NULL,
     "orgId" INTEGER NOT NULL,
-    "sectorId" INTEGER NOT NULL,
     "name" TEXT,
     "grade" "french_grade" NOT NULL,
     "holdColorId" INTEGER,
@@ -77,16 +65,10 @@ CREATE TABLE "route_log" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "sector_orgId_name_key" ON "sector"("orgId", "name");
-
--- CreateIndex
 CREATE UNIQUE INDEX "hold_color_orgId_name_key" ON "hold_color"("orgId", "name");
 
 -- CreateIndex
 CREATE INDEX "route_orgId_idx" ON "route"("orgId");
-
--- CreateIndex
-CREATE INDEX "route_sectorId_idx" ON "route"("sectorId");
 
 -- CreateIndex
 CREATE INDEX "route_holdColorId_idx" ON "route"("holdColorId");
@@ -104,16 +86,10 @@ CREATE INDEX "route_log_routeId_idx" ON "route_log"("routeId");
 CREATE INDEX "route_log_memberId_idx" ON "route_log"("memberId");
 
 -- AddForeignKey
-ALTER TABLE "sector" ADD CONSTRAINT "sector_orgId_fkey" FOREIGN KEY ("orgId") REFERENCES "org"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
 ALTER TABLE "hold_color" ADD CONSTRAINT "hold_color_orgId_fkey" FOREIGN KEY ("orgId") REFERENCES "org"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "route" ADD CONSTRAINT "route_orgId_fkey" FOREIGN KEY ("orgId") REFERENCES "org"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "route" ADD CONSTRAINT "route_sectorId_fkey" FOREIGN KEY ("sectorId") REFERENCES "sector"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "route" ADD CONSTRAINT "route_holdColorId_fkey" FOREIGN KEY ("holdColorId") REFERENCES "hold_color"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

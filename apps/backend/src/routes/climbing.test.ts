@@ -6,11 +6,9 @@ import {
   listRouteLogsResponse,
   listRouteSettersResponse,
   listRoutesResponse,
-  listSectorsResponse,
   routeDetailResponse,
   routeLogResponse,
   routeResponse,
-  sectorResponse,
 } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -48,16 +46,10 @@ const expectError = (response: { statusCode: number; json: () => unknown }, stat
   expect(errorResponse.parse(response.json()).code).toBe(code);
 };
 
-const createSector = async (name = "Kot"): Promise<string> =>
-  sectorResponse.parse(
-    (await app.inject({ method: "POST", url: "/sectors", payload: { name }, headers: trainer })).json(),
-  ).id;
-
-const routeBody = (sectorId: string) => ({ sectorId, grade: "6b", setterId: trainerId, setOn: "2026-12-17" });
+const routeBody = () => ({ grade: "6b", setterId: trainerId, setOn: "2026-12-17" });
 
 const createRoute = async (): Promise<string> => {
-  const sectorId = await createSector();
-  const response = await app.inject({ method: "POST", url: "/routes", payload: routeBody(sectorId), headers: trainer });
+  const response = await app.inject({ method: "POST", url: "/routes", payload: routeBody(), headers: trainer });
   return routeResponse.parse(response.json()).id;
 };
 
@@ -65,31 +57,6 @@ const uploadPhoto = (routeId: string, content: Buffer, contentType = "image/jpeg
   const { payload, headers } = multipartFile("photo", "photo.jpg", contentType, content);
   return app.inject({ method: "PUT", url: `/routes/${routeId}/photo`, payload, headers: { ...trainer, ...headers } });
 };
-
-describe("sectors", () => {
-  it("lets a trainer add and rename a sector", async () => {
-    const id = await createSector();
-    const renamed = await app.inject({ method: "PUT", url: `/sectors/${id}`, payload: { name: "Jama" }, headers: trainer });
-    expect(renamed.statusCode).toBe(200);
-    const list = await app.inject({ method: "GET", url: "/sectors", headers: admin });
-    expect(listSectorsResponse.parse(list.json()).items).toEqual([expect.objectContaining({ name: "Jama", routeCount: 0 })]);
-  });
-
-  it("rejects a blank name", async () => {
-    const response = await app.inject({ method: "POST", url: "/sectors", payload: { name: " " }, headers: trainer });
-    expectError(response, 400, "VALIDATION_ERROR");
-  });
-
-  it("answers CONFLICT for a name already used", async () => {
-    await createSector();
-    const response = await app.inject({ method: "POST", url: "/sectors", payload: { name: "Kot" }, headers: trainer });
-    expectError(response, 409, "CONFLICT");
-  });
-
-  it("answers UNAUTHORIZED without a session", async () => {
-    expectError(await app.inject({ method: "GET", url: "/sectors" }), 401, "UNAUTHORIZED");
-  });
-});
 
 describe("hold colors", () => {
   it("adds a color in lowercase", async () => {
@@ -112,12 +79,22 @@ describe("hold colors", () => {
     });
     expectError(response, 400, "VALIDATION_ERROR");
   });
+
+  it("answers CONFLICT for a name already used", async () => {
+    const yellow = { name: "Yellow", hex: "#ffd400" };
+    await app.inject({ method: "POST", url: "/hold-colors", payload: yellow, headers: trainer });
+    const response = await app.inject({ method: "POST", url: "/hold-colors", payload: yellow, headers: trainer });
+    expectError(response, 409, "CONFLICT");
+  });
+
+  it("answers UNAUTHORIZED without a session", async () => {
+    expectError(await app.inject({ method: "GET", url: "/hold-colors" }), 401, "UNAUTHORIZED");
+  });
 });
 
 describe("routes", () => {
   it("creates, lists, edits and strips a route", async () => {
-    const sectorId = await createSector();
-    const created = await app.inject({ method: "POST", url: "/routes", payload: routeBody(sectorId), headers: trainer });
+    const created = await app.inject({ method: "POST", url: "/routes", payload: routeBody(), headers: trainer });
     expect(created.statusCode).toBe(201);
     const { id } = routeResponse.parse(created.json());
 
@@ -127,7 +104,7 @@ describe("routes", () => {
     const edited = await app.inject({
       method: "PUT",
       url: `/routes/${id}`,
-      payload: { ...routeBody(sectorId), name: "Zimski vjetar", grade: "7c+" },
+      payload: { ...routeBody(), name: "Zimski vjetar", grade: "7c+" },
       headers: trainer,
     });
     expect(routeResponse.parse(edited.json())).toMatchObject({ name: "Zimski vjetar", grade: "7c+" });
@@ -139,11 +116,10 @@ describe("routes", () => {
   });
 
   it("rejects a grade not on the French scale", async () => {
-    const sectorId = await createSector();
     const response = await app.inject({
       method: "POST",
       url: "/routes",
-      payload: { ...routeBody(sectorId), grade: "V4" },
+      payload: { ...routeBody(), grade: "V4" },
       headers: trainer,
     });
     expectError(response, 400, "VALIDATION_ERROR");

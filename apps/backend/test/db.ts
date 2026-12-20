@@ -10,7 +10,6 @@ export const resetDb = async (db: Db): Promise<void> => {
     db.routeLog.deleteMany(),
     db.routeHold.deleteMany(),
     db.route.deleteMany(),
-    db.sector.deleteMany(),
     db.holdColor.deleteMany(),
     db.enrollmentChild.deleteMany(),
     db.enrollmentRequest.deleteMany(),

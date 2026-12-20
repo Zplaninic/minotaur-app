@@ -10,12 +10,10 @@ import { createHoldColor } from "./holdColors.js";
 import { readRoutePhoto, setRoutePhoto } from "./routePhotos.js";
 import { createRouteLog, deleteRouteLog, listRouteLogs } from "./routeLogs.js";
 import { createRoute, getRoute, listRoutes, listRouteSetters, replaceRouteHolds, stripRoute, updateRoute } from "./routes.js";
-import { createSector, listSectors } from "./sectors.js";
 
 let orgId: string;
 let actor: Actor;
 let setterId: string;
-let sectorId: string;
 
 beforeEach(async () => {
   await resetDb(prisma);
@@ -24,7 +22,6 @@ beforeEach(async () => {
   const setter = await createLoginMember(prisma, orgId, "trainer");
   actor = { orgId: Number(orgId), memberId: setter.memberId };
   setterId = String(setter.memberId);
-  sectorId = (await createSector(prisma, actor, { name: "Kot" })).id;
 });
 
 afterAll(async () => {
@@ -32,7 +29,6 @@ afterAll(async () => {
 });
 
 const route = (overrides: Partial<Parameters<typeof createRoute>[2]> = {}) => ({
-  sectorId,
   name: null,
   grade: "6a+" as const,
   holdColorId: null,
@@ -44,13 +40,12 @@ const route = (overrides: Partial<Parameters<typeof createRoute>[2]> = {}) => ({
 const hold = { role: "start" as const, cx: 0.5, cy: 0.8, rx: 0.03, ry: 0.02 };
 
 describe("createRoute", () => {
-  it("creates a route with its sector, color and setter", async () => {
+  it("creates a route with its color and setter", async () => {
     const color = await createHoldColor(prisma, actor, { name: "Yellow", hex: "#ffd400" });
     const created = await createRoute(prisma, actor, route({ name: "Prvi korak", holdColorId: color.id }));
     expect(created).toMatchObject({
       name: "Prvi korak",
       grade: "6a+",
-      sector: { id: sectorId, name: "Kot" },
       holdColor: { name: "Yellow", hex: "#ffd400" },
       setter: { id: setterId },
       setOn: "2026-12-10",
@@ -68,10 +63,10 @@ describe("createRoute", () => {
     });
   });
 
-  it("does not find a sector of another org", async () => {
+  it("does not find a hold color of another org", async () => {
     const otherOrg = await createOrg(prisma, "Other club");
-    const other = await createSector(prisma, { orgId: Number(otherOrg), memberId: null }, { name: "Kot" });
-    await expect(createRoute(prisma, actor, route({ sectorId: other.id }))).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const other = await createHoldColor(prisma, { orgId: Number(otherOrg), memberId: null }, { name: "Yellow", hex: "#ffd400" });
+    await expect(createRoute(prisma, actor, route({ holdColorId: other.id }))).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
 
@@ -96,7 +91,6 @@ describe("listRoutes", () => {
     expect((await listRoutes(prisma, actor, {})).items).toHaveLength(1);
     const { items } = await listRoutes(prisma, actor, { stripped: true });
     expect(items).toEqual([expect.objectContaining({ id: stripped.id, strippedAt: "2026-12-20T10:00:00.000Z" })]);
-    expect((await listSectors(prisma, Number(orgId))).items[0]?.routeCount).toBe(1);
   });
 
   it("shows the member's own best status", async () => {

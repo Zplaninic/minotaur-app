@@ -42,7 +42,6 @@ const routeSelect = (memberId: number | null) =>
     photoHeight: true,
     createdAt: true,
     updatedAt: true,
-    sector: { select: { id: true, name: true } },
     holdColor: { select: holdColorSelect },
     setter: { select: personSelect },
     logs: { where: { memberId: memberId ?? -1 }, select: { status: true } },
@@ -69,7 +68,6 @@ const toRouteResponse = (route: RouteRow): RouteResponse => ({
   id: toApiId(route.id),
   name: route.name,
   grade: fromDbGrade(route.grade),
-  sector: { id: toApiId(route.sector.id), name: route.sector.name },
   holdColor: route.holdColor ? toHoldColorResponse(route.holdColor) : null,
   setter: toPerson(route.setter),
   setOn: toIsoDate(route.setOn),
@@ -88,13 +86,11 @@ const routeNotFound = (): AppError => new AppError("NOT_FOUND", 404, "Route not 
 
 export const listRoutes = async (db: Db, actor: Actor, query: ListRoutesQuery): Promise<ListRoutesResponse> => {
   // An id that cannot exist matches no route.
-  const sectorId = query.sectorId === undefined ? undefined : (toDbId(query.sectorId) ?? -1);
   const holdColorId = query.holdColorId === undefined ? undefined : (toDbId(query.holdColorId) ?? -1);
   const routes = await db.route.findMany({
     where: {
       orgId: actor.orgId,
       strippedAt: query.stripped ? { not: null } : null,
-      ...(sectorId === undefined ? {} : { sectorId }),
       ...(holdColorId === undefined ? {} : { holdColorId }),
       ...(query.gradeFrom || query.gradeTo
         ? { grade: { in: gradesBetween(query.gradeFrom, query.gradeTo).map(toDbGrade) } }
@@ -128,21 +124,16 @@ export const listRouteSetters = async (db: Db, orgId: number): Promise<ListRoute
   return { items: setters.map(toPerson) };
 };
 
-// The database ids of the route's sector, hold color and setter, once each is
+// The database ids of the route's hold color and setter, once each is
 // known to be in the org.
 const resolveReferences = async (tx: Prisma.TransactionClient, orgId: number, body: CreateRouteBody) => {
-  const sectorId = requireDbId(body.sectorId, "Sector not found");
   const setterId = requireDbId(body.setterId, "Setter not found");
   const holdColorId = body.holdColorId === null ? null : requireDbId(body.holdColorId, "Hold color not found");
 
   // One after another: a transaction runs one query at a time.
-  const sector = await tx.sector.findUnique({ where: { id: sectorId, orgId }, select: { id: true } });
   const setter = await tx.member.findUnique({ where: { id: setterId, orgId, deletedAt: null }, select: { role: true } });
   const holdColor =
     holdColorId === null ? null : await tx.holdColor.findUnique({ where: { id: holdColorId, orgId }, select: { id: true } });
-  if (!sector) {
-    throw new AppError("NOT_FOUND", 404, "Sector not found");
-  }
   if (!setter) {
     throw new AppError("NOT_FOUND", 404, "Setter not found");
   }
@@ -152,7 +143,7 @@ const resolveReferences = async (tx: Prisma.TransactionClient, orgId: number, bo
   if (holdColorId !== null && !holdColor) {
     throw new AppError("NOT_FOUND", 404, "Hold color not found");
   }
-  return { sectorId, setterId, holdColorId };
+  return { setterId, holdColorId };
 };
 
 const toRouteData = (body: CreateRouteBody) => ({
