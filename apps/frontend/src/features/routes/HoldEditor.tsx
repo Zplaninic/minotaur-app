@@ -15,6 +15,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { useSaveRouteHolds } from "../../api/routes";
 import { Button } from "../../components/Button";
 import { holdRoleKey, useMessages } from "../../lib/messages";
+import { useAutosave } from "../../lib/useAutosave";
 import styles from "./HoldEditor.module.css";
 import { RoutePhoto } from "./RoutePhoto";
 
@@ -32,9 +33,12 @@ type Drag = { index: number; mode: "move" | "resize"; pointerId: number };
 // How far one arrow key press moves a hold, and how much +/- grows or shrinks it.
 const KEY_STEP = 0.005;
 const SCALE_STEP = 1.15;
+// How long the holds stay unchanged before they are saved.
+const SAVE_DELAY_MS = 1000;
 
 // Click the photo to add a hold, drag a hold to move it, drag its handle to
-// resize it. The chosen hold's role is set with the buttons or Enter.
+// resize it. The chosen hold's role is set with the buttons or Enter. Changes
+// save on their own; Done saves what is left and closes the editor.
 export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDone }: HoldEditorProps) => {
   const { errorMessage, t } = useMessages();
   const saveHolds = useSaveRouteHolds(routeId);
@@ -42,6 +46,8 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
   const [holds, setHolds] = useState<RouteHold[]>(() => [...savedHolds]);
   const [selected, setSelected] = useState<number | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const { status, flush } = useAutosave(holds, saveHolds.mutateAsync, { delayMs: SAVE_DELAY_MS, paused: drag !== null });
+  const [finishing, setFinishing] = useState(false);
   const holdRefs = useRef<(SVGEllipseElement | null)[]>([]);
   const focusAfterAdd = useRef<number | null>(null);
 
@@ -125,6 +131,15 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
     }
     event.preventDefault();
     setSelected(index);
+  };
+
+  const finish = async () => {
+    setFinishing(true);
+    const ok = await flush();
+    setFinishing(false);
+    if (ok) {
+      onDone();
+    }
   };
 
   const setRole = (role: HoldRole) => {
@@ -220,17 +235,20 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
         )}
       </div>
 
-      {saveHolds.error ? (
-        <p role="alert" className={styles.error}>
-          {errorMessage(toErrorCode(saveHolds.error))}
-        </p>
+      {status === "error" ? (
+        <div role="alert" className={styles.error}>
+          <p>{t("holdEditor.saveFailed", { reason: errorMessage(toErrorCode(saveHolds.error)) })}</p>
+          <Button variant="secondary" onClick={() => void flush()}>
+            {t("common.retry")}
+          </Button>
+        </div>
       ) : null}
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={onDone}>
-          {t("common.cancel")}
-        </Button>
-        <Button pending={saveHolds.isPending} onClick={() => saveHolds.mutate(holds, { onSuccess: onDone })}>
-          {saveHolds.isPending ? t("holdEditor.saving") : t("holdEditor.save")}
+        <output className={styles.saveStatus}>
+          {status === "saving" ? t("holdEditor.saving") : status === "saved" ? t("holdEditor.saved") : null}
+        </output>
+        <Button pending={finishing} onClick={() => void finish()}>
+          {t("holdEditor.done")}
         </Button>
       </div>
     </div>

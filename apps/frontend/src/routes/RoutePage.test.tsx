@@ -79,6 +79,10 @@ const renderPage = () =>
 
 const photoLabel = t("route.photoLabel", { title: "Prvi korak" });
 
+const holdSaves = () => fetchMock.mock.calls.filter(([path]) => path === "/routes/1/holds");
+const savedRoles = (call: (typeof fetchMock.mock.calls)[number] | undefined): string[] =>
+  JSON.parse(String(call?.[2]?.body)).holds.map((h: { role: string }) => h.role);
+
 describe("RoutePage", () => {
   it("shows the photo with its holds, the details and the logs", async () => {
     renderPage();
@@ -106,7 +110,7 @@ describe("RoutePage", () => {
     expect(JSON.parse(String(init?.body))).toMatchObject({ status: "flash" });
   });
 
-  it("lets a setter change a hold's role with the keyboard and save", async () => {
+  it("saves hold changes on its own, once, after a pause", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
     const hold = screen.getByRole("button", {
@@ -119,13 +123,51 @@ describe("RoutePage", () => {
 
     const roles = screen.getByRole("group", { name: t("holdEditor.role", { number: 2 }) });
     fireEvent.click(within(roles).getByRole("button", { name: t("holdRole.start") }));
-    fireEvent.click(screen.getByRole("button", { name: t("holdEditor.save") }));
+    expect(holdSaves()).toHaveLength(0);
 
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith("/routes/1/holds", expect.anything(), expect.objectContaining({ method: "PUT" })),
+    expect(await screen.findByText(t("holdEditor.saved"), undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(holdSaves()).toHaveLength(1);
+    expect(holdSaves()[0]?.[2]).toMatchObject({ method: "PUT" });
+    expect(savedRoles(holdSaves()[0])).toEqual(["start", "start"]);
+  });
+
+  it("saves at once on Done and closes the editor", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) }),
+      { key: "Enter" },
     );
-    const [, , init] = fetchMock.mock.calls.find(([path]) => path === "/routes/1/holds") ?? [];
-    expect(JSON.parse(String(init?.body)).holds.map((h: { role: string }) => h.role)).toEqual(["start", "start"]);
+    fireEvent.click(screen.getByRole("button", { name: t("holdEditor.done") }));
+
+    expect(await screen.findByRole("button", { name: t("route.markHolds") })).toBeInTheDocument();
+    expect(holdSaves()).toHaveLength(1);
+    expect(savedRoles(holdSaves()[0])).toEqual(["start", "finish"]);
+  });
+
+  it("keeps the editor open with a retry when saving fails", async () => {
+    let fail = true;
+    const fallback = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (path, schema, init) => {
+      if (path === "/routes/1/holds" && fail) {
+        fail = false;
+        throw new ApiError("INTERNAL_ERROR", 500);
+      }
+      return fallback?.(path, schema, init);
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) }),
+      { key: "Delete" },
+    );
+    fireEvent.click(screen.getByRole("button", { name: t("holdEditor.done") }));
+
+    const alert = await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: t("route.markHolds") })).not.toBeInTheDocument();
+    fireEvent.click(within(alert).getByRole("button", { name: t("common.retry") }));
+    expect(await screen.findByText(t("holdEditor.saved"))).toBeInTheDocument();
+    expect(holdSaves()).toHaveLength(2);
   });
 
   it("focuses a hold added by a click, so the keyboard acts on it", async () => {
