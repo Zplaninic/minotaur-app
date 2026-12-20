@@ -95,6 +95,7 @@ export const RoutePage = () => {
               ) : null}
               {route.data.photo && !markingHolds ? (
                 <>
+                  {route.data.holds.length > 0 ? <HoldRoleLegend /> : <p>{t("route.noHolds")}</p>}
                   <RoutePhoto
                     src={routePhotoUrl(routeId, route.data.photo.version)}
                     width={route.data.photo.width}
@@ -102,7 +103,6 @@ export const RoutePage = () => {
                     holds={route.data.holds}
                     label={t("route.photoLabel", { title: routeTitle(route.data, t) })}
                   />
-                  {route.data.holds.length > 0 ? <HoldRoleLegend /> : <p>{t("route.noHolds")}</p>}
                 </>
               ) : null}
               {route.data.photo ? null : <p className={styles.state}>{t("route.noPhoto")}</p>}
