@@ -11,7 +11,7 @@ import {
   toPhotoPoint,
   type PhotoSize,
 } from "@repo/shared/client";
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useSaveRouteHolds } from "../../api/routes";
 import { Button } from "../../components/Button";
 import { holdRoleKey, useMessages } from "../../lib/messages";
@@ -42,6 +42,17 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
   const [holds, setHolds] = useState<RouteHold[]>(() => [...savedHolds]);
   const [selected, setSelected] = useState<number | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const holdRefs = useRef<(SVGEllipseElement | null)[]>([]);
+  const focusAfterAdd = useRef<number | null>(null);
+
+  // A hold added by a click gets keyboard focus, so Enter, +/- and the
+  // arrows act on it right away.
+  useEffect(() => {
+    if (focusAfterAdd.current !== null) {
+      holdRefs.current[focusAfterAdd.current]?.focus();
+      focusAfterAdd.current = null;
+    }
+  }, [holds.length]);
 
   const selectedHold = selected === null ? undefined : holds[selected];
   const full = holds.length >= MAX_ROUTE_HOLDS;
@@ -63,8 +74,11 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
     if (!point || full) {
       return;
     }
+    // Keeps the browser from moving focus to the photo after this press.
+    event.preventDefault();
     setHolds((current) => addHold(current, size, point.x, point.y));
     setSelected(holds.length);
+    focusAfterAdd.current = holds.length;
   };
 
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
@@ -147,6 +161,9 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
                 // An SVG shape cannot be a <button>, so it takes the role.
                 // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
                 role="button"
+                ref={(element) => {
+                  holdRefs.current[index] = element;
+                }}
                 cx={cx}
                 cy={cy}
                 rx={rx}

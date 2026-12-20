@@ -129,6 +129,25 @@ describe("RoutePage", () => {
     expect(JSON.parse(String(init?.body)).holds.map((h: { role: string }) => h.role)).toEqual(["start", "finish"]);
   });
 
+  it("focuses a hold added by a click, so the keyboard acts on it", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
+    const first = screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 1, role: t("holdRole.start") }) });
+    const svg = first.closest("svg");
+    if (!svg) {
+      throw new Error("hold editor photo missing");
+    }
+    svg.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 });
+    fireEvent.pointerDown(svg, { clientX: 100, clientY: 50, pointerId: 1 });
+
+    const added = screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 3, role: t("holdRole.hand") }) });
+    expect(added).toHaveFocus();
+    fireEvent.keyDown(added, { key: "Enter" });
+    expect(
+      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 3, role: t("holdRole.foot") }) }),
+    ).toBeInTheDocument();
+  });
+
   it("removes a hold with the Delete key", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
