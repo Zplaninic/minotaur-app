@@ -1,0 +1,19 @@
+.dot {
+  display: inline-block;
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  border: var(--border-width) solid var(--color-green-dark-60);
+  border-radius: var(--radius-pill);
+  vertical-align: middle;
+}
+
+/* For screen readers: the dot alone says nothing. */
+.name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -31,14 +31,25 @@ type SelectFieldProps = {
   placeholder: string;
   error?: string | undefined;
   required?: boolean;
+  // Filters are never required, so they leave out the "optional" hint.
+  filter?: boolean;
 };
 
-export const SelectField = ({ label, value, onChange, options, placeholder, error, required = false }: SelectFieldProps) => {
+export const SelectField = ({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder,
+  error,
+  required = false,
+  filter = false,
+}: SelectFieldProps) => {
   const id = useId();
   const errorId = `${id}-error`;
   return (
     <div className={styles.field}>
-      <FieldLabel htmlFor={id} label={label} optional={!required} />
+      <FieldLabel htmlFor={id} label={label} optional={!required && !filter} />
       <select
         id={id}
         className={styles.control}

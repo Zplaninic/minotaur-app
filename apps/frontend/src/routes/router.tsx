@@ -20,6 +20,9 @@ import { LoginPage } from "./LoginPage";
 import { MemberPage } from "./MemberPage";
 import { MembersPage } from "./MembersPage";
 import { NotFoundPage } from "./NotFoundPage";
+import { RoutePage } from "./RoutePage";
+import { RouteSetupPage } from "./RouteSetupPage";
+import { RoutesPage } from "./RoutesPage";
 import { SettingsPage } from "./SettingsPage";
 import { SettingsTeamPage } from "./SettingsTeamPage";
 import { SubscriptionsPage } from "./SubscriptionsPage";
@@ -71,6 +74,25 @@ const groupRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/groups/$groupId",
   component: GroupPage,
+});
+
+// Climbing routes and boulders on the gym's walls.
+const climbingRoutesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/routes",
+  component: RoutesPage,
+});
+
+const climbingRouteSetupRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/routes/setup",
+  component: RouteSetupPage,
+});
+
+const climbingRouteRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/routes/$routeId",
+  component: RoutePage,
 });
 
 const subscriptionsRoute = createRoute({
@@ -136,6 +158,9 @@ const routeTree = rootRoute.addChildren([
     groupsRoute,
     groupRoute,
     attendanceRoute,
+    climbingRoutesRoute,
+    climbingRouteSetupRoute,
+    climbingRouteRoute,
     subscriptionsRoute,
     enrollmentsRoute,
     activityRoute,

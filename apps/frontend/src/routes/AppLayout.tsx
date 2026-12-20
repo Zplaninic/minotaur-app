@@ -60,6 +60,11 @@ export const AppLayout = () => {
               {t("nav.groups")}
             </Link>
           ) : null}
+          {ability.can("read", "Route") ? (
+            <Link to="/routes" className={styles.link} activeProps={{ "aria-current": "page" }}>
+              {t("nav.routes")}
+            </Link>
+          ) : null}
           {ability.can("read", "Subscription") ? (
             <Link to="/subscriptions" className={styles.link} activeProps={{ "aria-current": "page" }}>
               {t("nav.subscriptions")}

@@ -1,0 +1,84 @@
+.editor {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.hint {
+  font-size: var(--text-sm);
+}
+
+.canvas {
+  cursor: crosshair;
+  /* Dragging must not scroll or zoom the page on touch screens. */
+  touch-action: none;
+  user-select: none;
+}
+
+.hold {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2;
+  cursor: move;
+}
+
+.hold:focus-visible,
+.selected {
+  stroke: var(--color-beige-10);
+  stroke-width: 3;
+  outline: none;
+}
+
+.handle {
+  fill: var(--color-beige-10);
+  stroke: var(--color-green-dark);
+  stroke-width: 2;
+  cursor: nwse-resize;
+}
+
+.toolbar {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-beige-10);
+  box-shadow: var(--shadow-raised);
+}
+
+.count {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.roles legend {
+  margin-bottom: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.sizeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.error {
+  padding: var(--space-3) var(--space-4);
+  border-left: var(--space-1) solid var(--color-red);
+  border-radius: var(--radius-md);
+  background-color: var(--color-red-10);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
