@@ -235,7 +235,7 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
         <fieldset className={styles.roles} disabled={!selectedHold}>
           <legend>
             {selected !== null && selectedHold
-              ? t("holdEditor.role", { number: selected + 1 })
+              ? t("holdEditor.role")
               : full
                 ? t("holdEditor.full")
                 : t("holdEditor.noneSelected")}

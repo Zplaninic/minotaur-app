@@ -121,7 +121,7 @@ describe("RoutePage", () => {
       screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.finish") }) }),
     ).toBeInTheDocument();
 
-    const roles = screen.getByRole("group", { name: t("holdEditor.role", { number: 2 }) });
+    const roles = screen.getByRole("group", { name: t("holdEditor.role") });
     fireEvent.click(within(roles).getByRole("button", { name: t("holdRole.start") }));
     expect(holdSaves()).toHaveLength(0);
 
@@ -211,7 +211,7 @@ describe("RoutePage", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
     fireEvent.focus(screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) }));
-    expect(screen.getByRole("group", { name: t("holdEditor.role", { number: 2 }) })).toBeEnabled();
+    expect(screen.getByRole("group", { name: t("holdEditor.role") })).toBeEnabled();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.getByRole("group", { name: t("holdEditor.noneSelected") })).toBeDisabled();
   });

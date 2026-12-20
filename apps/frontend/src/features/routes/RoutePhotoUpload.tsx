@@ -72,7 +72,7 @@ export const RoutePhotoUpload = ({ routeId, hasPhoto, holdCount, onUploaded }: R
       <ConfirmDialog
         open={confirming}
         title={t("routePhoto.replaceTitle")}
-        message={t("routePhoto.replaceMessage", { count: holdCount })}
+        message={t("routePhoto.replaceMessage")}
         confirmLabel={t("routePhoto.replaceConfirm")}
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
