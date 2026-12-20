@@ -209,13 +209,7 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
                 </Button>
               ))}
             </fieldset>
-            <div className={styles.sizeActions}>
-              <Button variant="secondary" onClick={() => setHolds((current) => scaleHold(current, selected, 1 / SCALE_STEP))}>
-                {t("holdEditor.smaller")}
-              </Button>
-              <Button variant="secondary" onClick={() => setHolds((current) => scaleHold(current, selected, SCALE_STEP))}>
-                {t("holdEditor.bigger")}
-              </Button>
+            <div className={styles.holdActions}>
               <Button variant="secondary" onClick={() => remove(selected)}>
                 {t("holdEditor.remove")}
               </Button>

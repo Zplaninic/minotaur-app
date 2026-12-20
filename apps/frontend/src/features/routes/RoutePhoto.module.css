@@ -26,11 +26,6 @@
   stroke: var(--color-beige-10);
 }
 
-.foot {
-  stroke: var(--color-beige-10);
-  stroke-dasharray: 6 4;
-}
-
 .finish {
   stroke: var(--color-red);
   stroke-width: 4;

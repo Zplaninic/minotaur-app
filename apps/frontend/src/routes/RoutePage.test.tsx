@@ -115,18 +115,18 @@ describe("RoutePage", () => {
     });
     fireEvent.keyDown(hold, { key: "Enter" });
     expect(
-      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.foot") }) }),
+      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.finish") }) }),
     ).toBeInTheDocument();
 
     const roles = screen.getByRole("group", { name: t("holdEditor.role", { number: 2 }) });
-    fireEvent.click(within(roles).getByRole("button", { name: t("holdRole.finish") }));
+    fireEvent.click(within(roles).getByRole("button", { name: t("holdRole.start") }));
     fireEvent.click(screen.getByRole("button", { name: t("holdEditor.save") }));
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith("/routes/1/holds", expect.anything(), expect.objectContaining({ method: "PUT" })),
     );
     const [, , init] = fetchMock.mock.calls.find(([path]) => path === "/routes/1/holds") ?? [];
-    expect(JSON.parse(String(init?.body)).holds.map((h: { role: string }) => h.role)).toEqual(["start", "finish"]);
+    expect(JSON.parse(String(init?.body)).holds.map((h: { role: string }) => h.role)).toEqual(["start", "start"]);
   });
 
   it("focuses a hold added by a click, so the keyboard acts on it", async () => {
@@ -144,7 +144,7 @@ describe("RoutePage", () => {
     expect(added).toHaveFocus();
     fireEvent.keyDown(added, { key: "Enter" });
     expect(
-      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 3, role: t("holdRole.foot") }) }),
+      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 3, role: t("holdRole.finish") }) }),
     ).toBeInTheDocument();
   });
 
