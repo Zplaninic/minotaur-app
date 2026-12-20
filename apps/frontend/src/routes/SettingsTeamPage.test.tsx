@@ -92,6 +92,18 @@ const manage = async (name: string) => {
 };
 
 describe("SettingsTeamPage", () => {
+  it("explains on your own row why only the password can change", async () => {
+    renderAt("/settings/team");
+    await manage("Zvonimir Admin");
+
+    expect(screen.getByText(t("team.manage.selfNote"))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("team.manage.roleSave") })).toBeNull();
+    expect(screen.queryByRole("button", { name: t("team.manage.removeButton") })).toBeNull();
+
+    fireEvent.click(screen.getByRole("link", { name: t("team.manage.accountLink") }));
+    expect(await screen.findByRole("heading", { name: t("account.title") })).toBeInTheDocument();
+  });
+
   it("opens the team from /settings and lists who can log in", async () => {
     renderAt("/settings");
 
@@ -145,6 +157,7 @@ describe("SettingsTeamPage", () => {
   it("changes a role and sets a password", async () => {
     renderAt("/settings/team");
     await manage("Ana Trainer");
+    expect(screen.getByRole("dialog", { name: t("team.manageTitle", { name: "Ana Trainer" }) })).toBeInTheDocument();
 
     fireEvent.change(field(t("teamForm.password", { min: 12 })), { target: { value: PASSWORD } });
     fireEvent.click(screen.getByRole("button", { name: t("team.manage.passwordSave") }));
