@@ -19,3 +19,6 @@ apps/mobile/android/
 
 # Private notes: plans stay local
 *-plan.md
+
+# Uploaded files (route photos) in development
+apps/backend/uploads/

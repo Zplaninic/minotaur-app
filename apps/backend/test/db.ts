@@ -7,6 +7,11 @@ import type { Db } from "../src/db/client.js";
 export const resetDb = async (db: Db): Promise<void> => {
   await db.$transaction([
     db.auditEvent.deleteMany(),
+    db.routeLog.deleteMany(),
+    db.routeHold.deleteMany(),
+    db.route.deleteMany(),
+    db.sector.deleteMany(),
+    db.holdColor.deleteMany(),
     db.enrollmentChild.deleteMany(),
     db.enrollmentRequest.deleteMany(),
     db.attendance.deleteMany(),

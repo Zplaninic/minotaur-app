@@ -89,6 +89,9 @@ model Org {
   subscriptions      Subscription[]
   enrollmentRequests EnrollmentRequest[]
   auditEvents        AuditEvent[]
+  sectors            Sector[]
+  holdColors         HoldColor[]
+  routes             Route[]
 
   @@map("org")
 }
@@ -139,6 +142,8 @@ model Member {
   months           MemberMonth[]
   auditActions     AuditEvent[]       @relation("AuditActor")
   auditEvents      AuditEvent[]       @relation("AuditMember")
+  setRoutes        Route[]
+  routeLogs        RouteLog[]
 
   // Active people who can log in never share an email. The roles listed here must
   // match LOGIN_ROLES in @repo/shared/auth. Written the way Postgres stores
@@ -411,4 +416,169 @@ model EnrollmentChild {
   @@index([groupId, status])
   @@index([memberId])
   @@map("enrollment_child")
+}
+
+// Mirrors frenchGrade in @repo/shared, in the same order: easiest first.
+enum FrenchGrade {
+  g3a      @map("3a")
+  g3a_plus @map("3a+")
+  g3b      @map("3b")
+  g3b_plus @map("3b+")
+  g3c      @map("3c")
+  g3c_plus @map("3c+")
+  g4a      @map("4a")
+  g4a_plus @map("4a+")
+  g4b      @map("4b")
+  g4b_plus @map("4b+")
+  g4c      @map("4c")
+  g4c_plus @map("4c+")
+  g5a      @map("5a")
+  g5a_plus @map("5a+")
+  g5b      @map("5b")
+  g5b_plus @map("5b+")
+  g5c      @map("5c")
+  g5c_plus @map("5c+")
+  g6a      @map("6a")
+  g6a_plus @map("6a+")
+  g6b      @map("6b")
+  g6b_plus @map("6b+")
+  g6c      @map("6c")
+  g6c_plus @map("6c+")
+  g7a      @map("7a")
+  g7a_plus @map("7a+")
+  g7b      @map("7b")
+  g7b_plus @map("7b+")
+  g7c      @map("7c")
+  g7c_plus @map("7c+")
+  g8a      @map("8a")
+  g8a_plus @map("8a+")
+  g8b      @map("8b")
+  g8b_plus @map("8b+")
+  g8c      @map("8c")
+  g8c_plus @map("8c+")
+  g9a      @map("9a")
+  g9a_plus @map("9a+")
+  g9b      @map("9b")
+  g9b_plus @map("9b+")
+  g9c      @map("9c")
+
+  @@map("french_grade")
+}
+
+// Mirrors holdRole in @repo/shared.
+enum HoldRole {
+  start
+  hand
+  foot
+  finish
+
+  @@map("hold_role")
+}
+
+// Mirrors ascentStatus in @repo/shared.
+enum AscentStatus {
+  flash
+  sent
+  project
+  attempt
+
+  @@map("ascent_status")
+}
+
+// A part of the gym's walls that routes are set in.
+model Sector {
+  id        Int      @id @default(autoincrement())
+  orgId     Int
+  name      String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+  org       Org      @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  routes    Route[]
+
+  @@unique([orgId, name])
+  @@map("sector")
+}
+
+// A hold color the gym sets routes in, with the color the apps show for it.
+model HoldColor {
+  id        Int      @id @default(autoincrement())
+  orgId     Int
+  name      String
+  // #rrggbb, lowercase.
+  hex       String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+  org       Org      @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  routes    Route[]
+
+  @@unique([orgId, name])
+  @@map("hold_color")
+}
+
+// A route or boulder on the wall. The setter is a member who can log in; the
+// service checks that. Sector, hold color and setter are in the route's org.
+model Route {
+  id          Int         @id @default(autoincrement())
+  orgId       Int
+  sectorId    Int
+  name        String?
+  grade       FrenchGrade
+  // Null for routes without a single hold color, e.g. on a spray wall.
+  holdColorId Int?
+  setterId    Int
+  setOn       DateTime    @db.Date
+  // Set when the route is taken down. Stripped routes keep their logs.
+  strippedAt  DateTime?   @db.Timestamptz
+  // File name of the photo in UPLOAD_DIR/routes; a new name for every photo.
+  photoFile   String?
+  photoWidth  Int?
+  photoHeight Int?
+  createdAt   DateTime    @default(now()) @db.Timestamptz
+  updatedAt   DateTime    @updatedAt @db.Timestamptz
+  org         Org         @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  sector      Sector      @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  holdColor   HoldColor?  @relation(fields: [holdColorId], references: [id], onDelete: Restrict)
+  setter      Member      @relation(fields: [setterId], references: [id], onDelete: Restrict)
+  holds       RouteHold[]
+  logs        RouteLog[]
+
+  @@index([orgId])
+  @@index([sectorId])
+  @@index([holdColorId])
+  @@index([setterId])
+  @@map("route")
+}
+
+// A hold of a route, as an ellipse on the route's photo. Coordinates are
+// shares of the photo's width (x) and height (y), from 0 to 1.
+model RouteHold {
+  id       Int      @id @default(autoincrement())
+  routeId  Int
+  // Order in which the setter marked the holds.
+  position Int      @db.SmallInt
+  role     HoldRole
+  cx       Float
+  cy       Float
+  rx       Float
+  ry       Float
+  route    Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@unique([routeId, position])
+  @@map("route_hold")
+}
+
+// One ascent or attempt of a route by a member, logged by that member.
+model RouteLog {
+  id        Int          @id @default(autoincrement())
+  routeId   Int
+  memberId  Int
+  status    AscentStatus
+  climbedOn DateTime     @db.Date
+  createdAt DateTime     @default(now()) @db.Timestamptz
+  route     Route        @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  member    Member       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@index([routeId])
+  @@index([memberId])
+  @@map("route_log")
 }
