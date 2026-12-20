@@ -3,7 +3,6 @@ import { createRouteBody, type CreateRouteBody, type RouteResponse } from "../ty
 // Form state for the route form. Ids are "" when nothing is chosen; a blank
 // hold color means the route has none.
 export type RouteDraft = {
-  sectorId: string;
   name: string;
   grade: string;
   holdColorId: string;
@@ -12,16 +11,15 @@ export type RouteDraft = {
 };
 
 // Apps turn these codes into their own messages.
-export type RouteFieldError = "sector" | "name" | "grade" | "setter" | "setOn" | "invalid";
+export type RouteFieldError = "name" | "grade" | "setter" | "setOn" | "invalid";
 
-// Keyed by field: "sectorId", "name", "grade", "setterId", "setOn".
+// Keyed by field: "name", "grade", "setterId", "setOn".
 export type RouteFieldErrors = Partial<Record<string, RouteFieldError>>;
 
 export type RouteDraftValidation = { ok: true; body: CreateRouteBody } | { ok: false; errors: RouteFieldErrors };
 
 // A new route is set today by the member filling in the form.
 export const emptyRouteDraft = (setterId: string, today: string): RouteDraft => ({
-  sectorId: "",
   name: "",
   grade: "",
   holdColorId: "",
@@ -30,7 +28,6 @@ export const emptyRouteDraft = (setterId: string, today: string): RouteDraft => 
 });
 
 export const routeToDraft = (route: RouteResponse): RouteDraft => ({
-  sectorId: route.sector.id,
   name: route.name ?? "",
   grade: route.grade,
   holdColorId: route.holdColor?.id ?? "",
@@ -39,7 +36,6 @@ export const routeToDraft = (route: RouteResponse): RouteDraft => ({
 });
 
 const fieldErrors: Partial<Record<string, RouteFieldError>> = {
-  sectorId: "sector",
   name: "name",
   grade: "grade",
   setterId: "setter",

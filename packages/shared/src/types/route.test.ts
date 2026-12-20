@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createHoldColorBody } from "./holdColor.js";
 import { createRouteBody, FRENCH_GRADES, gradesBetween, routeHold } from "./route.js";
 
-const route = { sectorId: "1", grade: "6a+", setterId: "2", setOn: "2026-12-20" };
+const route = { grade: "6a+", setterId: "2", setOn: "2026-12-20" };
 
 describe("FRENCH_GRADES", () => {
   it("runs from 3a to 9c with plus grades in between", () => {

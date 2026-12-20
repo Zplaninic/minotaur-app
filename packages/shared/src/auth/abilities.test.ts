@@ -92,7 +92,7 @@ describe("defineAbilityFor", () => {
 
   it.each(["admin", "trainer"] as const)("lets %s set routes and log ascents", (role) => {
     const ability = defineAbilityFor({ memberId: "1", role });
-    for (const subject of ["Sector", "HoldColor", "Route", "RouteLog"] as const) {
+    for (const subject of ["HoldColor", "Route", "RouteLog"] as const) {
       for (const action of ["read", "create", "update", "delete"] as const) {
         expect(ability.can(action, subject)).toBe(true);
       }

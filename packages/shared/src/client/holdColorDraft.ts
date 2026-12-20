@@ -1,18 +1,8 @@
 import { createHoldColorBody, type CreateHoldColorBody } from "../types/holdColor.js";
-import { createSectorBody, type CreateSectorBody } from "../types/sector.js";
-
-// Apps turn these codes into their own messages.
-export type SectorFieldError = "name";
-
-export type SectorDraftValidation = { ok: true; body: CreateSectorBody } | { ok: false; error: SectorFieldError };
-
-export const validateSectorDraft = (name: string): SectorDraftValidation => {
-  const result = createSectorBody.safeParse({ name });
-  return result.success ? { ok: true, body: result.data } : { ok: false, error: "name" };
-};
 
 export type HoldColorDraft = { name: string; hex: string };
 
+// Apps turn these codes into their own messages.
 export type HoldColorFieldError = "name" | "hex";
 
 // Keyed by field: "name", "hex".

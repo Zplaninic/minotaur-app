@@ -11,7 +11,6 @@ export type Subject =
   | "AuditEvent"
   | "EnrollmentRequest"
   | "Team"
-  | "Sector"
   | "HoldColor"
   | "Route"
   | "RouteLog"
@@ -30,7 +29,7 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       can("manage", "all");
       break;
     case "trainer":
-      // Includes setting routes (sectors, hold colors, routes) and logging
+      // Includes setting routes (hold colors, routes) and logging
       // one's own ascents; a member only ever deletes their own logs.
       can("manage", "all");
       // Trainers see groups; only admins set them up.

@@ -43,7 +43,6 @@ export const routeHold = z.object({
 export type RouteHold = z.infer<typeof routeHold>;
 
 export const createRouteBody = z.object({
-  sectorId: id,
   // Left out or blank means the route has no name.
   name: z
     .string()
@@ -96,7 +95,6 @@ export const routeResponse = z.object({
   id,
   name: z.string().nullable(),
   grade: frenchGrade,
-  sector: z.object({ id, name: z.string() }),
   holdColor: holdColorResponse.nullable(),
   setter: routePersonResponse,
   setOn: z.iso.date(),
@@ -117,7 +115,6 @@ export const routeDetailResponse = routeResponse.extend({
 export type RouteDetailResponse = z.infer<typeof routeDetailResponse>;
 
 export const listRoutesQuery = z.object({
-  sectorId: id.optional(),
   gradeFrom: frenchGrade.optional(),
   gradeTo: frenchGrade.optional(),
   holdColorId: id.optional(),

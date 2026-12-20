@@ -14,6 +14,5 @@ export * from "./org.js";
 export * from "./payment.js";
 export * from "./person.js";
 export * from "./route.js";
-export * from "./sector.js";
 export * from "./subscription.js";
 export * from "./team.js";
