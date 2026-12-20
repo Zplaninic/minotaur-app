@@ -48,46 +48,43 @@ export const RouteList = ({ filters }: { filters: RouteFilterState }) => {
   }
 
   return (
-    <>
-      <p className={styles.count}>{t("routes.count", { count: shown.length })}</p>
-      <ul className={styles.list}>
-        {shown.map((route) => (
-          <li key={route.id} className={styles.card}>
-            {route.photo ? (
-              <img
-                className={styles.thumb}
-                src={routePhotoUrl(route.id, route.photo.version)}
-                alt=""
-                loading="lazy"
-                width={route.photo.width}
-                height={route.photo.height}
-              />
-            ) : (
-              <div className={styles.noPhoto}>{t("routes.noPhoto")}</div>
-            )}
-            <div className={styles.body}>
-              <div className={styles.titleRow}>
-                {route.holdColor ? <HoldColorDot color={route.holdColor} /> : null}
-                <Link to="/routes/$routeId" params={{ routeId: route.id }} className={styles.title}>
-                  {routeTitle(route, t)}
-                </Link>
-                <GradeBadge grade={route.grade} />
-              </div>
-              <p className={styles.meta}>
-                {t("routes.meta", {
-                  setter: formatPersonName(route.setter),
-                  date: formatCalendarDate(route.setOn),
-                })}
-              </p>
-              {route.myBestStatus ? (
-                <p className={[styles.mine, isRouteSent(route) ? styles.sent : ""].join(" ")}>
-                  {t("routes.mine", { status: t(ascentStatusKey(route.myBestStatus)) })}
-                </p>
-              ) : null}
+    <ul className={styles.list}>
+      {shown.map((route) => (
+        <li key={route.id} className={styles.card}>
+          {route.photo ? (
+            <img
+              className={styles.thumb}
+              src={routePhotoUrl(route.id, route.photo.version)}
+              alt=""
+              loading="lazy"
+              width={route.photo.width}
+              height={route.photo.height}
+            />
+          ) : (
+            <div className={styles.noPhoto}>{t("routes.noPhoto")}</div>
+          )}
+          <div className={styles.body}>
+            <div className={styles.titleRow}>
+              {route.holdColor ? <HoldColorDot color={route.holdColor} /> : null}
+              <Link to="/routes/$routeId" params={{ routeId: route.id }} className={styles.title}>
+                {routeTitle(route, t)}
+              </Link>
+              <GradeBadge grade={route.grade} />
             </div>
-          </li>
-        ))}
-      </ul>
-    </>
+            <p className={styles.meta}>
+              {t("routes.meta", {
+                setter: formatPersonName(route.setter),
+                date: formatCalendarDate(route.setOn),
+              })}
+            </p>
+            {route.myBestStatus ? (
+              <p className={[styles.mine, isRouteSent(route) ? styles.sent : ""].join(" ")}>
+                {t("routes.mine", { status: t(ascentStatusKey(route.myBestStatus)) })}
+              </p>
+            ) : null}
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 };

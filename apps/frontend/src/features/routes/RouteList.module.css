@@ -88,10 +88,6 @@
   background-color: var(--color-green-light-40);
 }
 
-.count {
-  font-size: var(--text-sm);
-}
-
 .state {
   display: grid;
   gap: var(--space-3);

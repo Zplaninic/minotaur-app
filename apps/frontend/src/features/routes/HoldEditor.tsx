@@ -153,7 +153,6 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
       <p className={styles.hint}>{t("holdEditor.hint")}</p>
       <div className={styles.toolbar}>
         <div className={styles.toolbarHeader}>
-          <p className={styles.count}>{t("holdEditor.count", { count: holds.length, max: MAX_ROUTE_HOLDS })}</p>
           <div className={styles.actions}>
             <output className={styles.saveStatus}>
               {status === "saving" ? t("holdEditor.saving") : status === "saved" ? t("holdEditor.saved") : null}

@@ -196,6 +196,13 @@ describe("RoutePage", () => {
       screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 1, role: t("holdRole.start") }) }),
       { key: "Delete" },
     );
-    expect(screen.getByText(t("holdEditor.count", { count: 1, max: 100 }))).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 1, role: t("holdRole.hand") }) }),
+    ).toBeInTheDocument();
+    for (const role of ["start", "hand", "finish"] as const) {
+      expect(
+        screen.queryByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t(`holdRole.${role}`) }) }),
+      ).not.toBeInTheDocument();
+    }
   });
 });
