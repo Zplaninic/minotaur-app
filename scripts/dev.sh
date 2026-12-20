@@ -11,8 +11,26 @@ set -euo pipefail
 SESSION=minotaur
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-# A DATABASE_URL set by the caller (e.g. `mprod pnpm dev`) is handed to every
-# pane, because each pane is a fresh shell that would otherwise read .env.
+# `pnpm dev prod` uses DATABASE_URL_PROD from apps/backend/.env.
+# `pnpm dev` and `pnpm dev dev` use DATABASE_URL from the caller or from .env.
+case "${1:-dev}" in
+  --pane | dev) ;;
+  prod)
+    DATABASE_URL="$(sed -n 's/^DATABASE_URL_PROD=//p' "$ROOT/apps/backend/.env")"
+    if [ -z "$DATABASE_URL" ]; then
+      echo "DATABASE_URL_PROD is not set in apps/backend/.env" >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "usage: pnpm dev [dev|prod]" >&2
+    exit 1
+    ;;
+esac
+
+# A DATABASE_URL set by the caller (e.g. `mprod pnpm dev`) or by `prod` is
+# handed to every pane, because each pane is a fresh shell that would
+# otherwise read .env.
 ENV_PREFIX=""
 if [ -n "${DATABASE_URL:-}" ]; then
   ENV_PREFIX="DATABASE_URL=$(printf '%q' "$DATABASE_URL") "

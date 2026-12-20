@@ -44,7 +44,8 @@ after every change to `packages/shared`.
 
 All at once: `pnpm dev` starts the database, then shared (build in watch
 mode), backend, frontend, mobile, and mobile-web (the mobile app in a
-browser) in a grid of panes.
+browser) in a grid of panes. `pnpm dev dev` is the same; `pnpm dev prod`
+uses the prod database instead (see [Another database](#another-database)).
 
 - In iTerm: a new tab in the current window, split into the five panes.
   Stop a service with Ctrl+C in its pane.
@@ -87,12 +88,14 @@ DATABASE_URL=$PROD_DB pnpm --filter @repo/backend prisma migrate deploy
 docker compose exec postgres psql -U minotaur -d minotaur_prod -c \
   "INSERT INTO org (name, \"contactName\", email, \"updatedAt\") VALUES ('<club>', '<contact>', '<email>', now());"
 DATABASE_URL=$PROD_DB pnpm --filter @repo/backend login:create --org-id 1 --name <name> --surname <surname> --email <email> --role admin
-DATABASE_URL=$PROD_DB pnpm dev
+pnpm dev prod
 ```
 
-The same prefix works for every backend command. After
-pulling new migrations, run `migrate deploy` with it again. Its tmux session is
-`minotaur-prod`.
+`pnpm dev prod` reads `DATABASE_URL_PROD` from `apps/backend/.env` and runs
+in the tmux session `minotaur-prod`; stop it with
+`tmux kill-session -t minotaur-prod` (`pnpm dev:stop` stops only the dev
+session). The `DATABASE_URL=$PROD_DB` prefix works for every backend command.
+After pulling new migrations, run `migrate deploy` with it again.
 
 ## Logins
 
