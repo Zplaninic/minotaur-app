@@ -43,7 +43,7 @@ export const RoutePage = () => {
   const canSet = ability.can("update", "Route");
 
   return (
-    <div className={styles.page} data-layout="wide">
+    <div className={styles.page}>
       <Link to="/routes" className={styles.back}>
         {t("route.back")}
       </Link>

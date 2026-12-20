@@ -22,7 +22,7 @@ export const RoutesPage = () => {
   }
 
   return (
-    <div className={styles.page} data-layout="wide">
+    <div className={styles.page}>
       <div className={styles.header}>
         <h1>{t("routes.title")}</h1>
         <div className={styles.actions}>
