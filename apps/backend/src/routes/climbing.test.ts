@@ -104,10 +104,10 @@ describe("routes", () => {
     const edited = await app.inject({
       method: "PUT",
       url: `/routes/${id}`,
-      payload: { ...routeBody(), name: "Zimski vjetar", grade: "7c+" },
+      payload: { ...routeBody(), name: "Zimski vjetar", grade: "7a+" },
       headers: trainer,
     });
-    expect(routeResponse.parse(edited.json())).toMatchObject({ name: "Zimski vjetar", grade: "7c+" });
+    expect(routeResponse.parse(edited.json())).toMatchObject({ name: "Zimski vjetar", grade: "7a+" });
 
     const stripped = await app.inject({ method: "POST", url: `/routes/${id}/strip`, headers: trainer });
     expect(routeResponse.parse(stripped.json()).strippedAt).not.toBeNull();
