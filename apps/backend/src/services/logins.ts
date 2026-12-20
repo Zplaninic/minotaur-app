@@ -4,11 +4,12 @@ import {
   isGroupMemberRole,
   newPassword,
   personName,
+  type ChangePasswordBody,
   type MemberRole,
 } from "@repo/shared";
 import { isLoginRole, type LoginRole } from "@repo/shared/auth";
-import { hashPassword } from "../auth/password.js";
-import { deleteMemberSessions } from "../auth/sessions.js";
+import { hashPassword, verifyPassword } from "../auth/password.js";
+import { deleteMemberSessions, deleteOtherSessions } from "../auth/sessions.js";
 import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -107,6 +108,40 @@ export const setLoginPassword = async (db: Db, actor: Actor, memberId: number, p
     await tx.login.update({ where: { memberId, member: { orgId: actor.orgId } }, data: { passwordHash } });
     await deleteMemberSessions(tx, memberId);
     await recordEvent(tx, actor, { action: "login_password_set", memberId, changes: { password: { changed: true } } });
+  });
+};
+
+// The logged-in member changes their own password. Their other sessions end;
+// the one behind keepToken stays, so they stay logged in where they are.
+// A wrong current password is a 400, not a 401: the apps treat a 401 as
+// logged out.
+export const changeOwnPassword = async (
+  db: Db,
+  actor: Actor,
+  keepToken: string,
+  body: ChangePasswordBody,
+): Promise<void> => {
+  const { memberId } = actor;
+  // Only a logged-in member has a password of their own; system actors do not.
+  if (memberId === null) {
+    throw new AppError("UNAUTHORIZED", 401, "Log in first");
+  }
+  const login = await db.login.findFirst({
+    where: { memberId, member: { orgId: actor.orgId } },
+    select: { passwordHash: true },
+  });
+  if (!login || !(await verifyPassword(body.currentPassword, login.passwordHash))) {
+    throw new AppError("VALIDATION_ERROR", 400, "The current password is wrong");
+  }
+  const passwordHash = await hashPassword(validPassword(body.newPassword));
+  await db.$transaction(async (tx) => {
+    await tx.login.update({ where: { memberId }, data: { passwordHash } });
+    await deleteOtherSessions(tx, memberId, keepToken);
+    await recordEvent(tx, actor, {
+      action: "login_password_set",
+      memberId,
+      changes: { password: { changed: true } },
+    });
   });
 };
 
