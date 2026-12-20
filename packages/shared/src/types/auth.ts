@@ -23,6 +23,14 @@ export const loginBody = z.object({
 export type LoginBody = z.infer<typeof loginBody>;
 export type LoginInput = z.input<typeof loginBody>;
 
+// The logged-in member's own password. The current one is checked like at
+// login, so a change of the rules never blocks it.
+export const changePasswordBody = z.object({
+  currentPassword: z.string().min(1).max(MAX_PASSWORD_LENGTH),
+  newPassword,
+});
+export type ChangePasswordBody = z.infer<typeof changePasswordBody>;
+
 export const meResponse = z.object({
   memberId: id,
   name: z.string(),

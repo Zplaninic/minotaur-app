@@ -86,3 +86,13 @@ export const deleteSession = async (db: Db, token: string): Promise<void> => {
 export const deleteMemberSessions = async (db: Pick<Db, "session">, memberId: number): Promise<void> => {
   await db.session.deleteMany({ where: { memberId } });
 };
+
+// Every session of the member except the one behind keepToken. Takes only the
+// session table, so it also works inside a transaction.
+export const deleteOtherSessions = async (
+  db: Pick<Db, "session">,
+  memberId: number,
+  keepToken: string,
+): Promise<void> => {
+  await db.session.deleteMany({ where: { memberId, id: { not: hashToken(keepToken) } } });
+};

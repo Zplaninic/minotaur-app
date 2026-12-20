@@ -83,6 +83,14 @@ describe("AppMenu", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it("opens the change password form for every role", async () => {
+    me = { ...admin, role: "trainer" };
+    await openMenu();
+    await fireEvent.press(screen.getByRole("button", { name: t("menu.changePassword") }));
+    expect(mockPush).toHaveBeenCalledWith("/account/password");
+    expect(screen.queryByRole("link", { name: t("menu.home") })).toBeNull();
+  });
+
   it("logs out and forgets the session token", async () => {
     await openMenu();
     await fireEvent.press(screen.getByRole("button", { name: t("home.logout") }));

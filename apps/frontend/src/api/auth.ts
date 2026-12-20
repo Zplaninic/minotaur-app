@@ -1,6 +1,6 @@
-import { loginBody, type LoginInput } from "@repo/shared";
+import { loginBody, type ChangePasswordBody, type LoginInput } from "@repo/shared";
 import { defineAbilityFor, emptyAbility, type AppAbility } from "@repo/shared/auth";
-import { authKeys, authQueries, login, logout } from "@repo/shared/client";
+import { authKeys, authQueries, changePassword, login, logout } from "@repo/shared/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { api } from "./client";
@@ -38,3 +38,7 @@ export const useLogout = () => {
     },
   });
 };
+
+// Keeps this session, so nothing has to be refetched.
+export const useChangePassword = () =>
+  useMutation({ mutationFn: (body: ChangePasswordBody) => changePassword(api, body) });

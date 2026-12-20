@@ -47,7 +47,7 @@ export const SettingsTeamPage = () => {
       <Dialog
         open={managing !== undefined}
         onClose={closeManage}
-        title={managing ? formatPersonName(managing) : ""}
+        title={managing ? t("team.manageTitle", { name: formatPersonName(managing) }) : ""}
       >
         {/* Keyed by member, so the forms start fresh for each one. */}
         {managing ? (

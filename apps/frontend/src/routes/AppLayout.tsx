@@ -83,6 +83,9 @@ export const AppLayout = () => {
           <div className={styles.account}>
             <LanguageSwitcher />
             <span className={styles.name}>{t("nav.loggedInAs", { name: `${me.data.name} ${me.data.surname}` })}</span>
+            <Link to="/account" className={styles.link} activeProps={{ "aria-current": "page" }}>
+              {t("nav.account")}
+            </Link>
             <button
               type="button"
               className={styles.logout}

@@ -60,6 +60,11 @@ export const AppMenu = () => {
     }
   };
 
+  const openChangePassword = () => {
+    setOpen(false);
+    router.push("/account/password");
+  };
+
   return (
     <>
       <Pressable
@@ -124,6 +129,7 @@ export const AppMenu = () => {
                   </Text>
                 ) : null}
                 <LanguageSwitcher />
+                <Button label={t("menu.changePassword")} variant="secondary" onPress={openChangePassword} />
                 <Button
                   label={t("home.logout")}
                   variant="secondary"

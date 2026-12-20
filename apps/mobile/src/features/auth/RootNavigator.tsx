@@ -102,6 +102,10 @@ export const RootNavigator = () => {
           name="groups/[id]/member-subscription"
           options={{ ...formOptions, title: t("monthSubscriptionForm.title") }}
         />
+        <Stack.Screen
+          name="account/password"
+          options={{ ...formOptions, title: t("passwordForm.title") }}
+        />
         <Stack.Protected guard={ability.can("read", "Subscription")}>
           <Stack.Screen name="subscriptions/index" options={{ ...headerOptions, title: t("subscriptions.title") }} />
           <Stack.Screen name="subscriptions/payments" options={{ ...headerOptions, title: t("payments.title") }} />

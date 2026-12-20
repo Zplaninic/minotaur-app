@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { loginResponse, meResponse, type LoginBody, type LoginResponse, type MeResponse } from "../types/auth.js";
+import {
+  loginResponse,
+  meResponse,
+  type ChangePasswordBody,
+  type LoginBody,
+  type LoginResponse,
+  type MeResponse,
+} from "../types/auth.js";
 import { ApiError, type ApiClient } from "./apiClient.js";
 
 export const authKeys = {
@@ -36,3 +43,12 @@ export const login = (api: ApiClient, body: LoginBody): Promise<LoginResponse> =
 // The server answers 204 with no body.
 export const logout = (api: ApiClient): Promise<undefined> =>
   api.fetch("/auth/logout", z.undefined(), { method: "POST" });
+
+// Ends the member's other sessions and keeps this one. The server answers 204
+// with no body.
+export const changePassword = (api: ApiClient, body: ChangePasswordBody): Promise<undefined> =>
+  api.fetch("/me/password", z.undefined(), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });

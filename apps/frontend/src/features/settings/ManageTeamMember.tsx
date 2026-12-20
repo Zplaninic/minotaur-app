@@ -1,5 +1,6 @@
 import { MIN_PASSWORD_LENGTH, teamRole, type TeamMemberResponse, type TeamRole } from "@repo/shared";
 import { toErrorCode, validateTeamPassword } from "@repo/shared/client";
+import { Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useSetTeamMemberPassword, useUpdateTeamMember } from "../../api/team";
 import { Button } from "../../components/Button";
@@ -50,6 +51,7 @@ export const ManageTeamMember = ({ member, isSelf, onClose, onRemove }: ManageTe
 
   return (
     <div className={styles.form}>
+      {isSelf ? <p className={styles.hint}>{t("team.manage.selfNote")}</p> : null}
       {isSelf ? null : (
         <form className={styles.section} onSubmit={onRoleSubmit} noValidate>
           <h3>{t("team.manage.role")}</h3>
@@ -78,6 +80,13 @@ export const ManageTeamMember = ({ member, isSelf, onClose, onRemove }: ManageTe
       <form className={styles.section} onSubmit={onPasswordSubmit} noValidate>
         <h3>{t("team.manage.password")}</h3>
         <p className={styles.hint}>{t(isSelf ? "team.manage.passwordHintSelf" : "team.manage.passwordHint")}</p>
+        {isSelf ? (
+          <p className={styles.hint}>
+            <Link to="/account" onClick={onClose}>
+              {t("team.manage.accountLink")}
+            </Link>
+          </p>
+        ) : null}
         <TextField
           label={t("teamForm.password", { min: MIN_PASSWORD_LENGTH })}
           value={password}

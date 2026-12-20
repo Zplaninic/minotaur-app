@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { month } from "@repo/shared";
 import { z } from "zod";
+import { AccountPage } from "./AccountPage";
 import { ActivityPage } from "./ActivityPage";
 import { AppLayout } from "./AppLayout";
 import { AttendancePage } from "./AttendancePage";
@@ -98,6 +99,13 @@ const attendanceRoute = createRoute({
   component: AttendancePage,
 });
 
+// The logged-in member's own account, for every role.
+const accountRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/account",
+  component: AccountPage,
+});
+
 // Admin settings, one child route per section.
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -131,6 +139,7 @@ const routeTree = rootRoute.addChildren([
     subscriptionsRoute,
     enrollmentsRoute,
     activityRoute,
+    accountRoute,
     settingsRoute.addChildren([settingsIndexRoute, settingsTeamRoute]),
   ]),
 ]);
