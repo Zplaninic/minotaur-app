@@ -189,6 +189,61 @@ describe("RoutePage", () => {
     ).toBeInTheDocument();
   });
 
+  it("undoes changes with the Undo button and with Ctrl+Z", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
+    const startLabel = t("holdEditor.holdLabel", { number: 1, role: t("holdRole.start") });
+    const undo = screen.getByRole("button", { name: t("holdEditor.undo") });
+    expect(undo).toBeDisabled();
+
+    fireEvent.keyDown(screen.getByRole("button", { name: startLabel }), { key: "Delete" });
+    expect(screen.queryByRole("button", { name: startLabel })).not.toBeInTheDocument();
+    fireEvent.click(undo);
+    expect(screen.getByRole("button", { name: startLabel })).toBeInTheDocument();
+    expect(undo).toBeDisabled();
+
+    fireEvent.keyDown(screen.getByRole("button", { name: startLabel }), { key: "Delete" });
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(screen.getByRole("button", { name: startLabel })).toBeInTheDocument();
+  });
+
+  it("lets go of the chosen hold with Escape", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
+    fireEvent.focus(screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) }));
+    expect(screen.getByRole("group", { name: t("holdEditor.role", { number: 2 }) })).toBeEnabled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("group", { name: t("holdEditor.noneSelected") })).toBeDisabled();
+  });
+
+  it("moves a dragged hold by the pointer's travel, and Shift+click adds a hold on top of one", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
+    const hold = screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) });
+    const svg = hold.closest("svg");
+    if (!svg) {
+      throw new Error("hold editor photo missing");
+    }
+    svg.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 });
+    svg.setPointerCapture = vi.fn();
+
+    // Hold 2 is centered at (100, 50); grab it 4px right of center and move 2px.
+    fireEvent.pointerDown(hold, { clientX: 104, clientY: 50, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 106, clientY: 50, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 106, clientY: 50, pointerId: 1 });
+
+    fireEvent.pointerDown(hold, { clientX: 102, clientY: 50, pointerId: 2, shiftKey: true });
+    expect(
+      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 3, role: t("holdRole.hand") }) }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: t("holdEditor.done") }));
+    await waitFor(() => expect(holdSaves()).toHaveLength(1));
+    const saved = JSON.parse(String(holdSaves()[0]?.[2]?.body)).holds as { cx: number }[];
+    expect(saved[1]?.cx).toBeCloseTo(0.51);
+    expect(saved[2]?.cx).toBeCloseTo(0.51);
+  });
+
   it("removes a hold with the Delete key", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));

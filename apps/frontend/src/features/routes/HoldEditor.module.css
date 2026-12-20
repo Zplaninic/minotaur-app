@@ -21,14 +21,22 @@
   cursor: move;
 }
 
+/* Dashed, so the role's outline color still shows through the gaps. */
 .hold:focus-visible,
 .selected {
   stroke: var(--color-beige-10);
   stroke-width: 3;
+  stroke-dasharray: 6 5;
   outline: none;
 }
 
+.handleGrab {
+  fill: transparent;
+  cursor: nwse-resize;
+}
+
 .handle {
+  pointer-events: none;
   fill: var(--color-beige-10);
   stroke: var(--color-green-dark);
   stroke-width: 2;
@@ -40,8 +48,11 @@
   position: sticky;
   top: var(--space-2);
   z-index: 1;
-  display: grid;
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
   padding: var(--space-4);
   border-radius: var(--radius-lg);
   background-color: var(--color-beige-10);
@@ -62,15 +73,8 @@
   font-weight: var(--weight-semibold);
 }
 
-.toolbarHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-}
-
 .error {
+  flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -90,6 +94,10 @@
   gap: var(--space-3);
 }
 
+/* Pinned to the corner, so showing it never moves the buttons or the photo. */
 .saveStatus {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-4);
   font-size: var(--text-sm);
 }

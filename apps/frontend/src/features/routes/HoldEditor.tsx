@@ -28,13 +28,18 @@ type HoldEditorProps = {
   onDone: () => void;
 };
 
-type Drag = { index: number; mode: "move" | "resize"; pointerId: number };
+// dx, dy: where on the hold it was grabbed. before: the holds when the drag began.
+type Drag = { index: number; mode: "move" | "resize"; pointerId: number; dx: number; dy: number; before: RouteHold[] };
 
 // How far one arrow key press moves a hold, and how much +/- grows or shrinks it.
 const KEY_STEP = 0.005;
 const SCALE_STEP = 1.15;
 // How long the holds stay unchanged before they are saved.
 const SAVE_DELAY_MS = 1000;
+const MAX_UNDO = 50;
+// Resize handle size, as a share of the photo's long side.
+const HANDLE_RADIUS = 0.009;
+const HANDLE_GRAB_RADIUS = 0.02;
 
 // Click the photo to add a hold, drag a hold to move it, drag its handle to
 // resize it. The chosen hold's role is set with the buttons or Enter. Changes
@@ -44,6 +49,8 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
   const saveHolds = useSaveRouteHolds(routeId);
   const svgRef = useRef<SVGSVGElement>(null);
   const [holds, setHolds] = useState<RouteHold[]>(() => [...savedHolds]);
+  // Earlier versions of holds in this session, newest last, for undo.
+  const [history, setHistory] = useState<RouteHold[][]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const { status, flush } = useAutosave(holds, saveHolds.mutateAsync, { delayMs: SAVE_DELAY_MS, paused: drag !== null });
@@ -61,7 +68,53 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
   }, [holds.length]);
 
   const selectedHold = selected === null ? undefined : holds[selected];
+  const longSide = Math.max(size.width, size.height);
+  // Bigger holds first, so a small hold on a volume is drawn on top and stays clickable.
+  const drawOrder = holds
+    .map((hold, index) => ({ hold, index }))
+    .toSorted((a, b) => b.hold.rx * b.hold.ry - a.hold.rx * a.hold.ry);
   const full = holds.length >= MAX_ROUTE_HOLDS;
+
+  const remember = (previous: RouteHold[]) => setHistory((current) => [...current.slice(1 - MAX_UNDO), previous]);
+
+  const change = (next: RouteHold[]) => {
+    remember(holds);
+    setHolds(next);
+  };
+
+  const undo = () => {
+    const previous = history.at(-1);
+    if (previous) {
+      setHistory((current) => current.slice(0, -1));
+      setHolds(previous);
+      setSelected(null);
+    }
+  };
+
+  const deselect = () => {
+    setSelected(null);
+    if (document.activeElement instanceof SVGElement) {
+      document.activeElement.blur();
+    }
+  };
+
+  // Ctrl+Z or Cmd+Z undoes, Escape lets go of the chosen hold.
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      // Text fields elsewhere on the page keep their own undo.
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      if (event.key.toLowerCase() === "z" && (event.ctrlKey || event.metaKey) && !event.shiftKey) {
+        event.preventDefault();
+        undo();
+      } else if (event.key === "Escape") {
+        deselect();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const pointOf = (event: PointerEvent): { x: number; y: number } | null => {
     const box = svgRef.current?.getBoundingClientRect();
@@ -69,22 +122,38 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
   };
 
   const startDrag = (event: PointerEvent<SVGElement>, index: number, mode: Drag["mode"]) => {
+    const point = pointOf(event);
+    const hold = holds[index];
     event.stopPropagation();
+    if (!point || !hold) {
+      return;
+    }
     svgRef.current?.setPointerCapture(event.pointerId);
     setSelected(index);
-    setDrag({ index, mode, pointerId: event.pointerId });
+    // The hold keeps the spot under the pointer instead of jumping to it.
+    setDrag({ index, mode, pointerId: event.pointerId, dx: point.x - hold.cx, dy: point.y - hold.cy, before: holds });
   };
 
-  const onBackgroundDown = (event: PointerEvent<SVGSVGElement>) => {
+  const addAt = (event: PointerEvent<SVGElement>) => {
     const point = pointOf(event);
     if (!point || full) {
       return;
     }
     // Keeps the browser from moving focus to the photo after this press.
     event.preventDefault();
-    setHolds((current) => addHold(current, size, point.x, point.y));
+    change(addHold(holds, size, point.x, point.y));
     setSelected(holds.length);
     focusAfterAdd.current = holds.length;
+  };
+
+  // Shift+click adds a hold even on top of another, e.g. on a volume.
+  const onHoldDown = (event: PointerEvent<SVGElement>, index: number) => {
+    if (event.shiftKey) {
+      event.stopPropagation();
+      addAt(event);
+    } else {
+      startDrag(event, index, "move");
+    }
   };
 
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
@@ -93,19 +162,26 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
       return;
     }
     setHolds((current) =>
-      drag.mode === "move" ? moveHold(current, drag.index, point.x, point.y) : resizeHold(current, drag.index, point.x, point.y),
+      drag.mode === "move"
+        ? moveHold(current, drag.index, point.x - drag.dx, point.y - drag.dy)
+        : resizeHold(current, drag.index, point.x, point.y),
     );
   };
 
   const endDrag = (event: PointerEvent<SVGSVGElement>) => {
-    if (drag?.pointerId === event.pointerId) {
-      setDrag(null);
+    if (drag?.pointerId !== event.pointerId) {
+      return;
     }
+    // A plain click on a hold chooses it and changes nothing to undo.
+    if (holds !== drag.before) {
+      remember(drag.before);
+    }
+    setDrag(null);
   };
 
   const remove = (index: number) => {
-    setHolds((current) => removeHold(current, index));
-    setSelected(null);
+    change(removeHold(holds, index));
+    deselect();
   };
 
   const onHoldKey = (event: KeyboardEvent<SVGElement>, index: number, hold: RouteHold) => {
@@ -116,16 +192,19 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
       ArrowDown: [0, KEY_STEP],
     };
     const move = moves[event.key];
-    if (move) {
-      setHolds((current) => moveHold(current, index, hold.cx + move[0], hold.cy + move[1]));
-    } else if (event.key === "+" || event.key === "=") {
-      setHolds((current) => scaleHold(current, index, SCALE_STEP));
-    } else if (event.key === "-") {
-      setHolds((current) => scaleHold(current, index, 1 / SCALE_STEP));
-    } else if (event.key === "Enter" || event.key === " ") {
-      setHolds((current) => setHoldRole(current, index, nextHoldRole(hold.role)));
-    } else if (event.key === "Delete" || event.key === "Backspace") {
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
       remove(index);
+      return;
+    }
+    if (move) {
+      change(moveHold(holds, index, hold.cx + move[0], hold.cy + move[1]));
+    } else if (event.key === "+" || event.key === "=") {
+      change(scaleHold(holds, index, SCALE_STEP));
+    } else if (event.key === "-") {
+      change(scaleHold(holds, index, 1 / SCALE_STEP));
+    } else if (event.key === "Enter" || event.key === " ") {
+      change(setHoldRole(holds, index, nextHoldRole(hold.role)));
     } else {
       return;
     }
@@ -143,8 +222,8 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
   };
 
   const setRole = (role: HoldRole) => {
-    if (selected !== null) {
-      setHolds((current) => setHoldRole(current, selected, role));
+    if (selected !== null && selectedHold?.role !== role) {
+      change(setHoldRole(holds, selected, role));
     }
   };
 
@@ -152,16 +231,6 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
     <div className={styles.editor}>
       <p className={styles.hint}>{t("holdEditor.hint")}</p>
       <div className={styles.toolbar}>
-        <div className={styles.toolbarHeader}>
-          <div className={styles.actions}>
-            <output className={styles.saveStatus}>
-              {status === "saving" ? t("holdEditor.saving") : status === "saved" ? t("holdEditor.saved") : null}
-            </output>
-            <Button pending={finishing} onClick={() => void finish()}>
-              {t("holdEditor.done")}
-            </Button>
-          </div>
-        </div>
         {/* Always shown, so the photo below does not move when a hold is chosen. */}
         <fieldset className={styles.roles} disabled={!selectedHold}>
           <legend>
@@ -185,6 +254,17 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
             {t("holdEditor.remove")}
           </Button>
         </fieldset>
+        <div className={styles.actions}>
+          <output className={styles.saveStatus}>
+            {status === "saving" ? t("holdEditor.saving") : status === "saved" ? t("holdEditor.saved") : null}
+          </output>
+          <Button variant="secondary" disabled={history.length === 0} onClick={undo}>
+            {t("holdEditor.undo")}
+          </Button>
+          <Button pending={finishing} onClick={() => void finish()}>
+            {t("holdEditor.done")}
+          </Button>
+        </div>
         {status === "error" ? (
           <div role="alert" className={styles.error}>
             <p>{t("holdEditor.saveFailed", { reason: errorMessage(toErrorCode(saveHolds.error)) })}</p>
@@ -203,12 +283,12 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
         holds={holds}
         label={label}
         className={styles.canvas}
-        onPointerDown={onBackgroundDown}
+        onPointerDown={addAt}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
       >
-        {holds.map((hold, index) => {
+        {drawOrder.map(({ hold, index }) => {
           const cx = hold.cx * size.width;
           const cy = hold.cy * size.height;
           const rx = hold.rx * size.width;
@@ -232,23 +312,30 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
                 tabIndex={0}
                 aria-pressed={isSelected}
                 aria-label={t("holdEditor.holdLabel", { number: index + 1, role: t(holdRoleKey(hold.role)) })}
-                onPointerDown={(event) => startDrag(event, index, "move")}
+                onPointerDown={(event) => onHoldDown(event, index)}
                 onFocus={() => setSelected(index)}
                 onKeyDown={(event) => onHoldKey(event, index, hold)}
               />
-              {isSelected ? (
-                <circle
-                  cx={cx + rx}
-                  cy={cy + ry}
-                  r={Math.max(size.width, size.height) * 0.012}
-                  className={styles.handle}
-                  aria-hidden="true"
-                  onPointerDown={(event) => startDrag(event, index, "resize")}
-                />
-              ) : null}
             </g>
           );
         })}
+        {selectedHold && selected !== null ? (
+          // A small dot that does not hide the hold, with a bigger area around it to grab.
+          <g aria-hidden="true" onPointerDown={(event) => startDrag(event, selected, "resize")}>
+            <circle
+              cx={(selectedHold.cx + selectedHold.rx) * size.width}
+              cy={(selectedHold.cy + selectedHold.ry) * size.height}
+              r={longSide * HANDLE_GRAB_RADIUS}
+              className={styles.handleGrab}
+            />
+            <circle
+              cx={(selectedHold.cx + selectedHold.rx) * size.width}
+              cy={(selectedHold.cy + selectedHold.ry) * size.height}
+              r={longSide * HANDLE_RADIUS}
+              className={styles.handle}
+            />
+          </g>
+        ) : null}
       </RoutePhoto>
     </div>
   );
