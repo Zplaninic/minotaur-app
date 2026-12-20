@@ -469,7 +469,6 @@ enum FrenchGrade {
 enum HoldRole {
   start
   hand
-  foot
   finish
 
   @@map("hold_role")
