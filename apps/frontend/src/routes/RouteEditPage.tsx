@@ -64,7 +64,7 @@ export const RouteEditPage = () => {
       {route.isSuccess ? (
         <>
           <div className={styles.header}>
-            <h1 className={styles.title}>{t("routeEdit.title", { title: routeTitle(route.data, t) })}</h1>
+            <h1>{t("routeEdit.title", { title: routeTitle(route.data, t) })}</h1>
             {route.data.strippedAt === null ? (
               <Button variant="secondary" onClick={() => setStripping(true)}>
                 {t("route.strip")}

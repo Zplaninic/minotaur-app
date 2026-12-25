@@ -1,53 +1,25 @@
 .filters {
   display: grid;
   gap: var(--space-3);
+  min-width: 0;
 }
 
-.fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: var(--space-4);
-}
-
-.toggles {
+.topRow {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
-}
-
-.toggle {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  min-height: var(--space-12);
-  cursor: pointer;
-}
-
-.toggle input {
-  width: var(--space-4);
-  height: var(--space-4);
-  margin: 0;
-  accent-color: var(--color-green-dark);
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .tabs {
   display: inline-flex;
-  justify-self: start;
   gap: var(--space-1);
   margin: 0;
   padding: var(--space-1);
   border: var(--border-width) solid var(--color-green-dark-30);
   border-radius: var(--radius-pill);
   background-color: var(--color-beige-10);
-}
-
-.legend {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* With the group's padding the pill reaches the --space-12 touch height. */
@@ -72,4 +44,132 @@
 .tab[aria-pressed="true"] {
   background-color: var(--color-green-dark);
   color: var(--color-beige-10);
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.sortSelect {
+  min-height: var(--space-12);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-green-dark-30);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-beige-10);
+  color: var(--color-green-dark);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* One row that scrolls sideways on narrow screens instead of wrapping into a wall of chips. */
+.chips {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0 calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  border: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+@media (min-width: 48rem) {
+  .chips {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-12);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--color-green-dark-30);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-beige-10);
+  color: var(--color-green-dark);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+}
+
+.chip:hover:not([aria-pressed="true"]) {
+  border-color: var(--color-green-dark-60);
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--color-green-dark);
+  background-color: var(--color-green-dark);
+  color: var(--color-beige-10);
+}
+
+.swatch {
+  width: var(--space-4);
+  height: var(--space-4);
+  border: var(--border-width) solid var(--color-green-dark-40);
+  border-radius: var(--radius-pill);
+}
+
+.chip[aria-pressed="true"] .swatch {
+  border-color: var(--color-beige-10);
+}
+
+.more {
+  border-style: dashed;
+}
+
+.more[aria-expanded="true"] {
+  border-style: solid;
+  background-color: var(--color-green-light-20);
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-beige-10);
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-4);
+}
+
+.clear {
+  justify-self: start;
+  min-height: var(--space-12);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-green-dark);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

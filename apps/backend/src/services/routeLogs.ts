@@ -9,12 +9,15 @@ import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { Actor } from "./audit.js";
 import { isoDateIn, toDbDate, toIsoDate } from "./dates.js";
+import { fromDbGrade, toDbGrade } from "./grades.js";
 import { requireDbId, toApiId } from "./ids.js";
 
 const routeLogSelect = {
   id: true,
   status: true,
   climbedOn: true,
+  grade: true,
+  rating: true,
   createdAt: true,
   user: { select: { id: true, name: true, surname: true } },
 } satisfies Prisma.RouteLogSelect;
@@ -26,6 +29,8 @@ const toRouteLogResponse = (log: RouteLogRow): RouteLogResponse => ({
   user: { id: toApiId(log.user.id), name: log.user.name, surname: log.user.surname },
   status: log.status,
   climbedOn: toIsoDate(log.climbedOn),
+  grade: log.grade === null ? null : fromDbGrade(log.grade),
+  rating: log.rating,
   createdAt: log.createdAt.toISOString(),
 });
 
@@ -83,7 +88,14 @@ export const createRouteLog = async (
     throw new AppError("VALIDATION_ERROR", 400, "A flash must be the first log on the route");
   }
   const log = await db.routeLog.create({
-    data: { routeId: id, userId, status: body.status, climbedOn: toDbDate(body.climbedOn) },
+    data: {
+      routeId: id,
+      userId,
+      status: body.status,
+      climbedOn: toDbDate(body.climbedOn),
+      grade: body.grade == null ? null : toDbGrade(body.grade),
+      rating: body.rating ?? null,
+    },
     select: routeLogSelect,
   });
   return toRouteLogResponse(log);

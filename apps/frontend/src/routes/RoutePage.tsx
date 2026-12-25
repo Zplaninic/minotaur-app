@@ -1,23 +1,24 @@
 import { toErrorCode } from "@repo/shared/client";
 import { Link, useLocation, useParams } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useAbility } from "../api/auth";
 import { routePhotoUrl, useRoute } from "../api/routes";
 import { Button } from "../components/Button";
 import { LoadingState } from "../components/LoadingState";
-import { GradeBadge } from "../features/routes/GradeBadge";
-import { HoldColorDot } from "../features/routes/HoldColorDot";
 import { HoldRoleLegend } from "../features/routes/HoldRoleLegend";
 import { PhotoViewSwitch } from "../features/routes/PhotoViewSwitch";
 import { RouteCommentForm } from "../features/routes/RouteCommentForm";
 import { RouteCommentList } from "../features/routes/RouteCommentList";
 import { RouteLogForm } from "../features/routes/RouteLogForm";
 import { RouteLogList } from "../features/routes/RouteLogList";
+import { RouteLogStats } from "../features/routes/RouteLogStats";
 import { RoutePhoto } from "../features/routes/RoutePhoto";
 import { RouteSetupProblems } from "../features/routes/RouteSetupProblems";
+import { RouteTag } from "../features/routes/RouteTag";
 import { routeListSearch } from "../features/routes/routeListSearch";
 import { routeTitle } from "../features/routes/routeTitle";
-import { formatCalendarDate, formatDateTime, formatPersonName } from "../lib/format";
+import { ShareRouteButton } from "../features/routes/ShareRouteButton";
+import { formatCalendarDate, formatDateTime, formatNumber, formatPersonName, formatRating } from "../lib/format";
 import { useMessages } from "../lib/messages";
 import styles from "./RoutePage.module.css";
 
@@ -55,23 +56,38 @@ export const RoutePage = () => {
       ) : null}
       {route.isSuccess ? (
         <>
-          <div className={styles.header}>
-            <h1 className={styles.title}>
-              {route.data.holdColor ? <HoldColorDot color={route.data.holdColor} /> : null}
-              {routeTitle(route.data, t)}
-              <GradeBadge grade={route.data.grade} />
-            </h1>
-            {canSet ? (
-              <Link
-                to="/routes/$routeId/edit"
-                params={{ routeId }}
-                state={{ routeListSearch: listSearch }}
-                className={styles.edit}
-              >
-                {t("route.edit")}
-              </Link>
-            ) : null}
-          </div>
+          <header className={styles.header}>
+            <div className={styles.heading}>
+              <RouteTag grade={route.data.grade} holdColor={route.data.holdColor} size="lg" />
+              <div className={styles.titleBlock}>
+                <h1 className={styles.title}>{routeTitle(route.data, t)}</h1>
+                <p className={styles.meta}>
+                  {t("route.meta", {
+                    setter: formatPersonName(route.data.setter),
+                    date: formatCalendarDate(route.data.setOn),
+                  })}
+                </p>
+                {route.data.strippedAt ? (
+                  <p className={styles.stripped}>
+                    {t("route.strippedOn", { date: formatDateTime(route.data.strippedAt) })}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            <div className={styles.actions}>
+              <ShareRouteButton title={routeTitle(route.data, t)} />
+              {canSet ? (
+                <Link
+                  to="/routes/$routeId/edit"
+                  params={{ routeId }}
+                  state={{ routeListSearch: listSearch }}
+                  className={styles.edit}
+                >
+                  {t("route.edit")}
+                </Link>
+              ) : null}
+            </div>
+          </header>
 
           <div className={styles.layout}>
             <section className={styles.photoColumn} aria-label={t("route.photo")}>
@@ -82,54 +98,69 @@ export const RoutePage = () => {
               {route.data.photo ? (
                 <>
                   {route.data.holds.length > 0 ? (
-                    <>
+                    <div className={styles.photoTools}>
                       <PhotoViewSwitch fullColor={fullColor} onChange={setFullColor} />
                       <HoldRoleLegend />
-                    </>
+                    </div>
                   ) : (
                     <p>{t("route.noHolds")}</p>
                   )}
-                  <RoutePhoto
-                    src={routePhotoUrl(routeId, route.data.photo.version)}
-                    width={route.data.photo.width}
-                    height={route.data.photo.height}
-                    holds={route.data.holds}
-                    fullColor={fullColor}
-                    label={t("route.photoLabel", { title: routeTitle(route.data, t) })}
-                  />
+                  <div
+                    className={styles.photoFrame}
+                    // Lets the photo shrink to fit the screen's height while it stays in view.
+                    style={{ "--photo-ratio": route.data.photo.width / route.data.photo.height } as CSSProperties}
+                  >
+                    <RoutePhoto
+                      src={routePhotoUrl(routeId, route.data.photo.version)}
+                      width={route.data.photo.width}
+                      height={route.data.photo.height}
+                      holds={route.data.holds}
+                      fullColor={fullColor}
+                      label={t("route.photoLabel", { title: routeTitle(route.data, t) })}
+                    />
+                  </div>
                 </>
               ) : (
                 <p className={styles.state}>{t("route.noPhoto")}</p>
               )}
             </section>
+
             <div className={styles.infoColumn}>
               <dl className={styles.facts}>
-                <div>
+                <div className={styles.fact}>
                   <dt>{t("route.grade")}</dt>
-                  <dd>{route.data.grade}</dd>
+                  <dd className={styles.factValue}>{route.data.grade}</dd>
                 </div>
-                <div>
-                  <dt>{t("route.holdColor")}</dt>
-                  <dd>{route.data.holdColor?.name ?? t("route.noHoldColor")}</dd>
+                <div className={styles.fact}>
+                  <dt>{t("route.communityGrade")}</dt>
+                  <dd className={styles.factValue}>{route.data.communityGrade ?? t("route.none")}</dd>
+                  <dd className={styles.factNote}>
+                    {route.data.gradeVotes > 0
+                      ? t("route.votes", { count: formatNumber(route.data.gradeVotes) })
+                      : t("route.noVotes")}
+                  </dd>
                 </div>
-                <div>
-                  <dt>{t("route.setter")}</dt>
-                  <dd>{formatPersonName(route.data.setter)}</dd>
+                <div className={styles.fact}>
+                  <dt>{t("route.averageRating")}</dt>
+                  <dd className={styles.factValue}>
+                    {route.data.averageRating === null
+                      ? t("route.none")
+                      : t("route.ratingOutOf", { rating: formatRating(route.data.averageRating) })}
+                  </dd>
+                  <dd className={styles.factNote}>
+                    {route.data.ratingCount > 0
+                      ? t("route.ratings", { count: formatNumber(route.data.ratingCount) })
+                      : t("route.noRatings")}
+                  </dd>
                 </div>
-                <div>
-                  <dt>{t("route.setOn")}</dt>
-                  <dd>{formatCalendarDate(route.data.setOn)}</dd>
+                <div className={styles.fact}>
+                  <dt>{t("route.sends")}</dt>
+                  <dd className={styles.factValue}>{formatNumber(route.data.sendCount)}</dd>
                 </div>
-                {route.data.strippedAt ? (
-                  <div>
-                    <dt>{t("route.strippedAt")}</dt>
-                    <dd>{formatDateTime(route.data.strippedAt)}</dd>
-                  </div>
-                ) : null}
               </dl>
 
               {ability.can("create", "RouteLog") ? (
-                <section className={styles.card} aria-labelledby="log-title">
+                <section className={[styles.card, styles.logCard].join(" ")} aria-labelledby="log-title">
                   <h2 id="log-title">{t("routeLog.title")}</h2>
                   <RouteLogForm route={route.data} />
                 </section>
@@ -137,6 +168,7 @@ export const RoutePage = () => {
 
               <section className={styles.card} aria-labelledby="logs-title">
                 <h2 id="logs-title">{t("routeLog.listTitle")}</h2>
+                <RouteLogStats counts={route.data.logCounts} />
                 <RouteLogList routeId={routeId} />
               </section>
 
@@ -149,7 +181,6 @@ export const RoutePage = () => {
               ) : null}
             </div>
           </div>
-
         </>
       ) : null}
     </div>

@@ -140,6 +140,52 @@ describe("listRoutes", () => {
     expect(hardest.items.map((item) => item.grade)).toEqual(["7a", "6a+", "4+"]);
   });
 
+  it("filters by setter and by the member's best status", async () => {
+    const other = await createLoginMember(prisma, orgId, "admin");
+    const byOther = await createRoute(prisma, actor, route({ setterId: String(other.userId) }), TODAY);
+    const sent = await createRoute(prisma, actor, route(), TODAY);
+    await createRouteLog(prisma, actor, sent.id, { status: "sent", climbedOn: "2026-12-11" }, NOW, "UTC");
+
+    const bySetter = await listRoutes(prisma, actor, { setterId: String(other.userId) });
+    expect(bySetter.items.map((item) => item.id)).toEqual([byOther.id]);
+    expect((await listRoutes(prisma, actor, { myStatus: "sent" })).items.map((item) => item.id)).toEqual([sent.id]);
+    expect((await listRoutes(prisma, actor, { myStatus: "none" })).items.map((item) => item.id)).toEqual([byOther.id]);
+  });
+
+  it("takes each climber's newest grade and rating", async () => {
+    const created = await createRoute(prisma, actor, route(), TODAY);
+    const other = await createLoginMember(prisma, orgId, "admin");
+    const otherActor = { orgId: actor.orgId, userId: other.userId };
+    await createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn: "2026-12-11", grade: "7a", rating: 1 }, NOW, "UTC");
+    await createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn: "2026-12-12", grade: "6a", rating: 5 }, NOW, "UTC");
+    await createRouteLog(prisma, otherActor, created.id, { status: "flash", climbedOn: "2026-12-12", grade: "6b" }, NOW, "UTC");
+    await createRouteLog(prisma, otherActor, created.id, { status: "attempt", climbedOn: "2026-12-13", rating: 2 }, NOW, "UTC");
+
+    expect(await getRoute(prisma, actor, created.id)).toMatchObject({
+      communityGrade: "6a+",
+      gradeVotes: 2,
+      averageRating: 3.5,
+      ratingCount: 2,
+      logCounts: { flash: 1, sent: 2, project: 0, attempt: 1 },
+    });
+  });
+
+  it("sorts by sends or by rating, ties newest first", async () => {
+    const other = await createLoginMember(prisma, orgId, "admin");
+    const otherActor = { orgId: actor.orgId, userId: other.userId };
+    const oldest = await createRoute(prisma, actor, route({ setOn: "2026-12-01" }), TODAY);
+    const middle = await createRoute(prisma, actor, route({ setOn: "2026-12-05" }), TODAY);
+    const newest = await createRoute(prisma, actor, route({ setOn: "2026-12-10" }), TODAY);
+    await createRouteLog(prisma, actor, oldest.id, { status: "sent", climbedOn: "2026-12-11", rating: 2 }, NOW, "UTC");
+    await createRouteLog(prisma, otherActor, oldest.id, { status: "sent", climbedOn: "2026-12-11" }, NOW, "UTC");
+    await createRouteLog(prisma, actor, middle.id, { status: "sent", climbedOn: "2026-12-11", rating: 5 }, NOW, "UTC");
+
+    const popular = await listRoutes(prisma, actor, { sort: "popular" });
+    expect(popular.items.map((item) => item.id)).toEqual([oldest.id, middle.id, newest.id]);
+    const rated = await listRoutes(prisma, actor, { sort: "rating" });
+    expect(rated.items.map((item) => item.id)).toEqual([middle.id, oldest.id, newest.id]);
+  });
+
   it("refuses a set day after today", async () => {
     await expect(createRoute(prisma, actor, route({ setOn: "2026-12-26" }), TODAY)).rejects.toMatchObject({
       code: "VALIDATION_ERROR",

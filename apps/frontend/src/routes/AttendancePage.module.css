@@ -17,10 +17,6 @@
   gap: var(--space-4);
 }
 
-.title {
-  font-size: var(--text-3xl);
-}
-
 .group {
   margin-top: var(--space-1);
   font-weight: var(--weight-semibold);

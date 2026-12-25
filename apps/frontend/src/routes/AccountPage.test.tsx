@@ -66,8 +66,19 @@ const fillIn = (current: string, next: string, again: string) => {
 describe("AccountPage", () => {
   it("is linked from the navigation for a trainer", async () => {
     renderAt("/");
-    fireEvent.click(await screen.findByRole("link", { name: t("nav.account") }));
+    fireEvent.click(await screen.findByRole("link", { name: t("nav.accountOf", { name: "Ana Trainer" }) }));
     expect(await screen.findByRole("heading", { name: t("account.title") })).toBeInTheDocument();
+  });
+
+  it("opens the menu with its button and closes it with Escape", async () => {
+    renderAt("/account");
+    const menu = await screen.findByRole("button", { name: t("nav.menu") });
+    fireEvent.click(menu);
+    expect(menu).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: t("nav.members") })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole("link", { name: t("nav.members") }), { key: "Escape" });
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+    expect(menu).toHaveFocus();
   });
 
   it("changes the password and sends only the current and new one", async () => {

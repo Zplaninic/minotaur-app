@@ -2,7 +2,7 @@ import type { MeResponse, RouteDetailResponse } from "@repo/shared";
 import { ApiError, toIsoDate } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { formatCalendarDate } from "../lib/format";
@@ -35,8 +35,13 @@ const route: RouteDetailResponse = {
   sendCount: 0,
   setupProblems: ["noFinish"],
   myBestStatus: null,
+  communityGrade: null,
+  gradeVotes: 0,
+  averageRating: null,
+  ratingCount: 0,
   createdAt: "2026-12-17T10:00:00.000Z",
   updatedAt: "2026-12-17T10:00:00.000Z",
+  logCounts: { flash: 0, sent: 0, project: 0, attempt: 0 },
   holds: [
     { role: "start", cx: 0.4, cy: 0.9, rx: 0.03, ry: 0.02 },
     { role: "hand", cx: 0.5, cy: 0.5, rx: 0.03, ry: 0.02 },
@@ -48,6 +53,8 @@ const otherLog = {
   user: { id: "2", name: "Petra", surname: "Kovač" },
   status: "project" as const,
   climbedOn: "2026-12-18",
+  grade: null,
+  rating: 3,
   createdAt: "2026-12-18T10:00:00.000Z",
 };
 
@@ -186,6 +193,49 @@ describe("RoutePage", () => {
     );
     const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes/1/logs" && call?.method === "POST") ?? [];
     expect(JSON.parse(String(init?.body))).toMatchObject({ status: "flash" });
+  });
+
+  it("sends a grade and a rating with a send, and no grade with a project", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByLabelText(t("ascentStatus.sent")));
+    fireEvent.change(screen.getByLabelText(t("routeLog.grade"), { exact: false }), { target: { value: "6c" } });
+    fireEvent.click(screen.getByLabelText(t("routeLog.stars", { count: "4" })));
+    fireEvent.click(screen.getByLabelText(t("ascentStatus.project")));
+    expect(screen.queryByLabelText(t("routeLog.grade"), { exact: false })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(t("ascentStatus.sent")));
+    fireEvent.click(screen.getByRole("button", { name: t("routeLog.submit") }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/routes/1/logs", expect.anything(), expect.objectContaining({ method: "POST" })),
+    );
+    const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes/1/logs" && call?.method === "POST") ?? [];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ status: "sent", grade: "6c", rating: 4 });
+  });
+
+  it("shows the climbers' grade, the rating and the log statistics", async () => {
+    const fallback = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (path, schema, init) =>
+      path === "/routes/1"
+        ? {
+            ...route,
+            communityGrade: "6b+",
+            gradeVotes: 2,
+            averageRating: 3.5,
+            ratingCount: 2,
+            logCounts: { flash: 1, sent: 2, project: 1, attempt: 0 },
+          }
+        : fallback?.(path, schema, init),
+    );
+    renderPage();
+    const climbersGrade = (await screen.findByText(t("route.communityGrade"))).closest("div") as HTMLElement;
+    expect(within(climbersGrade).getByText("6b+")).toBeInTheDocument();
+    expect(within(climbersGrade).getByText(t("route.votes", { count: "2" }))).toBeInTheDocument();
+    const rating = screen.getByText(t("route.averageRating")).closest("div") as HTMLElement;
+    expect(within(rating).getByText(t("route.ratingOutOf", { rating: "3.5" }))).toBeInTheDocument();
+    const bars = screen.getByRole("list", { name: t("route.stats.chart") });
+    expect(within(bars).getByText(t("route.stats.bar", { status: t("ascentStatus.sent"), count: "2" }))).toBeInTheDocument();
+    const climbed = screen.getByText(t("route.stats.climbed")).closest("div") as HTMLElement;
+    expect(within(climbed).getByText("3")).toBeInTheDocument();
+    expect(await screen.findByText(t("routeLog.ratingValue", { rating: "3" }))).toBeInTheDocument();
   });
 
   it("offers a flash only before the member's first log", async () => {

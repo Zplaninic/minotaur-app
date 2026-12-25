@@ -5,11 +5,11 @@ import { useAbility } from "../../api/auth";
 import { routePhotoUrl, useRoutes } from "../../api/routes";
 import { Button } from "../../components/Button";
 import { LoadingState } from "../../components/LoadingState";
-import { formatCalendarDate, formatNumber, formatPersonName } from "../../lib/format";
+import { formatCalendarDate, formatNumber, formatPersonName, formatRating } from "../../lib/format";
 import { ascentStatusKey, useMessages } from "../../lib/messages";
 import { useToday } from "../../lib/useToday";
-import { GradeBadge } from "./GradeBadge";
-import { HoldColorDot } from "./HoldColorDot";
+import { QuickLog } from "./QuickLog";
+import { RouteTag } from "./RouteTag";
 import styles from "./RouteList.module.css";
 import type { RouteListSearch } from "./routeListSearch";
 import { routeTitle } from "./routeTitle";
@@ -18,6 +18,8 @@ const toQuery = (search: RouteListSearch, today: string): ListRoutesQuery => ({
   ...(search.gradeFrom ? { gradeFrom: search.gradeFrom } : {}),
   ...(search.gradeTo ? { gradeTo: search.gradeTo } : {}),
   ...(search.holdColorId ? { holdColorId: search.holdColorId } : {}),
+  ...(search.setterId ? { setterId: search.setterId } : {}),
+  ...(search.myStatus ? { myStatus: search.myStatus } : {}),
   ...(search.newOnly ? { setFrom: newRoutesFrom(today) } : {}),
   ...(search.stripped ? { stripped: true } : {}),
   ...(search.sort ? { sort: search.sort } : {}),
@@ -27,7 +29,9 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
   const { errorMessage, t } = useMessages();
   const today = useToday();
   const routes = useRoutes(toQuery(search, today));
-  const canSet = useAbility().can("update", "Route");
+  const ability = useAbility();
+  const canSet = ability.can("update", "Route");
+  const canLog = ability.can("create", "RouteLog");
 
   if (routes.isPending) {
     return <LoadingState label={t("routes.loading")} variant="card" />;
@@ -47,60 +51,80 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
 
   const shown = search.hideSent ? routes.data.items.filter((route) => !isRouteSent(route)) : routes.data.items;
   if (shown.length === 0) {
-    return <p className={styles.state}>{t("routes.empty")}</p>;
+    return (
+      <div className={styles.state}>
+        <p>{t("routes.empty")}</p>
+        <Link to="/routes" search={search.stripped ? { stripped: true } : {}} className={styles.clearAll}>
+          {t("routes.clearAll")}
+        </Link>
+      </div>
+    );
   }
 
   return (
     <>
       <p className={styles.count}>{t("routes.count", { count: formatNumber(shown.length) })}</p>
       <ul className={styles.list}>
-        {shown.map((route) => (
-          <li key={route.id} className={styles.card}>
-            {route.photo ? (
-              <img
-                className={styles.thumb}
-                src={routePhotoUrl(route.id, route.photo.version)}
-                alt=""
-                loading="lazy"
-                width={route.photo.width}
-                height={route.photo.height}
-              />
-            ) : (
-              <div className={styles.noPhoto}>{t("routes.noPhoto")}</div>
-            )}
-            <div className={styles.body}>
-              <div className={styles.titleRow}>
-                {route.holdColor ? <HoldColorDot color={route.holdColor} /> : null}
-                <Link
-                  to="/routes/$routeId"
-                  params={{ routeId: route.id }}
-                  state={{ routeListSearch: search }}
-                  className={styles.title}
-                >
-                  {routeTitle(route, t)}
-                </Link>
-                <GradeBadge grade={route.grade} />
+        {shown.map((route) => {
+          const title = routeTitle(route, t);
+          const sent = isRouteSent(route);
+          return (
+            <li key={route.id} className={styles.card}>
+              <div className={styles.media}>
+                {route.photo ? (
+                  <img
+                    className={styles.thumb}
+                    src={routePhotoUrl(route.id, route.photo.version)}
+                    alt=""
+                    loading="lazy"
+                    width={route.photo.width}
+                    height={route.photo.height}
+                  />
+                ) : (
+                  <div className={styles.noPhoto}>{t("routes.noPhoto")}</div>
+                )}
               </div>
-              <p className={styles.meta}>
-                {t("routes.meta", {
-                  setter: formatPersonName(route.setter),
-                  date: formatCalendarDate(route.setOn),
-                })}
-              </p>
-              {route.sendCount > 0 ? (
-                <p className={styles.meta}>{t("routes.sendCount", { count: formatNumber(route.sendCount) })}</p>
-              ) : null}
-              {canSet && route.setupProblems.length > 0 ? (
-                <p className={styles.incomplete}>{t("routes.incomplete")}</p>
-              ) : null}
-              {route.myBestStatus ? (
-                <p className={[styles.mine, isRouteSent(route) ? styles.sent : ""].join(" ")}>
-                  {t("routes.mine", { status: t(ascentStatusKey(route.myBestStatus)) })}
+              <div className={styles.body}>
+                <div className={styles.titleRow}>
+                  <span className={styles.tag}>
+                    <RouteTag grade={route.grade} holdColor={route.holdColor} />
+                  </span>
+                  <Link
+                    to="/routes/$routeId"
+                    params={{ routeId: route.id }}
+                    state={{ routeListSearch: search }}
+                    className={styles.title}
+                  >
+                    {title}
+                  </Link>
+                </div>
+                <p className={styles.meta}>
+                  {t("routes.meta", { setter: formatPersonName(route.setter), date: formatCalendarDate(route.setOn) })}
                 </p>
-              ) : null}
-            </div>
-          </li>
-        ))}
+                <ul className={styles.stats}>
+                  {route.myBestStatus ? (
+                    <li className={[styles.mine, sent ? styles.sent : ""].join(" ")}>
+                      {t("routes.mine", { status: t(ascentStatusKey(route.myBestStatus)) })}
+                    </li>
+                  ) : null}
+                  {canSet && route.setupProblems.length > 0 ? (
+                    <li className={styles.incomplete}>{t("routes.incomplete")}</li>
+                  ) : null}
+                  {route.sendCount > 0 ? (
+                    <li>{t("routes.sendCount", { count: formatNumber(route.sendCount) })}</li>
+                  ) : null}
+                  {route.averageRating !== null ? (
+                    <li>{t("routes.rating", { rating: formatRating(route.averageRating) })}</li>
+                  ) : null}
+                  {route.communityGrade !== null ? (
+                    <li>{t("routes.communityGrade", { grade: route.communityGrade })}</li>
+                  ) : null}
+                </ul>
+              </div>
+              {canLog && route.strippedAt === null && !sent ? <QuickLog route={route} title={title} /> : null}
+            </li>
+          );
+        })}
       </ul>
     </>
   );

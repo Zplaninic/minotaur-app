@@ -38,3 +38,17 @@ export const formatDecimal = (value: number): string =>
     maximumFractionDigits: 2,
     useGrouping: false,
   }).format(value);
+
+// An average rating with one decimal, e.g. "4.5".
+export const formatRating = (value: number): string =>
+  new Intl.NumberFormat(currentLanguage(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
+
+// A YYYY-MM-DD day in full, e.g. "Friday, 25 December 2026".
+export const formatLongDate = (isoDate: string): string =>
+  new Intl.DateTimeFormat(currentLanguage(), {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${isoDate}T00:00:00.000Z`));

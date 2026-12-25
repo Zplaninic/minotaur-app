@@ -1,20 +1,108 @@
 .list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-6) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Narrow: photo on the left, details on the right, so more routes fit on a screen. */
 .card {
   position: relative;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-columns: calc(var(--space-16) + var(--space-8)) 1fr;
+  grid-template-areas:
+    "media body"
+    "log log";
   overflow: hidden;
   border-radius: var(--radius-lg);
   background-color: var(--color-beige-10);
   box-shadow: var(--shadow-raised);
+}
+
+.media {
+  grid-area: media;
+  min-height: 100%;
+}
+
+.body {
+  grid-area: body;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.thumb,
+.noPhoto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.noPhoto {
+  display: grid;
+  place-items: center;
+  padding: var(--space-2);
+  background-color: var(--color-green-dark-10);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.tag {
+  display: flex;
+}
+
+@media (min-width: 48rem) {
+  .card {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      "media"
+      "body"
+      "log";
+  }
+
+  .thumb,
+  .noPhoto {
+    height: auto;
+    aspect-ratio: 4 / 3;
+  }
+
+  /* The tag sits across the photo's lower edge, like tape at the start hold. */
+  .tag {
+    margin-top: calc(-1 * var(--space-6));
+  }
+
+  .titleRow {
+    align-items: flex-end;
+  }
+
+  .body {
+    padding: 0 var(--space-4) var(--space-4);
+  }
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: inherit;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-black);
+  line-height: var(--line-height-heading);
+  text-decoration: none;
 }
 
 /* The whole card opens the route; the link stays the one focusable element. */
@@ -22,44 +110,6 @@
   content: "";
   position: absolute;
   inset: 0;
-}
-
-.card:hover {
-  background-color: var(--color-green-light-10);
-}
-
-.thumb,
-.noPhoto {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-}
-
-.noPhoto {
-  display: grid;
-  place-items: center;
-  background-color: var(--color-green-dark-10);
-  font-size: var(--text-sm);
-}
-
-.body {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-4);
-}
-
-.titleRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.title {
-  flex: 1;
-  font-weight: var(--weight-semibold);
-  text-decoration: none;
-  color: inherit;
 }
 
 .title:focus-visible {
@@ -71,25 +121,30 @@
   outline-offset: var(--space-1);
 }
 
+.card:hover .title {
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+
 .meta {
   font-size: var(--text-sm);
 }
 
-.mine {
-  justify-self: start;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-beige);
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
   font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
 }
 
+.mine,
 .incomplete {
-  justify-self: start;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-red-10);
-  font-size: var(--text-sm);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-beige);
   font-weight: var(--weight-semibold);
 }
 
@@ -97,8 +152,11 @@
   background-color: var(--color-green-light-40);
 }
 
+.incomplete {
+  background-color: var(--color-red-10);
+}
+
 .count {
-  margin-block-end: calc(-1 * var(--space-2));
   font-size: var(--text-sm);
 }
 
@@ -109,4 +167,10 @@
   border: var(--border-width) dashed var(--color-green-dark-30);
   border-radius: var(--radius-lg);
   background-color: var(--color-beige-10);
+}
+
+.clearAll {
+  justify-self: start;
+  font-weight: var(--weight-semibold);
+  text-underline-offset: var(--space-1);
 }

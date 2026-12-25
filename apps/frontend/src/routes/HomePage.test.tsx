@@ -110,9 +110,26 @@ const renderPage = () =>
 const section = async (title: string) => (await screen.findByRole("heading", { name: title })).closest("section") as HTMLElement;
 
 describe("HomePage", () => {
-  it("shows the app name as the page heading", async () => {
+  it("greets the user by first name as the page heading", async () => {
     renderPage();
-    expect(await screen.findByRole("heading", { level: 1, name: t("app.name") })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: t("home.greeting", { name: "Iva" }) })).toBeInTheDocument();
+  });
+
+  it("shows the first names without a subscription and the rest on request", async () => {
+    dashboard = {
+      ...dashboard,
+      withoutSubscription: Array.from({ length: 14 }, (_, index) => ({
+        id: String(100 + index),
+        name: `Ime${index}`,
+        surname: "Proba",
+        groupIds: ["2"],
+      })),
+    };
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Ime11 Proba" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ime12 Proba" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("dashboard.attention.showAll", { count: "14" }) }));
+    expect(screen.getByRole("link", { name: "Ime13 Proba" })).toBeInTheDocument();
   });
 
   it("lists today's trainings, the trainer's own group first, each linking to its attendance", async () => {

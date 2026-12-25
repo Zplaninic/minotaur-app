@@ -34,6 +34,10 @@ const krompir: RouteResponse = {
   sendCount: 3,
   setupProblems: [],
   myBestStatus: "flash",
+  communityGrade: null,
+  gradeVotes: 0,
+  averageRating: null,
+  ratingCount: 0,
   createdAt: "2026-12-17T10:00:00.000Z",
   updatedAt: "2026-12-17T10:00:00.000Z",
 };
@@ -62,6 +66,9 @@ beforeEach(() => {
     }
     if (path === "/routes" && init?.method === "POST") {
       return { ...spray, id: "7" };
+    }
+    if (path === "/routes/2/logs" && init?.method === "POST") {
+      return { id: "11", user: krompir.setter, status: "sent", climbedOn: "2026-12-20", grade: null, rating: null, createdAt: "2026-12-20T10:00:00.000Z" };
     }
     if (path.startsWith("/routes?") || path === "/routes") {
       return { items: path.includes("gradeFrom=7a") ? [spray] : [krompir, spray] };
@@ -111,13 +118,60 @@ describe("RoutesPage", () => {
     renderPage();
     await screen.findByRole("link", { name: "Prvi korak" });
 
-    fireEvent.click(screen.getByLabelText(t("routes.filter.hideSent")));
+    fireEvent.click(screen.getByRole("button", { name: t("routes.filter.hideSentShort") }));
     await waitForElementToBeRemoved(() => screen.queryByRole("link", { name: "Prvi korak" }));
 
     fireEvent.change(screen.getByLabelText(t("routes.filter.gradeFrom")), { target: { value: "7a" } });
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith("/routes?gradeFrom=7a", expect.anything()),
     );
+  });
+
+  it("logs a send or a flash from the card, only on routes not yet sent", async () => {
+    renderPage();
+    const sprayTitle = t("routes.unnamed", { grade: "7a" });
+    await screen.findByRole("link", { name: "Prvi korak" });
+    expect(screen.queryByRole("button", { name: t("routes.quick.sentLabel", { title: "Prvi korak" }) })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("routes.quick.flashLabel", { title: sprayTitle }) })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("routes.quick.sentLabel", { title: sprayTitle }) }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/routes/2/logs", expect.anything(), expect.objectContaining({ method: "POST" })),
+    );
+    const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes/2/logs" && call?.method === "POST") ?? [];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ status: "sent" });
+  });
+
+  it("filters by hold color with a chip", async () => {
+    renderPage();
+    await screen.findByRole("link", { name: "Prvi korak" });
+    const yellow = await screen.findByRole("button", { name: "Yellow" });
+    fireEvent.click(yellow);
+    await waitFor(() => expect(listCalls()).toContain("/routes?holdColorId=4"));
+    expect(yellow).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps the less used filters behind a button that counts them", async () => {
+    renderPage();
+    await screen.findByRole("link", { name: "Prvi korak" });
+    const more = screen.getByRole("button", { name: t("routes.filter.more") });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    fireEvent.change(screen.getByLabelText(t("routes.filter.gradeFrom")), { target: { value: "6a" } });
+    expect(await screen.findByRole("button", { name: t("routes.filter.moreCount", { count: "1" }) })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("routes.filter.clear") }));
+    await waitFor(() => expect(screen.getByLabelText(t("routes.filter.gradeFrom"))).toHaveValue(""));
+  });
+
+  it("filters by setter and by the member's status on the server", async () => {
+    renderPage();
+    await screen.findByRole("link", { name: "Prvi korak" });
+    fireEvent.click(screen.getByRole("button", { name: t("routes.filter.more") }));
+    fireEvent.change(screen.getByLabelText(t("routes.filter.myStatus")), { target: { value: "none" } });
+    await waitFor(() => expect(listCalls()).toContain("/routes?myStatus=none"));
+    await waitFor(() => expect(screen.getByRole("option", { name: "Iva Trainer" })).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText(t("routes.filter.setter")), { target: { value: "9" } });
+    await waitFor(() => expect(listCalls()).toContain("/routes?setterId=9&myStatus=none"));
   });
 
   it("keeps the filters and sort in the address", async () => {

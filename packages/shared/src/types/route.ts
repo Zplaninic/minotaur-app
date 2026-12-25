@@ -21,6 +21,16 @@ export const gradesBetween = (from?: FrenchGrade, to?: FrenchGrade): FrenchGrade
   return FRENCH_GRADES.slice(start, end + 1);
 };
 
+// The climbers' grade for a route: the mean of their grades' places on the
+// scale, rounded to the nearest grade. Null without any grade.
+export const communityGrade = (grades: readonly FrenchGrade[]): FrenchGrade | null => {
+  if (grades.length === 0) {
+    return null;
+  }
+  const mean = grades.reduce((sum, grade) => sum + FRENCH_GRADES.indexOf(grade), 0) / grades.length;
+  return FRENCH_GRADES[Math.round(mean)] ?? null;
+};
+
 // Mirrored by the Postgres enum hold_role.
 export const holdRole = z.enum(["start", "hand", "finish"]);
 export type HoldRole = z.infer<typeof holdRole>;
@@ -138,19 +148,40 @@ export const routeResponse = z.object({
   setupProblems: z.array(routeSetupProblem),
   // The logged-in member's best status on the route, or null without a log.
   myBestStatus: ascentStatus.nullable(),
+  // From each climber's newest log with a grade: null without any.
+  communityGrade: frenchGrade.nullable(),
+  gradeVotes: z.number().int().min(0),
+  // From each climber's newest log with a rating, 1 to 5: null without any.
+  averageRating: z.number().min(1).max(5).nullable(),
+  ratingCount: z.number().int().min(0),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
 export type RouteResponse = z.infer<typeof routeResponse>;
 
+// How many logs of each status the route has, from everyone.
+export const routeLogCounts = z.object({
+  flash: z.number().int().min(0),
+  sent: z.number().int().min(0),
+  project: z.number().int().min(0),
+  attempt: z.number().int().min(0),
+});
+export type RouteLogCounts = z.infer<typeof routeLogCounts>;
+
 export const routeDetailResponse = routeResponse.extend({
   holds: z.array(routeHold),
+  logCounts: routeLogCounts,
 });
 export type RouteDetailResponse = z.infer<typeof routeDetailResponse>;
 
 // newest: by set day, newest first. gradeAsc: easiest first. gradeDesc: hardest first.
-export const routeSort = z.enum(["newest", "gradeAsc", "gradeDesc"]);
+// popular: most sends first. rating: best average rating first, unrated last.
+export const routeSort = z.enum(["newest", "gradeAsc", "gradeDesc", "popular", "rating"]);
 export type RouteSort = z.infer<typeof routeSort>;
+
+// The logged-in member's best status on a route, or none for routes they have not logged.
+export const myStatusFilter = z.enum([...ascentStatus.options, "none"]);
+export type MyStatusFilter = z.infer<typeof myStatusFilter>;
 
 export const listRoutesQuery = z.object({
   gradeFrom: frenchGrade.optional(),
@@ -160,6 +191,8 @@ export const listRoutesQuery = z.object({
   setFrom: z.iso.date().optional(),
   // Stripped routes instead of the ones on the wall.
   stripped: z.stringbool().optional(),
+  setterId: id.optional(),
+  myStatus: myStatusFilter.optional(),
   // Left out means newest.
   sort: routeSort.optional(),
 });
@@ -182,10 +215,20 @@ export const listRouteSettersResponse = z.object({
 });
 export type ListRouteSettersResponse = z.infer<typeof listRouteSettersResponse>;
 
-export const createRouteLogBody = z.object({
-  status: ascentStatus,
-  climbedOn: z.iso.date(),
-});
+export const routeRating = z.number().int().min(1).max(5);
+
+// A grade is a judgment of the whole route, so only a send can give one.
+export const createRouteLogBody = z
+  .object({
+    status: ascentStatus,
+    climbedOn: z.iso.date(),
+    grade: frenchGrade.nullable().optional(),
+    rating: routeRating.nullable().optional(),
+  })
+  .refine((body) => body.grade == null || isSend(body.status), {
+    path: ["grade"],
+    message: "Only a flash or a send can give a grade",
+  });
 export type CreateRouteLogBody = z.infer<typeof createRouteLogBody>;
 
 export const routeLogResponse = z.object({
@@ -193,6 +236,8 @@ export const routeLogResponse = z.object({
   user: routePersonResponse,
   status: ascentStatus,
   climbedOn: z.iso.date(),
+  grade: frenchGrade.nullable(),
+  rating: routeRating.nullable(),
   createdAt: z.iso.datetime(),
 });
 export type RouteLogResponse = z.infer<typeof routeLogResponse>;

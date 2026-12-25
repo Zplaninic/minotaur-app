@@ -1,4 +1,4 @@
-import { frenchGrade, routeSort } from "@repo/shared";
+import { frenchGrade, myStatusFilter, routeSort } from "@repo/shared";
 import { z } from "zod";
 
 // The router reads a hand-typed ?gradeFrom=4 or ?holdColorId=7 as a number.
@@ -12,6 +12,8 @@ export const routeListSearch = z.object({
   gradeFrom: text(frenchGrade).optional().catch(undefined),
   gradeTo: text(frenchGrade).optional().catch(undefined),
   holdColorId: text(z.string().min(1)).optional().catch(undefined),
+  setterId: text(z.string().min(1)).optional().catch(undefined),
+  myStatus: myStatusFilter.optional().catch(undefined),
   newOnly: z.literal(true).optional().catch(undefined),
   hideSent: z.literal(true).optional().catch(undefined),
   stripped: z.literal(true).optional().catch(undefined),

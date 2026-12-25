@@ -1,8 +1,9 @@
 import {
   ascentStatus,
-  frenchGrade,
+  communityGrade,
   gradesBetween,
   holdsProblems,
+  isSend,
   type AscentStatus,
   type CreateRouteBody,
   type FrenchGrade,
@@ -11,6 +12,7 @@ import {
   type ListRoutesResponse,
   type RouteDetailResponse,
   type RouteHold,
+  type RouteLogCounts,
   type RouteResponse,
   type RouteSort,
   type UpdateRouteBody,
@@ -19,15 +21,11 @@ import { isStaffRole, STAFF_ROLES } from "@repo/shared/auth";
 import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
-import { FrenchGrade as DbFrenchGrade } from "../generated/prisma/enums.js";
 import type { Actor } from "./audit.js";
 import { toDbDate, toIsoDate } from "./dates.js";
+import { fromDbGrade, toDbGrade } from "./grades.js";
 import { holdColorSelect, toHoldColorResponse } from "./holdColors.js";
 import { requireDbId, toApiId, toDbId } from "./ids.js";
-
-// The database names grades g6a, g6a_plus, ...: identifiers cannot hold "+".
-const toDbGrade = (grade: FrenchGrade): DbFrenchGrade => DbFrenchGrade[`g${grade.replace("+", "_plus")}` as keyof typeof DbFrenchGrade];
-const fromDbGrade = (grade: DbFrenchGrade): FrenchGrade => frenchGrade.parse(grade.slice(1).replace("_plus", "+"));
 
 const personSelect = { id: true, name: true, surname: true } satisfies Prisma.UserSelect;
 
@@ -66,20 +64,74 @@ const toPerson = (person: { id: number; name: string; surname: string }) => ({
   surname: person.surname,
 });
 
-// How many users flashed or sent each route, by route id.
-const sendCounts = async (db: Db, routeIds: readonly number[]): Promise<Map<number, number>> => {
-  const sends = await db.routeLog.groupBy({
-    by: ["routeId", "userId"],
-    where: { routeId: { in: [...routeIds] }, status: { in: ["flash", "sent"] } },
-  });
-  const counts = new Map<number, number>();
-  for (const send of sends) {
-    counts.set(send.routeId, (counts.get(send.routeId) ?? 0) + 1);
-  }
-  return counts;
+// What everyone's logs say about a route.
+type RouteStats = {
+  // How many users flashed or sent it.
+  sendCount: number;
+  communityGrade: FrenchGrade | null;
+  gradeVotes: number;
+  averageRating: number | null;
+  ratingCount: number;
+  logCounts: RouteLogCounts;
 };
 
-const toRouteResponse = (route: RouteRow, sendCount: number): RouteResponse => {
+const emptyStats = (): RouteStats => ({
+  sendCount: 0,
+  communityGrade: null,
+  gradeVotes: 0,
+  averageRating: null,
+  ratingCount: 0,
+  logCounts: { flash: 0, sent: 0, project: 0, attempt: 0 },
+});
+
+type StatsLog = { userId: number; status: AscentStatus; grade: FrenchGrade | null; rating: number | null };
+
+// Logs come newest first, so each user's first grade and rating are the ones that count.
+const toRouteStats = (logs: readonly StatsLog[]): RouteStats => {
+  const stats = emptyStats();
+  const senders = new Set<number>();
+  const grades = new Map<number, FrenchGrade>();
+  const ratings = new Map<number, number>();
+  for (const log of logs) {
+    stats.logCounts[log.status] += 1;
+    if (isSend(log.status)) {
+      senders.add(log.userId);
+    }
+    if (log.grade !== null && !grades.has(log.userId)) {
+      grades.set(log.userId, log.grade);
+    }
+    if (log.rating !== null && !ratings.has(log.userId)) {
+      ratings.set(log.userId, log.rating);
+    }
+  }
+  const ratingValues = [...ratings.values()];
+  return {
+    ...stats,
+    sendCount: senders.size,
+    communityGrade: communityGrade([...grades.values()]),
+    gradeVotes: grades.size,
+    averageRating: ratingValues.length === 0 ? null : ratingValues.reduce((sum, rating) => sum + rating, 0) / ratingValues.length,
+    ratingCount: ratingValues.length,
+  };
+};
+
+// The stats of each route, by route id.
+const routeStats = async (db: Db, routeIds: readonly number[]): Promise<Map<number, RouteStats>> => {
+  const logs = await db.routeLog.findMany({
+    where: { routeId: { in: [...routeIds] } },
+    select: { routeId: true, userId: true, status: true, grade: true, rating: true },
+    orderBy: [{ climbedOn: "desc" }, { id: "desc" }],
+  });
+  const byRoute = new Map<number, StatsLog[]>();
+  for (const log of logs) {
+    const routeLogs = byRoute.get(log.routeId) ?? [];
+    routeLogs.push({ ...log, grade: log.grade === null ? null : fromDbGrade(log.grade) });
+    byRoute.set(log.routeId, routeLogs);
+  }
+  return new Map(routeIds.map((id) => [id, toRouteStats(byRoute.get(id) ?? [])]));
+};
+
+const toRouteResponse = (route: RouteRow, stats: RouteStats): RouteResponse => {
   const photo =
     route.photoFile && route.photoWidth && route.photoHeight
       ? { version: route.photoFile, width: route.photoWidth, height: route.photoHeight }
@@ -94,9 +146,13 @@ const toRouteResponse = (route: RouteRow, sendCount: number): RouteResponse => {
     strippedAt: route.strippedAt?.toISOString() ?? null,
     photo,
     holdCount: route.holds.length,
-    sendCount,
+    sendCount: stats.sendCount,
     setupProblems: photo ? holdsProblems(route.holds) : ["noPhoto"],
     myBestStatus: bestStatus(route.logs),
+    communityGrade: stats.communityGrade,
+    gradeVotes: stats.gradeVotes,
+    averageRating: stats.averageRating,
+    ratingCount: stats.ratingCount,
     createdAt: route.createdAt.toISOString(),
     updatedAt: route.updatedAt.toISOString(),
   };
@@ -104,7 +160,8 @@ const toRouteResponse = (route: RouteRow, sendCount: number): RouteResponse => {
 
 const routeNotFound = (): AppError => new AppError("NOT_FOUND", 404, "Route not found");
 
-// Postgres sorts the grade enum from easiest to hardest. Ties go newest first.
+// Postgres sorts the grade enum from easiest to hardest. Ties go newest
+// first. Popular and rating sort the newest-first list in memory.
 const routeOrder = (sort: RouteSort): Prisma.RouteOrderByWithRelationInput[] => {
   const newest: Prisma.RouteOrderByWithRelationInput[] = [{ setOn: "desc" }, { id: "desc" }];
   if (sort === "gradeAsc") {
@@ -114,6 +171,17 @@ const routeOrder = (sort: RouteSort): Prisma.RouteOrderByWithRelationInput[] => 
     return [{ grade: "desc" }, ...newest];
   }
   return newest;
+};
+
+// Array sort is stable, so ties keep the newest-first order.
+const sortByStats = (routes: RouteResponse[], sort: RouteSort): RouteResponse[] => {
+  if (sort === "popular") {
+    return routes.toSorted((a, b) => b.sendCount - a.sendCount);
+  }
+  if (sort === "rating") {
+    return routes.toSorted((a, b) => (b.averageRating ?? 0) - (a.averageRating ?? 0));
+  }
+  return routes;
 };
 
 // today is the gym's calendar day, YYYY-MM-DD.
@@ -126,21 +194,28 @@ const requireSetByToday = (body: CreateRouteBody, today: string): void => {
 export const listRoutes = async (db: Db, actor: Actor, query: ListRoutesQuery): Promise<ListRoutesResponse> => {
   // An id that cannot exist matches no route.
   const holdColorId = query.holdColorId === undefined ? undefined : (toDbId(query.holdColorId) ?? -1);
+  const setterId = query.setterId === undefined ? undefined : (toDbId(query.setterId) ?? -1);
+  const sort = query.sort ?? "newest";
   const routes = await db.route.findMany({
     where: {
       orgId: actor.orgId,
       strippedAt: query.stripped ? { not: null } : null,
       ...(holdColorId === undefined ? {} : { holdColorId }),
+      ...(setterId === undefined ? {} : { setterId }),
       ...(query.gradeFrom || query.gradeTo
         ? { grade: { in: gradesBetween(query.gradeFrom, query.gradeTo).map(toDbGrade) } }
         : {}),
       ...(query.setFrom ? { setOn: { gte: toDbDate(query.setFrom) } } : {}),
     },
     select: routeSelect(actor.userId),
-    orderBy: routeOrder(query.sort ?? "newest"),
+    orderBy: routeOrder(sort),
   });
-  const counts = await sendCounts(db, routes.map((route) => route.id));
-  return { items: routes.map((route) => toRouteResponse(route, counts.get(route.id) ?? 0)) };
+  const { myStatus } = query;
+  const mine =
+    myStatus === undefined ? routes : routes.filter((route) => (bestStatus(route.logs) ?? "none") === myStatus);
+  const stats = await routeStats(db, mine.map((route) => route.id));
+  const items = mine.map((route) => toRouteResponse(route, stats.get(route.id) ?? emptyStats()));
+  return { items: sortByStats(items, sort) };
 };
 
 export const getRoute = async (db: Db, actor: Actor, routeId: string): Promise<RouteDetailResponse> => {
@@ -151,8 +226,8 @@ export const getRoute = async (db: Db, actor: Actor, routeId: string): Promise<R
   if (!route) {
     throw routeNotFound();
   }
-  const counts = await sendCounts(db, [route.id]);
-  return { ...toRouteResponse(route, counts.get(route.id) ?? 0), holds: route.holds };
+  const stats = (await routeStats(db, [route.id])).get(route.id) ?? emptyStats();
+  return { ...toRouteResponse(route, stats), holds: route.holds, logCounts: stats.logCounts };
 };
 
 // The team: they set routes.
@@ -200,8 +275,8 @@ const readRoute = async (db: Db, actor: Actor, id: number): Promise<RouteRespons
   if (!route) {
     throw routeNotFound();
   }
-  const counts = await sendCounts(db, [route.id]);
-  return toRouteResponse(route, counts.get(route.id) ?? 0);
+  const stats = await routeStats(db, [route.id]);
+  return toRouteResponse(route, stats.get(route.id) ?? emptyStats());
 };
 
 export const createRoute = async (db: Db, actor: Actor, body: CreateRouteBody, today: string): Promise<RouteResponse> => {

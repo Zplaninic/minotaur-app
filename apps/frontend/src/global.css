@@ -29,6 +29,17 @@ h3 {
   line-height: var(--line-height-heading);
 }
 
+/* Page titles: smaller on phones, so a long group name stays on one or two lines. */
+main h1 {
+  font-size: var(--text-2xl);
+}
+
+@media (min-width: 48rem) {
+  main h1 {
+    font-size: var(--text-3xl);
+  }
+}
+
 p {
   margin: 0;
 }
@@ -51,4 +62,30 @@ main h1:not(:has(img))::after {
 :focus-visible {
   outline: var(--space-1) solid var(--color-green-dark);
   outline-offset: var(--space-1);
+}
+
+/* Phone: a table's first column, usually the name, stays in view while the
+   rest of the row scrolls sideways in its box. */
+@media (width < 48rem) {
+  main table tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    box-shadow: inset calc(-1 * var(--border-width)) 0 var(--color-green-dark-20);
+  }
+
+  main table tbody tr > :first-child {
+    background-color: var(--color-beige-10);
+  }
+}
+
+/* Movement is decoration here, so it stops when the system asks for less. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
