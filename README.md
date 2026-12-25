@@ -96,6 +96,22 @@ in the tmux session `minotaur-prod`; stop it with
 session). The `DATABASE_URL=$PROD_DB` prefix works for every backend command.
 After pulling new migrations, run `migrate deploy` with it again.
 
+A database made before user accounts (before the migration
+`20261225194115_add_users`) needs a one-off step in between, because its logins
+belong to members: deploy up to that migration and copy the accounts with the
+`users:migrate` command, which exists only in commit `f453989`, then deploy the
+rest from the current code.
+
+```sh
+git worktree add /tmp/minotaur-users f453989
+cp apps/backend/.env /tmp/minotaur-users/apps/backend/.env
+cd /tmp/minotaur-users && pnpm install && pnpm --filter @repo/shared build
+DATABASE_URL=$PROD_DB pnpm --filter @repo/backend prisma migrate deploy
+DATABASE_URL=$PROD_DB pnpm --filter @repo/backend users:migrate
+cd - && git worktree remove /tmp/minotaur-users
+DATABASE_URL=$PROD_DB pnpm --filter @repo/backend prisma migrate deploy
+```
+
 ## Logins
 
 An account (a user) is separate from the club's members. A user has a role:
