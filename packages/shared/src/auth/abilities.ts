@@ -40,6 +40,8 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       can("manage", "all");
       // Trainers see groups; only admins set them up.
       cannot(["create", "update", "delete"], "Group");
+      // Trainers add and edit members; only admins delete them.
+      cannot("delete", "Member");
       // Subscriptions and payments are for admins only.
       cannot("manage", "Subscription");
       // The activity log is for admins only.

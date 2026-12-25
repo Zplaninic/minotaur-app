@@ -10,6 +10,18 @@ describe("defineAbilityFor", () => {
     expect(ability.can("read", "Guardian")).toBe(true);
   });
 
+  it("lets only an admin delete members", () => {
+    expect(defineAbilityFor({ userId: "1", role: "admin" }).can("delete", "Member")).toBe(true);
+    const trainer = defineAbilityFor({ userId: "1", role: "trainer" });
+    expect(trainer.can("delete", "Member")).toBe(false);
+    expect(trainer.can("update", "Member")).toBe(true);
+  });
+
+  it("lets a trainer tick a member's month as paid", () => {
+    // Paid and the month's subscription are saved through Attendance.
+    expect(defineAbilityFor({ userId: "1", role: "trainer" }).can("update", "Attendance")).toBe(true);
+  });
+
   it("lets an admin create groups", () => {
     expect(defineAbilityFor({ userId: "1", role: "admin" }).can("create", "Group")).toBe(true);
   });
