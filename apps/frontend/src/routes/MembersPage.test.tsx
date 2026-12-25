@@ -76,6 +76,9 @@ beforeEach(() => {
     if (path === "/members/2" && init?.method === "DELETE") {
       throw new ApiError("CONFLICT", 409);
     }
+    if (path === "/members/2" && init?.method === "PUT") {
+      throw new ApiError("EMAIL_TAKEN", 409);
+    }
     if (path === "/groups") {
       return {
         items: [
@@ -294,6 +297,31 @@ describe("MembersPage", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("checkbox", { name: t("members.unpaidOnly") }));
     expect(await screen.findByText(t("members.unpaidEmpty"))).toBeInTheDocument();
+  });
+
+  it("tells that a member's account follows the edit, and shows a taken login email on the email field", async () => {
+    members = [{ ...marko, email: "marko@example.com", user: { id: "7", role: "trainer" } }];
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("members.editLabel", { name: "Marko Babić" }) }));
+    const dialog = screen.getByRole("dialog", { name: t("memberForm.editTitle") });
+    expect(within(dialog).getByText(t("memberForm.accountHint"))).toBeInTheDocument();
+
+    const memberFields = within(within(dialog).getByRole("group", { name: t("memberForm.member") }));
+    const email = memberFields.getByLabelText(new RegExp(`^${t("memberForm.email")}`));
+    fireEvent.change(email, { target: { value: "admin@example.com" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: t("memberForm.saveChanges") }));
+
+    expect(await memberFields.findByText(t("memberForm.error.emailTaken"))).toBeInTheDocument();
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(memberFields.getAllByText(t("memberForm.error.emailTaken"))).toHaveLength(1);
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says nothing about an account for a member without one", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("members.editLabel", { name: "Ana Horvat" }) }));
+    const dialog = screen.getByRole("dialog", { name: t("memberForm.editTitle") });
+    expect(within(dialog).queryByText(t("memberForm.accountHint"))).not.toBeInTheDocument();
   });
 
   it("labels trainers", async () => {

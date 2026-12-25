@@ -127,6 +127,8 @@ describe("SettingsClimbersPage", () => {
   it("links the climber to the suggested member", async () => {
     renderAt("/settings/climbers");
     const dialog = await manage();
+    // The suggestion comes from an email nobody checked.
+    expect(within(dialog).getByText(t("climbers.unverifiedEmail", { email: "iva@example.com" }))).toBeInTheDocument();
     const select = await within(dialog).findByRole("combobox", { name: new RegExp(`^${t("climbers.link.member")}`) });
     expect(select).toHaveValue("4");
     fireEvent.click(within(dialog).getByRole("button", { name: t("climbers.link.save") }));

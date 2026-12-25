@@ -74,6 +74,8 @@ export const ManageClimber = ({ climber, onClose, onArchive }: ManageClimberProp
 
   return (
     <div className={styles.form}>
+      {/* Signup takes any email without checking it, so a match proves nothing. */}
+      <p className={styles.warning}>{t("climbers.unverifiedEmail", { email: climber.email })}</p>
       <form className={styles.section} onSubmit={onLinkSubmit} noValidate>
         <h3>{t("climbers.link.title")}</h3>
         <p className={styles.hint}>{t("climbers.link.hint")}</p>
