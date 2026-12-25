@@ -91,7 +91,7 @@ describe("MembersScreen", () => {
   });
 
   it("labels trainers", async () => {
-    membersAnswer(async () => ({ items: [ana, { ...ana, id: "2", name: "Marko", role: "trainer" }], page: 1, pageSize: 20, total: 2 }));
+    membersAnswer(async () => ({ items: [ana, { ...ana, id: "2", name: "Marko", user: { id: "2", role: "trainer" } }], page: 1, pageSize: 20, total: 2 }));
     await renderScreen();
     expect(await screen.findByText("Marko Horvat")).toBeOnTheScreen();
     expect(screen.getAllByText(t("members.trainerLabel"))).toHaveLength(1);

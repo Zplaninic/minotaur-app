@@ -1,5 +1,4 @@
 import { ADULT_AGE, type MemberResponse } from "@repo/shared";
-import { isLoginRole } from "@repo/shared/auth";
 import {
   emptyMemberDraft,
   memberDraftFrom,
@@ -54,9 +53,7 @@ export const MemberFormScreen = ({ member, onCreated }: MemberFormScreenProps) =
   // React list keys for guardian entries; crypto.randomUUID is not available in React Native.
   const nextGuardianKey = useRef(0);
 
-  // A trainer or admin logs in with their email, so it cannot be cleared.
-  const emailRequired = member !== undefined && isLoginRole(member.role);
-  const validation = validateMemberDraft(draft, today, { emailRequired });
+  const validation = validateMemberDraft(draft, today);
   const errors = submitted && !validation.ok ? validation.errors : {};
   const serverCode = saving.error ? toErrorCode(saving.error) : undefined;
 
@@ -154,7 +151,7 @@ export const MemberFormScreen = ({ member, onCreated }: MemberFormScreenProps) =
           error={fieldError("email")}
           keyboardType="email-address"
           autoCapitalize="none"
-          optional={!emailRequired}
+          optional
         />
         <TextField
           label={t("memberForm.phone")}

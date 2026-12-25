@@ -138,7 +138,7 @@ describe("EditMemberScreen", () => {
   it("offers no delete button on the logged-in member's own form", async () => {
     const base = fetchMock.getMockImplementation();
     fetchMock.mockImplementation(async (path, schema, init) =>
-      path === "/members/9" ? { ...ana, id: admin.memberId } : base?.(path, schema, init),
+      path === "/members/9" ? { ...ana, id: "9", user: { id: admin.userId, role: "admin" } } : base?.(path, schema, init),
     );
     await render(
       <Providers>

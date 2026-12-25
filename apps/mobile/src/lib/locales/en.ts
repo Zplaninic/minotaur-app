@@ -358,4 +358,5 @@ export const en = {
   "error.INTERNAL_ERROR": "Something went wrong on our side. Try again in a moment.",
   "error.NETWORK_ERROR": "We could not reach the server. Check your connection and try again.",
   "error.UNEXPECTED_RESPONSE": "The server sent an answer we did not understand. Try again in a moment.",
+  "error.SIGNUP_REFUSED": "We could not create this account. The signup link may be old, or this email already has an account.",
 } as const;

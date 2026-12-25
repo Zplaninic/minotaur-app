@@ -13,7 +13,7 @@ export const useMe = () => useQuery({ ...authQueries.me(api), retry: false, stal
 export const useAbility = (): AppAbility => {
   const me = useMe();
   return useMemo(
-    () => (me.data ? defineAbilityFor({ memberId: me.data.memberId, role: me.data.role }) : emptyAbility()),
+    () => (me.data ? defineAbilityFor({ userId: me.data.userId, role: me.data.role }) : emptyAbility()),
     [me.data],
   );
 };

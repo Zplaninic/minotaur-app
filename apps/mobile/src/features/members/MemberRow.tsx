@@ -30,7 +30,7 @@ export const MemberRow = ({ member, onOpen }: MemberRowProps) => {
     >
       <View style={styles.nameLine}>
         <Text style={styles.name}>{formatPersonName(member)}</Text>
-        {member.role === "trainer" ? <Text style={styles.label}>{t("members.trainerLabel")}</Text> : null}
+        {member.user?.role === "trainer" ? <Text style={styles.label}>{t("members.trainerLabel")}</Text> : null}
         {member.isNew ? <NewBadge /> : null}
       </View>
       {summary ? <Text style={styles.detail}>{summary}</Text> : null}

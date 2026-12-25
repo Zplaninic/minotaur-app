@@ -22,7 +22,7 @@ export const ana: MemberResponse = {
   name: "Ana",
   surname: "Horvat",
   birthday: "2014-03-12",
-  role: "child",
+  user: null,
   taxNumber: null,
   email: null,
   phone: null,
@@ -32,7 +32,7 @@ export const ana: MemberResponse = {
 };
 
 export const admin: MeResponse = {
-  memberId: "9",
+  userId: "9",
   name: "Zvonimir",
   surname: "Admin",
   email: "admin@example.com",

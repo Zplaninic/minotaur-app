@@ -81,7 +81,7 @@ export const MemberScreen = ({ memberId }: MemberScreenProps) => {
               <Text accessibilityRole="header" style={styles.title}>
                 {formatPersonName(member.data)}
               </Text>
-              {member.data.role === "trainer" ? <Text style={styles.label}>{t("members.trainerLabel")}</Text> : null}
+              {member.data.user?.role === "trainer" ? <Text style={styles.label}>{t("members.trainerLabel")}</Text> : null}
               {member.data.isNew ? <NewBadge /> : null}
             </View>
             <View style={styles.card}>

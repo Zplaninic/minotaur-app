@@ -362,4 +362,5 @@ export const hr: Record<keyof typeof en, string> = {
   "error.INTERNAL_ERROR": "Nešto je pošlo po zlu kod nas. Pokušajte ponovno za trenutak.",
   "error.NETWORK_ERROR": "Poslužitelj nije dostupan. Provjerite vezu i pokušajte ponovno.",
   "error.UNEXPECTED_RESPONSE": "Poslužitelj je poslao odgovor koji ne razumijemo. Pokušajte ponovno za trenutak.",
+  "error.SIGNUP_REFUSED": "Račun nije moguće izraditi. Poveznica za prijavu je možda stara ili ova e-pošta već ima račun.",
 };

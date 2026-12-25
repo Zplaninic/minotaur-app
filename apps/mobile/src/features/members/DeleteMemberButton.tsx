@@ -25,8 +25,8 @@ export const DeleteMemberButton = ({ member }: DeleteMemberButtonProps) => {
   const me = useMe();
   const archiveMember = useArchiveMember(member.id);
 
-  // Nobody deletes themselves; the backend refuses it too.
-  if (!ability.can("delete", "Member") || member.id === me.data?.memberId) {
+  // Nobody deletes the member linked to their own account.
+  if (!ability.can("delete", "Member") || (member.user !== null && member.user.id === me.data?.userId)) {
     return null;
   }
 
