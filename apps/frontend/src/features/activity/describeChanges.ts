@@ -1,6 +1,6 @@
-import { memberRole, weekday, type AuditChange, type AuditValue } from "@repo/shared";
+import { weekday, type AuditChange, type AuditValue } from "@repo/shared";
 import { formatMoney, formatNumber, formatPersonName, formatTimeOfDay } from "../../lib/format";
-import { auditFieldKey, roleKey, type Translate, weekdayKey } from "../../lib/messages";
+import { auditFieldKey, auditRoleKey, type Translate, weekdayKey } from "../../lib/messages";
 
 const formatValue = (field: string, value: AuditValue, t: Translate): string => {
   if (value === null || value === "") {
@@ -20,7 +20,7 @@ const formatValue = (field: string, value: AuditValue, t: Translate): string => 
       : value.join(", ");
   }
   if (typeof value === "object") {
-    return value.kind === "member" ? formatPersonName(value) : value.name;
+    return value.kind === "subscription" ? value.name : formatPersonName(value);
   }
   if (typeof value === "number") {
     return field === "price" ? formatMoney(value) : formatNumber(value);
@@ -28,8 +28,8 @@ const formatValue = (field: string, value: AuditValue, t: Translate): string => 
   if (field === "from" || field === "to") {
     return formatTimeOfDay(value);
   }
-  const role = memberRole.safeParse(value);
-  return field === "role" && role.success ? t(roleKey(role.data)) : value;
+  const roleKey = field === "role" ? auditRoleKey(value) : undefined;
+  return roleKey ? t(roleKey) : value;
 };
 
 // One line per changed field, e.g. "Paid: no → yes" or "Email changed".

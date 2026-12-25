@@ -1,4 +1,4 @@
-import type { AddTeamMemberBody, SetTeamMemberPasswordBody, UpdateTeamMemberBody } from "@repo/shared";
+import type { AddTeamMemberBody, SetUserPasswordBody, UpdateTeamMemberBody } from "@repo/shared";
 import {
   addTeamMember,
   authKeys,
@@ -11,8 +11,11 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
-// Everyone who can log in.
+// The trainers and admins.
 export const useTeam = () => useQuery(teamQueries.list(api));
+
+// The trainers, who can own a group.
+export const useTrainers = () => useQuery(teamQueries.trainers(api));
 
 const useTeamChange = <Input>(change: (input: Input) => Promise<unknown>) => {
   const queryClient = useQueryClient();
@@ -28,17 +31,17 @@ const useTeamChange = <Input>(change: (input: Input) => Promise<unknown>) => {
 
 export const useAddTeamMember = () => useTeamChange((body: AddTeamMemberBody) => addTeamMember(api, body));
 
-export const useUpdateTeamMember = (memberId: string) =>
-  useTeamChange((body: UpdateTeamMemberBody) => updateTeamMember(api, memberId, body));
+export const useUpdateTeamMember = (userId: string) =>
+  useTeamChange((body: UpdateTeamMemberBody) => updateTeamMember(api, userId, body));
 
-export const useRemoveTeamMember = () => useTeamChange((memberId: string) => removeTeamMember(api, memberId));
+export const useRemoveTeamMember = () => useTeamChange((userId: string) => removeTeamMember(api, userId));
 
-// A new password ends the member's sessions. For the logged-in member that
+// A new password ends the user's sessions. For the logged-in user that
 // includes this one, so the app asks who is logged in again.
-export const useSetTeamMemberPassword = (memberId: string, isSelf: boolean) => {
+export const useSetTeamMemberPassword = (userId: string, isSelf: boolean) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: SetTeamMemberPasswordBody) => setTeamMemberPassword(api, memberId, body),
+    mutationFn: (body: SetUserPasswordBody) => setTeamMemberPassword(api, userId, body),
     onSuccess: async () => {
       if (isSelf) {
         await queryClient.invalidateQueries({ queryKey: authKeys.me() });

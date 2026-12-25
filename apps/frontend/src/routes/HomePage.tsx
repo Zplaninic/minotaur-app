@@ -1,3 +1,4 @@
+import { Navigate } from "@tanstack/react-router";
 import { useAbility } from "../api/auth";
 import { Logo } from "../components/Logo";
 import { MonthOverview } from "../features/dashboard/MonthOverview";
@@ -10,6 +11,11 @@ export const HomePage = () => {
   const { t } = useMessages();
   const ability = useAbility();
   const canReadAttendance = ability.can("read", "Attendance");
+
+  // A climber has no dashboard: the routes are their home.
+  if (!canReadAttendance && ability.can("read", "Route")) {
+    return <Navigate to="/routes" replace />;
+  }
 
   return (
     <div className={styles.page}>

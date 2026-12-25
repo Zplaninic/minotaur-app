@@ -53,7 +53,7 @@ export const MemberPage = () => {
           <div className={styles.header}>
             <h1 className={styles.title}>
               {formatPersonName(member.data)}
-              {member.data.role === "trainer" ? <span className={styles.label}>{t("members.trainerLabel")}</span> : null}
+              {member.data.user?.role === "trainer" ? <span className={styles.label}>{t("members.trainerLabel")}</span> : null}
             </h1>
             {ability.can("update", "Member") ? (
               <Button variant="secondary" onClick={() => setEditing(true)}>

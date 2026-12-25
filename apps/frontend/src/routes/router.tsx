@@ -26,7 +26,10 @@ import { RoutePage } from "./RoutePage";
 import { RouteSetupPage } from "./RouteSetupPage";
 import { RoutesPage } from "./RoutesPage";
 import { SettingsPage } from "./SettingsPage";
+import { SettingsClimbersPage } from "./SettingsClimbersPage";
+import { SettingsSignupPage } from "./SettingsSignupPage";
 import { SettingsTeamPage } from "./SettingsTeamPage";
+import { SignupPage } from "./SignupPage";
 import { SubscriptionsPage } from "./SubscriptionsPage";
 
 const rootRoute = createRootRoute({
@@ -39,6 +42,14 @@ const loginRoute = createRoute({
   path: "/login",
   validateSearch: z.object({ redirect: z.string().optional() }),
   component: LoginPage,
+});
+
+// A climber's own account, from the gym's signup link: /signup?code=...
+const signupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/signup",
+  validateSearch: z.object({ code: z.string().optional().catch(undefined) }),
+  component: SignupPage,
 });
 
 // Pathless layout: every page below needs a login.
@@ -130,7 +141,7 @@ const attendanceRoute = createRoute({
   component: AttendancePage,
 });
 
-// The logged-in member's own account, for every role.
+// The logged-in user's own account, for every role.
 const accountRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/account",
@@ -158,8 +169,21 @@ const settingsTeamRoute = createRoute({
   component: SettingsTeamPage,
 });
 
+const settingsClimbersRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "climbers",
+  component: SettingsClimbersPage,
+});
+
+const settingsSignupRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "signup",
+  component: SettingsSignupPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
+  signupRoute,
   appRoute.addChildren([
     homeRoute,
     membersRoute,
@@ -175,7 +199,7 @@ const routeTree = rootRoute.addChildren([
     enrollmentsRoute,
     activityRoute,
     accountRoute,
-    settingsRoute.addChildren([settingsIndexRoute, settingsTeamRoute]),
+    settingsRoute.addChildren([settingsIndexRoute, settingsTeamRoute, settingsClimbersRoute, settingsSignupRoute]),
   ]),
 ]);
 

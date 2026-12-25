@@ -14,7 +14,7 @@ vi.mock("../api/client", () => ({ api: { fetch: vi.fn() } }));
 const fetchMock = vi.mocked(api.fetch);
 
 const trainer: MeResponse = {
-  memberId: "9",
+  userId: "9",
   name: "Iva",
   surname: "Trainer",
   email: "iva@example.com",
@@ -45,7 +45,7 @@ const route: RouteDetailResponse = {
 
 const otherLog = {
   id: "5",
-  member: { id: "2", name: "Petra", surname: "Kovač" },
+  user: { id: "2", name: "Petra", surname: "Kovač" },
   status: "project" as const,
   climbedOn: "2026-12-18",
   createdAt: "2026-12-18T10:00:00.000Z",
@@ -61,7 +61,7 @@ beforeEach(() => {
       return route;
     }
     if (path === "/routes/1/logs" && init?.method === "POST") {
-      return { ...otherLog, id: "6", member: route.setter, status: "flash" };
+      return { ...otherLog, id: "6", user: route.setter, status: "flash" };
     }
     if (path === "/routes/1/logs") {
       return { items: [otherLog] };

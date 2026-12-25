@@ -1,5 +1,4 @@
 import { ADULT_AGE, MIN_BIRTHDAY, type MemberResponse } from "@repo/shared";
-import { isLoginRole } from "@repo/shared/auth";
 import {
   emptyMemberDraft,
   memberDraftFrom,
@@ -40,28 +39,17 @@ export const MemberForm = ({ member, onCancel, onSaved }: MemberFormProps) => {
   // Fixed for the life of the form, so the minor check does not change while typing.
   const [today] = useState(() => new Date());
 
-  // A trainer or admin logs in with their email, so it cannot be cleared.
-  const emailRequired = member !== undefined && isLoginRole(member.role);
-  const validation = validateMemberDraft(draft, today, { emailRequired });
+  const validation = validateMemberDraft(draft, today);
   const errors = submitted && !validation.ok ? validation.errors : {};
   const serverCode = save.error ? toErrorCode(save.error) : undefined;
 
   const message = (code: MemberFieldError | undefined) =>
     code ? t(memberFieldErrorKey(code), { age: ADULT_AGE }) : undefined;
   const fieldError = (path: string) => message(errors[path]);
-  // A new member has no login, so a conflict is the tax number. An edited one
-  // may be a trainer whose login email is taken.
+  // The tax number is the only unique field a member has.
   const taxNumberError =
-    fieldError("taxNumber") ??
-    (serverCode === "CONFLICT" && !member ? t("memberForm.error.taxNumberTaken") : undefined);
-  const formError =
-    serverCode === "CONFLICT"
-      ? member
-        ? t("memberForm.error.taken")
-        : undefined
-      : serverCode
-        ? errorMessage(serverCode)
-        : undefined;
+    fieldError("taxNumber") ?? (serverCode === "CONFLICT" ? t("memberForm.error.taxNumberTaken") : undefined);
+  const formError = serverCode && serverCode !== "CONFLICT" ? errorMessage(serverCode) : undefined;
 
   const update = (changes: Partial<MemberDraft>) => setDraft((current) => ({ ...current, ...changes }));
   const updateGuardian = (index: number, guardian: GuardianDraft) =>
@@ -143,8 +131,7 @@ export const MemberForm = ({ member, onCancel, onSaved }: MemberFormProps) => {
             onChange={(email) => update({ email })}
             error={fieldError("email")}
             autoComplete="off"
-            optional={!emailRequired}
-            required={emailRequired}
+            optional
           />
           <TextField
             label={t("memberForm.phone")}

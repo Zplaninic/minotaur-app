@@ -1,8 +1,8 @@
 import { DEFAULT_PAGE_SIZE, type MemberResponse } from "@repo/shared";
-import { toErrorCode, type ClientErrorCode } from "@repo/shared/client";
+import { toErrorCode } from "@repo/shared/client";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { useAbility, useMe } from "../../api/auth";
+import { useAbility } from "../../api/auth";
 import { useArchiveMember, useMembers } from "../../api/members";
 import { Button } from "../../components/Button";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -23,11 +23,7 @@ type MembersTableProps = {
 export const MembersTable = ({ onEdit, unpaidOnly, search }: MembersTableProps) => {
   const { errorMessage, t } = useMessages();
   const orEmpty = (value: string | null) => value ?? t("common.empty");
-  // The only CONFLICT here is a trainer who still leads groups.
-  const archiveErrorMessage = (code: ClientErrorCode): string =>
-    code === "CONFLICT" ? t("members.deleteOwnerConflict") : errorMessage(code);
   const ability = useAbility();
-  const me = useMe();
   const canEdit = ability.can("update", "Member");
   const canDelete = ability.can("delete", "Member");
   // A new filter starts again from the first page. The table stays mounted, so
@@ -96,7 +92,7 @@ export const MembersTable = ({ onEdit, unpaidOnly, search }: MembersTableProps) 
                   <Link to="/members/$memberId" params={{ memberId: member.id }}>
                     {formatPersonName(member)}
                   </Link>
-                  {member.role === "trainer" ? <span className={styles.label}>{t("members.trainerLabel")}</span> : null}
+                  {member.user?.role === "trainer" ? <span className={styles.label}>{t("members.trainerLabel")}</span> : null}
                 </th>
                 <td className={styles.nowrap}>{member.birthday ? formatCalendarDate(member.birthday) : t("common.empty")}</td>
                 <td>{orEmpty(member.email)}</td>
@@ -115,8 +111,7 @@ export const MembersTable = ({ onEdit, unpaidOnly, search }: MembersTableProps) 
                         {t("members.edit")}
                       </Button>
                     ) : null}
-                    {/* Nobody deletes themselves; the backend refuses it too. */}
-                    {canDelete && member.id !== me.data?.memberId ? (
+                    {canDelete ? (
                       <Button
                         variant="secondary"
                         onClick={() => setDeleting(member)}
@@ -140,7 +135,7 @@ export const MembersTable = ({ onEdit, unpaidOnly, search }: MembersTableProps) 
         confirmLabel={t("common.delete")}
         pendingLabel={t("common.deleting")}
         pending={archiveMember.isPending}
-        error={archiveMember.error ? archiveErrorMessage(toErrorCode(archiveMember.error)) : undefined}
+        error={archiveMember.error ? errorMessage(toErrorCode(archiveMember.error)) : undefined}
         onConfirm={() => deleting && archiveMember.mutate(deleting.id, { onSuccess: closeConfirm })}
         onCancel={closeConfirm}
       />

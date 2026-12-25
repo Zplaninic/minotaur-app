@@ -6,7 +6,6 @@ import type {
   HoldRole,
   ImportRowProblem,
   ImportRowStatus,
-  MemberRole,
   RouteSetupProblem,
   RouteSort,
   TeamRole,
@@ -83,9 +82,14 @@ export const weekdayKey = (day: Weekday): MessageKey => `weekday.${day}` as cons
 
 export const auditActionKey = (action: AuditAction): MessageKey => `activity.action.${action}` as const;
 
-export const roleKey = (role: MemberRole): MessageKey => `activity.role.${role}` as const;
-
 const isMessageKey = (key: string): key is MessageKey => i18n.exists(key, { lng: "en" });
+
+// The label of a role in the activity log: a user's role, or a member role
+// older events still name. Undefined for a role this version does not know.
+export const auditRoleKey = (role: string): MessageKey | undefined => {
+  const key = `activity.role.${role}`;
+  return isMessageKey(key) ? key : undefined;
+};
 
 // The label of a changed field in the activity log, or undefined for a field
 // this version of the app does not know yet.

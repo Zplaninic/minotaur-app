@@ -32,7 +32,7 @@ export const TodayTrainings = () => {
       );
     }
     const { today, month } = dashboard.data;
-    const trainings = groupsTrainingOn(groups.data.items, today, me.data?.memberId);
+    const trainings = groupsTrainingOn(groups.data.items, today, me.data?.userId);
     if (trainings.length === 0) {
       return <p>{t("dashboard.today.empty")}</p>;
     }
@@ -50,7 +50,7 @@ export const TodayTrainings = () => {
             <span className={styles.detail}>
               {t("dashboard.today.members", { count: formatNumber(group.memberCount) })}
             </span>
-            {group.owner.id === me.data?.memberId ? <span className={styles.mine}>{t("dashboard.today.mine")}</span> : null}
+            {group.owner.id === me.data?.userId ? <span className={styles.mine}>{t("dashboard.today.mine")}</span> : null}
           </li>
         ))}
       </ul>

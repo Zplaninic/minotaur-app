@@ -39,10 +39,10 @@ export const RouteLogList = ({ routeId }: { routeId: string }) => {
       <ul className={styles.list}>
         {logs.data.items.map((log) => (
           <li key={log.id} className={styles.item}>
-            <span className={styles.who}>{formatPersonName(log.member)}</span>
+            <span className={styles.who}>{formatPersonName(log.user)}</span>
             <span className={[styles.status, styles[log.status]].join(" ")}>{t(ascentStatusKey(log.status))}</span>
             <span className={styles.date}>{formatCalendarDate(log.climbedOn)}</span>
-            {log.member.id === me.data?.memberId ? (
+            {log.user.id === me.data?.userId ? (
               <Button
                 variant="secondary"
                 className={styles.delete}

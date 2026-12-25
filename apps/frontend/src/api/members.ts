@@ -35,9 +35,6 @@ export const useMemberHistory = (memberId: string, options: QueryToggle = {}) =>
 // Every member of the club, for pickers.
 export const useAllMembers = () => useQuery(memberQueries.everyone(api));
 
-// The members who can own a group.
-export const useTrainers = () => useQuery(memberQueries.trainers(api));
-
 export const useCreateMember = () => {
   const queryClient = useQueryClient();
   return useMutation({

@@ -1,4 +1,4 @@
-import type { GroupResponse, MemberResponse, MeResponse } from "@repo/shared";
+import type { GroupResponse, MeResponse } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
@@ -13,27 +13,12 @@ vi.mock("../api/client", () => ({ api: { fetch: vi.fn() } }));
 const fetchMock = vi.mocked(api.fetch);
 
 const admin: MeResponse = {
-  memberId: "9",
+  userId: "9",
   name: "Zvonimir",
   surname: "Admin",
   email: "admin@example.com",
   role: "admin",
   org: { id: "1", name: "SPK Minotaur" },
-};
-
-const petra: MemberResponse = {
-  id: "2",
-  orgId: "1",
-  name: "Petra",
-  surname: "Kovač",
-  birthday: "1990-05-01",
-  role: "trainer",
-  taxNumber: null,
-  email: "petra@example.com",
-  phone: null,
-  guardians: [],
-  isNew: false,
-  createdAt: "2026-11-15T17:00:00.000Z",
 };
 
 const mondayGroup: GroupResponse = {
@@ -63,8 +48,8 @@ beforeEach(() => {
     if (path === "/me") {
       return me;
     }
-    if (path.startsWith("/members?role=trainer")) {
-      return { items: [petra], page: 1, pageSize: 100, total: 1 };
+    if (path === "/team") {
+      return { items: [{ id: "2", name: "Petra", surname: "Kovač", email: "petra@example.com", role: "trainer" }] };
     }
     if (path === "/groups" && init?.method === "POST") {
       groups = [...groups, fridayGroup];
