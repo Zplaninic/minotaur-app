@@ -51,11 +51,33 @@ const otherLog = {
   createdAt: "2026-12-18T10:00:00.000Z",
 };
 
+const climber: MeResponse = { ...trainer, userId: "3", name: "Luka", surname: "Babić", role: "climber" };
+
+const otherComment = {
+  id: "7",
+  user: { id: "2", name: "Petra", surname: "Kovač" },
+  text: "The start hold spins",
+  createdAt: "2026-12-18T11:00:00.000Z",
+};
+const climberComment = { ...otherComment, id: "8", user: { id: "3", name: "Luka", surname: "Babić" }, text: "Heel hook helps" };
+
+let me: MeResponse;
+
 beforeEach(() => {
+  me = trainer;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (path, _schema, init) => {
     if (path === "/me") {
-      return trainer;
+      return me;
+    }
+    if (path === "/routes/1/comments" && init?.method === "POST") {
+      return { ...otherComment, id: "9", user: route.setter, text: "Tightened it" };
+    }
+    if (path === "/routes/1/comments") {
+      return { items: [climberComment, otherComment] };
+    }
+    if (path.startsWith("/routes/1/comments/") && init?.method === "DELETE") {
+      return undefined;
     }
     if (path === "/routes/1") {
       return route;
@@ -115,6 +137,40 @@ describe("RoutePage", () => {
 
     fireEvent.click(highlight);
     expect(photo.querySelector("image")).toHaveAttribute("filter");
+  });
+
+  it("lets a trainer post a comment and remove anyone's", async () => {
+    renderPage();
+    expect(await screen.findByText("The start hold spins")).toBeInTheDocument();
+    expect(screen.getByText("Heel hook helps")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(t("routeComment.text")), { target: { value: "  Tightened it  " } });
+    fireEvent.click(screen.getByRole("button", { name: t("routeComment.submit") }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/routes/1/comments",
+        expect.anything(),
+        expect.objectContaining({ method: "POST", body: JSON.stringify({ text: "Tightened it" }) }),
+      ),
+    );
+    await waitFor(() => expect(screen.getByLabelText(t("routeComment.text"))).toHaveValue(""));
+
+    fireEvent.click(screen.getByRole("button", { name: t("routeComment.deleteLabel", { name: "Petra Kovač" }) }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/routes/1/comments/7", expect.anything(), { method: "DELETE" }),
+    );
+  });
+
+  it("lets a climber remove only their own comment and refuses an empty one", async () => {
+    me = climber;
+    renderPage();
+    expect(await screen.findByText("The start hold spins")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("routeComment.deleteLabel", { name: "Luka Babić" }) })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("routeComment.deleteLabel", { name: "Petra Kovač" }) })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: t("routeComment.submit") }));
+    expect(await screen.findByText(t("routeComment.error.text", { max: 1000 }))).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalledWith("/routes/1/comments", expect.anything(), expect.objectContaining({ method: "POST" }));
   });
 
   it("logs the member's ascent", async () => {

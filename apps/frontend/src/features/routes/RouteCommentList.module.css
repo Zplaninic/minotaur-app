@@ -1,0 +1,46 @@
+.list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background-color: var(--color-beige-10);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.who {
+  font-weight: var(--weight-semibold);
+}
+
+.date {
+  font-size: var(--text-sm);
+}
+
+.delete {
+  margin-left: auto;
+}
+
+/* Keeps the line breaks the writer typed; long words wrap. */
+.text {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.state {
+  padding: var(--space-4);
+  border: var(--border-width) dashed var(--color-green-dark-30);
+  border-radius: var(--radius-lg);
+}

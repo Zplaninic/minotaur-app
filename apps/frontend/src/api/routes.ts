@@ -1,7 +1,9 @@
-import type { CreateRouteBody, CreateRouteLogBody, ListRoutesQuery, RouteHold } from "@repo/shared";
+import type { CreateRouteBody, CreateRouteCommentBody, CreateRouteLogBody, ListRoutesQuery, RouteHold } from "@repo/shared";
 import {
   createRoute,
+  createRouteComment,
   createRouteLog,
+  deleteRouteComment,
   deleteRouteLog,
   keysToInvalidateAfterRouteChange,
   replaceRouteHolds,
@@ -21,6 +23,8 @@ export const useRoutes = (query: ListRoutesQuery) => useQuery(routeQueries.list(
 export const useRoute = (routeId: string) => useQuery(routeQueries.detail(api, routeId));
 
 export const useRouteLogs = (routeId: string) => useQuery(routeQueries.logs(api, routeId));
+
+export const useRouteComments = (routeId: string) => useQuery(routeQueries.comments(api, routeId));
 
 export const useRouteSetters = () => useQuery(routeQueries.setters(api));
 
@@ -59,3 +63,9 @@ export const useLogAscent = (routeId: string) =>
   useRouteChange((body: CreateRouteLogBody) => createRouteLog(api, routeId, body));
 
 export const useDeleteRouteLog = (routeId: string) => useRouteChange((logId: string) => deleteRouteLog(api, routeId, logId));
+
+export const useAddRouteComment = (routeId: string) =>
+  useRouteChange((body: CreateRouteCommentBody) => createRouteComment(api, routeId, body));
+
+export const useDeleteRouteComment = (routeId: string) =>
+  useRouteChange((commentId: string) => deleteRouteComment(api, routeId, commentId));

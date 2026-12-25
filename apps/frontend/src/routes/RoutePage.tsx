@@ -9,6 +9,8 @@ import { GradeBadge } from "../features/routes/GradeBadge";
 import { HoldColorDot } from "../features/routes/HoldColorDot";
 import { HoldRoleLegend } from "../features/routes/HoldRoleLegend";
 import { PhotoViewSwitch } from "../features/routes/PhotoViewSwitch";
+import { RouteCommentForm } from "../features/routes/RouteCommentForm";
+import { RouteCommentList } from "../features/routes/RouteCommentList";
 import { RouteLogForm } from "../features/routes/RouteLogForm";
 import { RouteLogList } from "../features/routes/RouteLogList";
 import { RoutePhoto } from "../features/routes/RoutePhoto";
@@ -137,6 +139,14 @@ export const RoutePage = () => {
                 <h2 id="logs-title">{t("routeLog.listTitle")}</h2>
                 <RouteLogList routeId={routeId} />
               </section>
+
+              {ability.can("read", "RouteComment") ? (
+                <section className={styles.card} aria-labelledby="comments-title">
+                  <h2 id="comments-title">{t("routeComment.title")}</h2>
+                  {ability.can("create", "RouteComment") ? <RouteCommentForm routeId={routeId} /> : null}
+                  <RouteCommentList routeId={routeId} />
+                </section>
+              ) : null}
             </div>
           </div>
 
