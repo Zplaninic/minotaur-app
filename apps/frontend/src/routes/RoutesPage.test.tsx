@@ -118,7 +118,7 @@ describe("RoutesPage", () => {
     renderPage();
     await screen.findByRole("link", { name: "Prvi korak" });
 
-    fireEvent.click(screen.getByLabelText(t("routes.filter.hideSent")));
+    fireEvent.click(screen.getByRole("button", { name: t("routes.filter.hideSentShort") }));
     await waitForElementToBeRemoved(() => screen.queryByRole("link", { name: "Prvi korak" }));
 
     fireEvent.change(screen.getByLabelText(t("routes.filter.gradeFrom")), { target: { value: "7a" } });
@@ -141,9 +141,32 @@ describe("RoutesPage", () => {
     expect(JSON.parse(String(init?.body))).toMatchObject({ status: "sent" });
   });
 
+  it("filters by hold color with a chip", async () => {
+    renderPage();
+    await screen.findByRole("link", { name: "Prvi korak" });
+    const yellow = await screen.findByRole("button", { name: "Yellow" });
+    fireEvent.click(yellow);
+    await waitFor(() => expect(listCalls()).toContain("/routes?holdColorId=4"));
+    expect(yellow).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps the less used filters behind a button that counts them", async () => {
+    renderPage();
+    await screen.findByRole("link", { name: "Prvi korak" });
+    const more = screen.getByRole("button", { name: t("routes.filter.more") });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    fireEvent.change(screen.getByLabelText(t("routes.filter.gradeFrom")), { target: { value: "6a" } });
+    expect(await screen.findByRole("button", { name: t("routes.filter.moreCount", { count: "1" }) })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("routes.filter.clear") }));
+    await waitFor(() => expect(screen.getByLabelText(t("routes.filter.gradeFrom"))).toHaveValue(""));
+  });
+
   it("filters by setter and by the member's status on the server", async () => {
     renderPage();
     await screen.findByRole("link", { name: "Prvi korak" });
+    fireEvent.click(screen.getByRole("button", { name: t("routes.filter.more") }));
     fireEvent.change(screen.getByLabelText(t("routes.filter.myStatus")), { target: { value: "none" } });
     await waitFor(() => expect(listCalls()).toContain("/routes?myStatus=none"));
     await waitFor(() => expect(screen.getByRole("option", { name: "Iva Trainer" })).toBeInTheDocument());

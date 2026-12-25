@@ -1,72 +1,149 @@
 .form {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-6);
+  container-type: inline-size;
 }
 
-.statuses {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+.group {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: none;
 }
 
-.statuses legend {
+.legend {
   margin-bottom: var(--space-2);
+  padding: 0;
   font-weight: var(--weight-semibold);
 }
 
-.status {
-  display: inline-flex;
-  align-items: center;
+/* Four equal tiles: two rows on a phone, one row when there is room. */
+.statuses {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
-  min-height: var(--space-12);
-  cursor: pointer;
 }
 
-.status input {
-  width: var(--space-4);
-  height: var(--space-4);
-  margin: 0;
-  accent-color: var(--color-green-dark);
+@container (min-width: 24rem) {
+  .statuses {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--space-12);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-green-dark-30);
+  border-radius: var(--radius-md);
+  background-color: var(--color-beige-10);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+}
+
+.status:hover:not(:has(input:disabled, input:checked)) {
+  border-color: var(--color-green-dark-60);
+  background-color: var(--color-green-light-20);
+}
+
+.status:has(input:checked) {
+  border-color: var(--color-green-dark);
+  background-color: var(--color-green-dark);
+  color: var(--color-beige-10);
 }
 
 .status:has(input:disabled) {
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.5;
+}
+
+.status:has(input:focus-visible),
+.star:has(input:focus-visible),
+.noRating:has(input:focus-visible) {
+  outline: var(--space-1) solid var(--color-green-dark);
+  outline-offset: var(--space-1);
 }
 
 .hint {
-  flex-basis: 100%;
   font-size: var(--text-sm);
 }
 
-.rating {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin: 0;
-  padding: 0;
-  border: none;
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-4);
 }
 
-.rating legend {
-  margin-bottom: var(--space-2);
-  font-weight: var(--weight-semibold);
+.ratingRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.stars {
+  display: flex;
 }
 
 .star {
+  display: grid;
+  place-items: center;
+  width: var(--space-12);
+  height: var(--space-12);
+  border-radius: var(--radius-sm);
+  color: var(--color-green-dark-20);
+  font-size: var(--text-2xl);
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--duration-fast) ease;
+}
+
+/* A star fills when it or a star after it is chosen. */
+.star:has(input:checked),
+.star:has(~ .star input:checked) {
+  color: var(--color-green-dark);
+}
+
+/* While pointing, preview the stars up to the pointer instead. */
+@media (hover: hover) {
+  .stars:has(.star:hover) .star {
+    color: var(--color-green-dark-20);
+  }
+
+  .stars:has(.star:hover) .star:hover,
+  .stars:has(.star:hover) .star:has(~ .star:hover) {
+    color: var(--color-green-dark-70);
+  }
+}
+
+.noRating {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
   min-height: var(--space-12);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
   cursor: pointer;
 }
 
-.star input {
-  width: var(--space-4);
-  height: var(--space-4);
-  margin: 0;
-  accent-color: var(--color-green-dark);
+.noRating:has(input:checked) {
+  text-decoration: none;
+  background-color: var(--color-beige);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

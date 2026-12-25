@@ -1,0 +1,44 @@
+/* A strip of tape: square corners on the left where it wraps the hold, a
+   torn-looking notch on the right. */
+.tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: var(--border-width) solid color-mix(in srgb, var(--color-green-dark) 25%, transparent);
+  background-color: var(--color-green-dark);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--space-2)) 50%, 100% 100%, 0 100%);
+  font-family: var(--font-display);
+  font-weight: var(--weight-black);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.md {
+  min-width: calc(var(--space-12) + var(--space-2));
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  font-size: var(--text-lg);
+}
+
+.lg {
+  min-width: calc(var(--space-16) + var(--space-4));
+  padding: var(--space-3) var(--space-6) var(--space-3) var(--space-4);
+  font-size: var(--text-2xl);
+}
+
+.lightText {
+  color: var(--color-beige-10);
+}
+
+.darkText {
+  color: var(--color-green-dark);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

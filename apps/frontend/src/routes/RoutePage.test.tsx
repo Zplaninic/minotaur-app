@@ -226,8 +226,11 @@ describe("RoutePage", () => {
         : fallback?.(path, schema, init),
     );
     renderPage();
-    expect(await screen.findByText(t("route.gradeVotes", { grade: "6b+", count: "2" }))).toBeInTheDocument();
-    expect(screen.getByText(t("route.ratingValue", { rating: "3.5", count: "2" }))).toBeInTheDocument();
+    const climbersGrade = (await screen.findByText(t("route.communityGrade"))).closest("div") as HTMLElement;
+    expect(within(climbersGrade).getByText("6b+")).toBeInTheDocument();
+    expect(within(climbersGrade).getByText(t("route.votes", { count: "2" }))).toBeInTheDocument();
+    const rating = screen.getByText(t("route.averageRating")).closest("div") as HTMLElement;
+    expect(within(rating).getByText(t("route.ratingOutOf", { rating: "3.5" }))).toBeInTheDocument();
     const bars = screen.getByRole("list", { name: t("route.stats.chart") });
     expect(within(bars).getByText(t("route.stats.bar", { status: t("ascentStatus.sent"), count: "2" }))).toBeInTheDocument();
     const climbed = screen.getByText(t("route.stats.climbed")).closest("div") as HTMLElement;

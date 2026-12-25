@@ -6,10 +6,11 @@ import {
   type MyStatusFilter,
   type RouteSort,
 } from "@repo/shared";
+import { useId, useState } from "react";
 import { useHoldColors } from "../../api/holdColors";
 import { useRouteSetters } from "../../api/routes";
 import { SelectField } from "../../components/SelectField";
-import { formatPersonName } from "../../lib/format";
+import { formatNumber, formatPersonName } from "../../lib/format";
 import { ascentStatusKey, routeSortKey, useMessages } from "../../lib/messages";
 import styles from "./RouteFilters.module.css";
 import type { RouteListSearch } from "./routeListSearch";
@@ -24,10 +25,18 @@ const isSort = (value: string): value is RouteSort => routeSort.options.some((so
 const isMyStatus = (value: string): value is MyStatusFilter => myStatusFilter.options.some((status) => status === value);
 const gradeIndex = (grade: FrenchGrade): number => FRENCH_GRADES.indexOf(grade);
 
+// The filters kept behind "More filters"; the rest are always in view.
+const PANEL_KEYS = ["gradeFrom", "gradeTo", "setterId", "myStatus"] as const;
+
 export const RouteFilters = ({ search, onChange }: RouteFiltersProps) => {
   const { t } = useMessages();
   const holdColors = useHoldColors();
   const setters = useRouteSetters();
+  const sortId = useId();
+  const panelId = useId();
+  const panelCount = PANEL_KEYS.filter((key) => search[key] !== undefined).length;
+  // Opens by itself when the address already holds one of its filters.
+  const [open, setOpen] = useState(panelCount > 0);
   const update = (changes: Partial<RouteListSearch>) => onChange({ ...search, ...changes });
   const gradeOptions = FRENCH_GRADES.map((grade) => ({ value: grade, label: grade }));
 
@@ -43,96 +52,134 @@ export const RouteFilters = ({ search, onChange }: RouteFiltersProps) => {
     update({ gradeTo, ...(crossed ? { gradeFrom: gradeTo } : {}) });
   };
 
-  const toggle = (key: "newOnly" | "hideSent", label: string) => (
-    <label className={styles.toggle}>
-      <input
-        type="checkbox"
-        checked={search[key] === true}
-        onChange={(event) => update({ [key]: event.target.checked ? true : undefined })}
-      />
+  const toggleChip = (key: "newOnly" | "hideSent", label: string) => (
+    <button
+      type="button"
+      className={styles.chip}
+      aria-pressed={search[key] === true}
+      onClick={() => update({ [key]: search[key] ? undefined : true })}
+    >
       {label}
-    </label>
+    </button>
   );
 
   return (
     <section className={styles.filters} aria-label={t("routes.filters")}>
-      <fieldset className={styles.tabs}>
-        <legend className={styles.legend}>{t("routes.show")}</legend>
+      <div className={styles.topRow}>
+        <fieldset className={styles.tabs}>
+          <legend className={styles.visuallyHidden}>{t("routes.show")}</legend>
+          <button
+            type="button"
+            className={styles.tab}
+            aria-pressed={search.stripped !== true}
+            onClick={() => update({ stripped: undefined })}
+          >
+            {t("routes.onWall")}
+          </button>
+          <button
+            type="button"
+            className={styles.tab}
+            aria-pressed={search.stripped === true}
+            onClick={() => update({ stripped: true })}
+          >
+            {t("routes.stripped")}
+          </button>
+        </fieldset>
+        <div className={styles.sort}>
+          <label htmlFor={sortId}>{t("routes.sort")}</label>
+          <select
+            id={sortId}
+            className={styles.sortSelect}
+            value={search.sort ?? "newest"}
+            onChange={(event) => {
+              const sort = event.target.value;
+              update({ sort: isSort(sort) && sort !== "newest" ? sort : undefined });
+            }}
+          >
+            {routeSort.options.map((sort) => (
+              <option key={sort} value={sort}>
+                {t(routeSortKey(sort))}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <fieldset className={styles.chips}>
+        <legend className={styles.visuallyHidden}>{t("routes.filter.quick")}</legend>
+        {(holdColors.data?.items ?? []).map((color) => (
+          <button
+            key={color.id}
+            type="button"
+            className={styles.chip}
+            aria-pressed={search.holdColorId === color.id}
+            onClick={() => update({ holdColorId: search.holdColorId === color.id ? undefined : color.id })}
+          >
+            {/* The gym's own hold color comes from data, not from the design tokens. */}
+            <span className={styles.swatch} style={{ backgroundColor: color.hex }} aria-hidden="true" />
+            {color.name}
+          </button>
+        ))}
+        {toggleChip("newOnly", t("routes.filter.newOnlyShort"))}
+        {toggleChip("hideSent", t("routes.filter.hideSentShort"))}
         <button
           type="button"
-          className={styles.tab}
-          aria-pressed={search.stripped !== true}
-          onClick={() => update({ stripped: undefined })}
+          className={[styles.chip, styles.more].join(" ")}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen(!open)}
         >
-          {t("routes.onWall")}
-        </button>
-        <button
-          type="button"
-          className={styles.tab}
-          aria-pressed={search.stripped === true}
-          onClick={() => update({ stripped: true })}
-        >
-          {t("routes.stripped")}
+          {panelCount > 0 ? t("routes.filter.moreCount", { count: formatNumber(panelCount) }) : t("routes.filter.more")}
         </button>
       </fieldset>
-      <div className={styles.fields}>
-        <SelectField
-          filter
-          label={t("routes.filter.gradeFrom")}
-          placeholder={t("routes.filter.anyGrade")}
-          value={search.gradeFrom ?? ""}
-          onChange={setGradeFrom}
-          options={gradeOptions}
-        />
-        <SelectField
-          filter
-          label={t("routes.filter.gradeTo")}
-          placeholder={t("routes.filter.anyGrade")}
-          value={search.gradeTo ?? ""}
-          onChange={setGradeTo}
-          options={gradeOptions}
-        />
-        <SelectField
-          filter
-          label={t("routes.filter.holdColor")}
-          placeholder={t("routes.filter.allColors")}
-          value={search.holdColorId ?? ""}
-          onChange={(holdColorId) => update({ holdColorId: holdColorId === "" ? undefined : holdColorId })}
-          options={(holdColors.data?.items ?? []).map((color) => ({ value: color.id, label: color.name }))}
-        />
-        <SelectField
-          filter
-          label={t("routes.filter.setter")}
-          placeholder={t("routes.filter.allSetters")}
-          value={search.setterId ?? ""}
-          onChange={(setterId) => update({ setterId: setterId === "" ? undefined : setterId })}
-          options={(setters.data?.items ?? []).map((setter) => ({ value: setter.id, label: formatPersonName(setter) }))}
-        />
-        <SelectField
-          filter
-          label={t("routes.filter.myStatus")}
-          placeholder={t("routes.filter.anyStatus")}
-          value={search.myStatus ?? ""}
-          onChange={(myStatus) => update({ myStatus: isMyStatus(myStatus) ? myStatus : undefined })}
-          options={myStatusFilter.options.map((status) => ({
-            value: status,
-            label: status === "none" ? t("routes.filter.notLogged") : t(ascentStatusKey(status)),
-          }))}
-        />
-        <SelectField
-          filter
-          label={t("routes.sort")}
-          placeholder={t(routeSortKey("newest"))}
-          value={search.sort && search.sort !== "newest" ? search.sort : ""}
-          onChange={(sort) => update({ sort: isSort(sort) && sort !== "newest" ? sort : undefined })}
-          options={routeSort.options
-            .filter((sort) => sort !== "newest")
-            .map((sort) => ({ value: sort, label: t(routeSortKey(sort)) }))}
-        />
-      </div>
-      <div className={styles.toggles}>
-        {toggle("newOnly", t("routes.filter.newOnly"))}
-        {toggle("hideSent", t("routes.filter.hideSent"))}
+
+      <div id={panelId} className={styles.panel} hidden={!open}>
+        <div className={styles.fields}>
+          <SelectField
+            filter
+            label={t("routes.filter.gradeFrom")}
+            placeholder={t("routes.filter.anyGrade")}
+            value={search.gradeFrom ?? ""}
+            onChange={setGradeFrom}
+            options={gradeOptions}
+          />
+          <SelectField
+            filter
+            label={t("routes.filter.gradeTo")}
+            placeholder={t("routes.filter.anyGrade")}
+            value={search.gradeTo ?? ""}
+            onChange={setGradeTo}
+            options={gradeOptions}
+          />
+          <SelectField
+            filter
+            label={t("routes.filter.setter")}
+            placeholder={t("routes.filter.allSetters")}
+            value={search.setterId ?? ""}
+            onChange={(setterId) => update({ setterId: setterId === "" ? undefined : setterId })}
+            options={(setters.data?.items ?? []).map((setter) => ({ value: setter.id, label: formatPersonName(setter) }))}
+          />
+          <SelectField
+            filter
+            label={t("routes.filter.myStatus")}
+            placeholder={t("routes.filter.anyStatus")}
+            value={search.myStatus ?? ""}
+            onChange={(myStatus) => update({ myStatus: isMyStatus(myStatus) ? myStatus : undefined })}
+            options={myStatusFilter.options.map((status) => ({
+              value: status,
+              label: status === "none" ? t("routes.filter.notLogged") : t(ascentStatusKey(status)),
+            }))}
+          />
+        </div>
+        {panelCount > 0 ? (
+          <button
+            type="button"
+            className={styles.clear}
+            onClick={() => update({ gradeFrom: undefined, gradeTo: undefined, setterId: undefined, myStatus: undefined })}
+          >
+            {t("routes.filter.clear")}
+          </button>
+        ) : null}
       </div>
     </section>
   );

@@ -1,79 +1,70 @@
-.bars {
+.stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
   gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.column {
-  display: grid;
-  grid-template-rows: auto calc(var(--space-16) * 2) auto;
-  justify-items: center;
-  gap: var(--space-1);
-}
-
-.count {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-}
-
-.track {
-  display: flex;
-  align-items: flex-end;
-  inline-size: 100%;
-  border-radius: var(--radius-md);
-  background-color: var(--color-green-dark-10);
-  overflow: hidden;
 }
 
 .bar {
-  inline-size: 100%;
+  display: flex;
+  gap: var(--space-1);
+  height: var(--space-3);
+}
+
+.bar > span {
+  flex-basis: 0;
+  border-radius: var(--radius-pill);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-pill);
 }
 
 .flash {
-  background-color: var(--color-green-light);
+  background-color: var(--color-green-dark);
 }
 
 .sent {
-  background-color: var(--color-green-light-60);
+  background-color: var(--color-green-light);
 }
 
 .project {
-  background-color: var(--color-beige);
+  background-color: var(--color-red-50);
 }
 
 .attempt {
-  background-color: var(--color-green-dark-30);
-}
-
-.label {
-  font-size: var(--text-sm);
-  text-align: center;
-}
-
-.visuallyHidden {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  background-color: var(--color-green-dark-20);
 }
 
 .totals {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
   margin: 0;
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-green-dark-10);
 }
 
 .total {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background-color: var(--color-beige-10);
-  box-shadow: var(--shadow-raised);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
 }
 
 .total dt {
@@ -82,6 +73,7 @@
 
 .total dd {
   margin: 0;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-black);
 }

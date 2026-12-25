@@ -79,60 +79,76 @@ export const RouteLogForm = ({ route }: RouteLogFormProps) => {
 
   return (
     <form className={styles.form} onSubmit={onSubmit} noValidate>
-      <fieldset className={styles.statuses}>
-        <legend>{t("routeLog.status")}</legend>
-        {ascentStatus.options.map((option) => (
-          <label key={option} className={styles.status}>
-            <input
-              type="radio"
-              name="status"
-              value={option}
-              checked={status === option}
-              disabled={option === "flash" && !flashAllowed}
-              onChange={() => setStatus(option)}
-            />
-            {t(ascentStatusKey(option))}
-          </label>
-        ))}
+      <fieldset className={styles.group}>
+        <legend className={styles.legend}>{t("routeLog.status")}</legend>
+        <div className={styles.statuses}>
+          {ascentStatus.options.map((option) => (
+            <label key={option} className={styles.status}>
+              <input
+                className={styles.visuallyHidden}
+                type="radio"
+                name="status"
+                value={option}
+                checked={status === option}
+                disabled={option === "flash" && !flashAllowed}
+                onChange={() => setStatus(option)}
+              />
+              {t(ascentStatusKey(option))}
+            </label>
+          ))}
+        </div>
         {flashAllowed ? null : <p className={styles.hint}>{t("routeLog.flashOnlyFirst")}</p>}
       </fieldset>
-      <TextField
-        label={t("routeLog.climbedOn")}
-        type="date"
-        value={climbedOn}
-        min={bounds.min}
-        max={bounds.max}
-        onChange={setClimbedOn}
-        error={dateError}
-        required
-      />
-      {isSend(status) ? (
-        <SelectField
-          label={t("routeLog.grade")}
-          placeholder={t("routeLog.noGrade")}
-          value={grade ?? ""}
-          onChange={(value) => setGrade(isGrade(value) ? value : null)}
-          options={FRENCH_GRADES.map((option) => ({ value: option, label: option }))}
+      <div className={styles.fields}>
+        <TextField
+          label={t("routeLog.climbedOn")}
+          type="date"
+          value={climbedOn}
+          min={bounds.min}
+          max={bounds.max}
+          onChange={setClimbedOn}
+          error={dateError}
+          required
         />
-      ) : null}
-      <fieldset className={styles.rating}>
-        <legend>{t("routeLog.rating")}</legend>
-        <label className={styles.star}>
-          <input type="radio" name="rating" checked={rating === null} onChange={() => setRating(null)} />
-          {t("routeLog.noRating")}
-        </label>
-        {RATINGS.map((stars) => (
-          <label key={stars} className={styles.star}>
+        {isSend(status) ? (
+          <SelectField
+            label={t("routeLog.grade")}
+            placeholder={t("routeLog.noGrade")}
+            value={grade ?? ""}
+            onChange={(value) => setGrade(isGrade(value) ? value : null)}
+            options={FRENCH_GRADES.map((option) => ({ value: option, label: option }))}
+          />
+        ) : null}
+      </div>
+      <fieldset className={styles.group}>
+        <legend className={styles.legend}>{t("routeLog.rating")}</legend>
+        <div className={styles.ratingRow}>
+          <div className={styles.stars}>
+            {RATINGS.map((stars) => (
+              <label key={stars} className={styles.star}>
+                <input
+                  className={styles.visuallyHidden}
+                  type="radio"
+                  name="rating"
+                  checked={rating === stars}
+                  onChange={() => setRating(stars)}
+                  aria-label={t("routeLog.stars", { count: String(stars) })}
+                />
+                <span aria-hidden="true">★</span>
+              </label>
+            ))}
+          </div>
+          <label className={styles.noRating}>
             <input
+              className={styles.visuallyHidden}
               type="radio"
               name="rating"
-              checked={rating === stars}
-              onChange={() => setRating(stars)}
-              aria-label={t("routeLog.stars", { count: String(stars) })}
+              checked={rating === null}
+              onChange={() => setRating(null)}
             />
-            <span aria-hidden="true">{"★".repeat(stars)}</span>
+            {t("routeLog.noRating")}
           </label>
-        ))}
+        </div>
       </fieldset>
       {logAscent.error ? <p role="alert">{errorMessage(toErrorCode(logAscent.error))}</p> : null}
       {logAscent.isSuccess ? <output>{t("routeLog.saved")}</output> : null}

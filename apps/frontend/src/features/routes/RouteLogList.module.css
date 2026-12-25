@@ -28,13 +28,18 @@
   font-weight: var(--weight-semibold);
 }
 
-.flash,
+/* The same colors as the statuses in the logs bar above. */
+.flash {
+  background-color: var(--color-green-dark);
+  color: var(--color-beige-10);
+}
+
 .sent {
-  background-color: var(--color-green-light-40);
+  background-color: var(--color-green-light-60);
 }
 
 .project {
-  background-color: var(--color-beige);
+  background-color: var(--color-red-20);
 }
 
 .attempt {
