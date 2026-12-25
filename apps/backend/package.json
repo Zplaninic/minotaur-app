@@ -16,6 +16,7 @@
     "user:set-password": "tsx --env-file=.env src/cli/userSetPassword.ts",
     "user:set-role": "tsx --env-file=.env src/cli/userSetRole.ts",
     "db:seed": "tsx --env-file=.env src/cli/seed.ts",
+    "db:seed-climbing": "tsx --env-file=.env src/cli/seedClimbing.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
