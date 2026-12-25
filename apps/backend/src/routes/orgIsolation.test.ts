@@ -19,7 +19,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { authHeaders, createLoginMember, createOrg, createUser, resetDb } from "../../test/db.js";
 import { fakeJpeg } from "../../test/jpeg.js";
 import { multipartFile } from "../../test/multipart.js";
 import { config } from "../config.js";
@@ -401,6 +401,58 @@ describe("our records cannot be tied to another org's", () => {
     await expectNotFound(await call("POST", "/routes", body));
     await expectNotFound(await call("PUT", `/routes/${ours.routeId}`, body));
     expect(await app.db.route.count({ where: { orgId: ours.actor.orgId } })).toBe(1);
+  });
+});
+
+describe("another org's accounts answer NOT_FOUND", () => {
+  const PASSWORD = "a takeover password";
+  const accountOf = (id: string | number) =>
+    app.db.user.findUniqueOrThrow({
+      where: { id: Number(id) },
+      select: { role: true, memberId: true, deletedAt: true, login: { select: { passwordHash: true } } },
+    });
+
+  it("their team member: role, password and removal", async () => {
+    const before = await accountOf(theirs.trainerId);
+    const url = `/team/${theirs.trainerId}`;
+    await expectNotFound(await app.inject({ method: "PATCH", url, payload: { role: "admin" }, headers: admin }));
+    await expectNotFound(await call("PUT", `${url}/password`, { password: PASSWORD }));
+    await expectNotFound(await call("DELETE", url));
+    expect(await accountOf(theirs.trainerId)).toEqual(before);
+  });
+
+  it("their climber: member link, password and removal", async () => {
+    const { userId } = await createUser(app.db, String(theirs.actor.orgId), "climber");
+    const before = await accountOf(userId);
+    const url = `/climbers/${userId}`;
+    await expectNotFound(await call("PUT", `${url}/member`, { memberId: ours.childId }));
+    await expectNotFound(await call("PUT", `${url}/member`, { memberId: null }));
+    await expectNotFound(await call("PUT", `${url}/password`, { password: PASSWORD }));
+    await expectNotFound(await call("DELETE", url));
+    expect(await accountOf(userId)).toEqual(before);
+  });
+
+  it("their member or climber added to our team", async () => {
+    const { userId } = await createUser(app.db, String(theirs.actor.orgId), "climber");
+    await expectNotFound(await call("POST", "/team", { kind: "existing", memberId: theirs.childId, role: "admin", password: PASSWORD }));
+    await expectNotFound(await call("POST", "/team", { kind: "climber", userId: String(userId), role: "admin" }));
+    expect(await accountOf(userId)).toMatchObject({ role: "climber" });
+    expect(await app.db.user.count({ where: { memberId: Number(theirs.childId) } })).toBe(0);
+  });
+
+  it("our climber linked to their member", async () => {
+    const { userId } = await createUser(app.db, String(ours.actor.orgId), "climber");
+    await expectNotFound(await call("PUT", `/climbers/${userId}/member`, { memberId: theirs.childId }));
+    expect(await accountOf(userId)).toMatchObject({ memberId: null });
+  });
+
+  it("their signup link stays theirs when we read or renew ours", async () => {
+    const codeOf = async (orgId: number) =>
+      (await app.db.org.findUniqueOrThrow({ where: { id: orgId }, select: { joinCode: true } })).joinCode;
+    const theirCode = await codeOf(theirs.actor.orgId);
+    expect((await call("GET", "/org/join-code")).json()).toEqual({ joinCode: await codeOf(ours.actor.orgId) });
+    expect((await call("POST", "/org/join-code")).statusCode).toBe(200);
+    expect(await codeOf(theirs.actor.orgId)).toBe(theirCode);
   });
 });
 
