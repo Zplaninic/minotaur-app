@@ -1,6 +1,5 @@
 import { Navigate, useNavigate, useSearch } from "@tanstack/react-router";
 import { useMe } from "../api/auth";
-import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { Logo } from "../components/Logo";
 import { LoginForm }from "../features/auth/LoginForm";
 import { useMessages } from "../lib/messages";
@@ -26,9 +25,6 @@ export const LoginPage = () => {
         </div>
         <h1 className={styles.title}>{t("login.title")}</h1>
         <LoginForm onLoggedIn={() => void navigate({ to: target, replace: true })} />
-        <div className={styles.language}>
-          <LanguageSwitcher />
-        </div>
       </div>
     </main>
   );

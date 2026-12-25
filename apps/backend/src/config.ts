@@ -14,6 +14,9 @@ const envSchema = z.object({
     .min(1)
     .refine((zone) => Intl.supportedValuesOf("timeZone").includes(zone) || zone === "UTC")
     .default("Europe/Zagreb"),
+  // Folder for uploaded files such as route photos. Relative paths start at
+  // the backend's working directory.
+  UPLOAD_DIR: z.string().min(1).default("uploads"),
 });
 
 export type Config = z.infer<typeof envSchema>;

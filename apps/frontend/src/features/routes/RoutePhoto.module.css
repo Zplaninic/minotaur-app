@@ -1,0 +1,32 @@
+.photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-green-dark-10);
+}
+
+/* Pushes the grayscale wall back so the holds stand out. */
+.dim {
+  fill: var(--color-green-dark);
+  fill-opacity: 0.15;
+}
+
+.outline {
+  fill: none;
+  stroke-width: 2;
+}
+
+.start {
+  stroke: var(--color-green-light);
+  stroke-width: 4;
+}
+
+.hand {
+  stroke: var(--color-beige-10);
+}
+
+.finish {
+  stroke: var(--color-red);
+  stroke-width: 4;
+}

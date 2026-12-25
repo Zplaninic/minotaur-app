@@ -1,0 +1,100 @@
+import {
+  ascentStatus,
+  canLogFlash,
+  climbDateBounds,
+  createRouteLogBody,
+  type AscentStatus,
+  type RouteResponse,
+} from "@repo/shared";
+import { toErrorCode, toIsoDate } from "@repo/shared/client";
+import { useState, type FormEvent } from "react";
+import { useLogAscent } from "../../api/routes";
+import { Button } from "../../components/Button";
+import { TextField } from "../../components/TextField";
+import { formatCalendarDate } from "../../lib/format";
+import { ascentStatusKey, useMessages } from "../../lib/messages";
+import { useToday } from "../../lib/useToday";
+import styles from "./RouteLogForm.module.css";
+
+type RouteLogFormProps = {
+  route: Pick<RouteResponse, "id" | "setOn" | "strippedAt" | "myBestStatus">;
+};
+
+// Logs an ascent or attempt of the route for the logged-in member. A flash
+// is offered only as the member's first log, and the day lies between the
+// day the route was set and today, or the day it was stripped.
+export const RouteLogForm = ({ route }: RouteLogFormProps) => {
+  const { errorMessage, t } = useMessages();
+  const today = useToday();
+  const logAscent = useLogAscent(route.id);
+  const bounds = climbDateBounds(
+    { setOn: route.setOn, strippedOn: route.strippedAt ? toIsoDate(new Date(route.strippedAt)) : null },
+    today,
+  );
+  const flashAllowed = canLogFlash(route.myBestStatus);
+  const [chosenStatus, setStatus] = useState<AscentStatus>("sent");
+  // A flash chosen before the first log was saved turns into a send.
+  const status = chosenStatus === "flash" && !flashAllowed ? "sent" : chosenStatus;
+  const [chosenDay, setClimbedOn] = useState<string | null>(null);
+  // Today until a day is chosen, kept inside the days the route can be climbed on.
+  const climbedOn = chosenDay ?? (today > bounds.max ? bounds.max : today);
+  const [submitted, setSubmitted] = useState(false);
+
+  const parsed = createRouteLogBody.safeParse({ status, climbedOn });
+  const inBounds = climbedOn >= bounds.min && climbedOn <= bounds.max;
+  const validation = parsed.success && inBounds ? parsed : null;
+  const dateError = !submitted
+    ? undefined
+    : !parsed.success
+      ? t("routeLog.error.climbedOn")
+      : !inBounds
+        ? t("routeLog.error.climbedOnRange", { min: formatCalendarDate(bounds.min), max: formatCalendarDate(bounds.max) })
+        : undefined;
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSubmitted(true);
+    if (validation) {
+      logAscent.mutate(validation.data, { onSuccess: () => setSubmitted(false) });
+    }
+  };
+
+  return (
+    <form className={styles.form} onSubmit={onSubmit} noValidate>
+      <fieldset className={styles.statuses}>
+        <legend>{t("routeLog.status")}</legend>
+        {ascentStatus.options.map((option) => (
+          <label key={option} className={styles.status}>
+            <input
+              type="radio"
+              name="status"
+              value={option}
+              checked={status === option}
+              disabled={option === "flash" && !flashAllowed}
+              onChange={() => setStatus(option)}
+            />
+            {t(ascentStatusKey(option))}
+          </label>
+        ))}
+        {flashAllowed ? null : <p className={styles.hint}>{t("routeLog.flashOnlyFirst")}</p>}
+      </fieldset>
+      <TextField
+        label={t("routeLog.climbedOn")}
+        type="date"
+        value={climbedOn}
+        min={bounds.min}
+        max={bounds.max}
+        onChange={setClimbedOn}
+        error={dateError}
+        required
+      />
+      {logAscent.error ? <p role="alert">{errorMessage(toErrorCode(logAscent.error))}</p> : null}
+      {logAscent.isSuccess ? <output>{t("routeLog.saved")}</output> : null}
+      <div>
+        <Button type="submit" pending={logAscent.isPending}>
+          {logAscent.isPending ? t("routeLog.submitting") : t("routeLog.submit")}
+        </Button>
+      </div>
+    </form>
+  );
+};

@@ -1,0 +1,112 @@
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-beige-10);
+  box-shadow: var(--shadow-raised);
+}
+
+/* The whole card opens the route; the link stays the one focusable element. */
+.title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.card:hover {
+  background-color: var(--color-green-light-10);
+}
+
+.thumb,
+.noPhoto {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.noPhoto {
+  display: grid;
+  place-items: center;
+  background-color: var(--color-green-dark-10);
+  font-size: var(--text-sm);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.title {
+  flex: 1;
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  color: inherit;
+}
+
+.title:focus-visible {
+  outline: none;
+}
+
+.card:has(.title:focus-visible) {
+  outline: var(--space-1) solid var(--color-green-dark);
+  outline-offset: var(--space-1);
+}
+
+.meta {
+  font-size: var(--text-sm);
+}
+
+.mine {
+  justify-self: start;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-beige);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.incomplete {
+  justify-self: start;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-red-10);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.sent {
+  background-color: var(--color-green-light-40);
+}
+
+.count {
+  margin-block-end: calc(-1 * var(--space-2));
+  font-size: var(--text-sm);
+}
+
+.state {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: var(--border-width) dashed var(--color-green-dark-30);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-beige-10);
+}

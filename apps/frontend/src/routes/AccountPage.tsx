@@ -1,4 +1,5 @@
 import { ChangePasswordForm } from "../features/account/ChangePasswordForm";
+import { LanguageSection } from "../features/account/LanguageSection";
 import { useMessages } from "../lib/messages";
 import styles from "./AccountPage.module.css";
 
@@ -8,6 +9,7 @@ export const AccountPage = () => {
   return (
     <div className={styles.page}>
       <h1>{t("account.title")}</h1>
+      <LanguageSection />
       <ChangePasswordForm />
     </div>
   );

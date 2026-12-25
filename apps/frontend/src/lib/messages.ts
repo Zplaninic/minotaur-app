@@ -1,4 +1,17 @@
-import type { AuditAction, EnrollmentChildStatus, EnrollmentRequestState, ImportRowProblem, ImportRowStatus, MemberRole, TeamRole, Weekday } from "@repo/shared";
+import type {
+  AscentStatus,
+  AuditAction,
+  EnrollmentChildStatus,
+  EnrollmentRequestState,
+  HoldRole,
+  ImportRowProblem,
+  ImportRowStatus,
+  MemberRole,
+  RouteSetupProblem,
+  RouteSort,
+  TeamRole,
+  Weekday,
+} from "@repo/shared";
 import type { ParseProblem } from "@repo/enrollment";
 import type {
   AcceptEnrollmentFieldError,
@@ -6,10 +19,12 @@ import type {
   EnrollmentFieldError,
   GroupAgeRangeKind,
   GroupFieldError,
+  HoldColorFieldError,
   ImportField,
   ImportFileError,
   MemberFieldError,
   MonthCommentError,
+  RouteFieldError,
   SubscriptionFieldError,
   TeamMemberFieldError,
 } from "@repo/shared/client";
@@ -96,3 +111,16 @@ export const enrollmentEmptyKey = (state: EnrollmentRequestState): MessageKey =>
 export const teamRoleKey = (role: TeamRole): MessageKey => `team.role.${role}` as const;
 
 export const teamFieldErrorKey = (code: TeamMemberFieldError): MessageKey => `teamForm.error.${code}` as const;
+
+export const routeFieldErrorKey = (code: RouteFieldError): MessageKey => `routeForm.error.${code}` as const;
+
+export const holdColorFieldErrorKey = (code: HoldColorFieldError): MessageKey => `holdColorForm.error.${code}` as const;
+
+export const holdRoleKey = (role: HoldRole): MessageKey => `holdRole.${role}` as const;
+
+export const routeSetupProblemKey = (problem: RouteSetupProblem): MessageKey =>
+  `routeSetup.problem.${problem}` as const;
+
+export const routeSortKey = (sort: RouteSort): MessageKey => `routes.sortBy.${sort}` as const;
+
+export const ascentStatusKey = (status: AscentStatus): MessageKey => `ascentStatus.${status}` as const;

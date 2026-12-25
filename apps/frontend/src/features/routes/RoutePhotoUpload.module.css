@@ -1,0 +1,15 @@
+.upload {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+/* The native picker opens from the button; the input stays out of sight. */
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

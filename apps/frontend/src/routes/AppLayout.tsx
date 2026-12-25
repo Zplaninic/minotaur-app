@@ -2,7 +2,6 @@ import { toErrorCode } from "@repo/shared/client";
 import { Link, Navigate, Outlet, useLocation } from "@tanstack/react-router";
 import { useAbility, useLogout, useMe } from "../api/auth";
 import { Button } from "../components/Button";
-import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { Logo } from "../components/Logo";
 import { useMessages } from "../lib/messages";
 import styles from "./AppLayout.module.css";
@@ -60,6 +59,11 @@ export const AppLayout = () => {
               {t("nav.groups")}
             </Link>
           ) : null}
+          {ability.can("read", "Route") ? (
+            <Link to="/routes" className={styles.link} activeProps={{ "aria-current": "page" }}>
+              {t("nav.routes")}
+            </Link>
+          ) : null}
           {ability.can("read", "Subscription") ? (
             <Link to="/subscriptions" className={styles.link} activeProps={{ "aria-current": "page" }}>
               {t("nav.subscriptions")}
@@ -81,7 +85,6 @@ export const AppLayout = () => {
             </Link>
           ) : null}
           <div className={styles.account}>
-            <LanguageSwitcher />
             <span className={styles.name}>{t("nav.loggedInAs", { name: `${me.data.name} ${me.data.surname}` })}</span>
             <Link to="/account" className={styles.link} activeProps={{ "aria-current": "page" }}>
               {t("nav.account")}

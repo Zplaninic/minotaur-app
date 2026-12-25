@@ -1,0 +1,8 @@
+.section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.hint {
+  font-size: var(--text-sm);
+}

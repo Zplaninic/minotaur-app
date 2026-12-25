@@ -2,7 +2,19 @@ import { AbilityBuilder, createMongoAbility, type MongoAbility } from "@casl/abi
 import type { MemberRole } from "../types/member.js";
 
 export type Action = "manage" | "read" | "create" | "update" | "delete" | "export";
-export type Subject = "Guardian" | "Member" | "Group" | "Attendance" | "Subscription" | "AuditEvent" | "EnrollmentRequest" | "Team" | "all";
+export type Subject =
+  | "Guardian"
+  | "Member"
+  | "Group"
+  | "Attendance"
+  | "Subscription"
+  | "AuditEvent"
+  | "EnrollmentRequest"
+  | "Team"
+  | "HoldColor"
+  | "Route"
+  | "RouteLog"
+  | "all";
 export type AppAbility = MongoAbility<[Action, Subject]>;
 
 export type AbilityUser = { memberId: string; role: MemberRole };
@@ -17,6 +29,8 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       can("manage", "all");
       break;
     case "trainer":
+      // Includes setting routes (hold colors, routes) and logging
+      // one's own ascents; a member only ever deletes their own logs.
       can("manage", "all");
       // Trainers see groups; only admins set them up.
       cannot(["create", "update", "delete"], "Group");

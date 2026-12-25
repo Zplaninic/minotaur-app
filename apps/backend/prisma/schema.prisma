@@ -89,6 +89,8 @@ model Org {
   subscriptions      Subscription[]
   enrollmentRequests EnrollmentRequest[]
   auditEvents        AuditEvent[]
+  holdColors         HoldColor[]
+  routes             Route[]
 
   @@map("org")
 }
@@ -139,6 +141,8 @@ model Member {
   months           MemberMonth[]
   auditActions     AuditEvent[]       @relation("AuditActor")
   auditEvents      AuditEvent[]       @relation("AuditMember")
+  setRoutes        Route[]
+  routeLogs        RouteLog[]
 
   // Active people who can log in never share an email. The roles listed here must
   // match LOGIN_ROLES in @repo/shared/auth. Written the way Postgres stores
@@ -411,4 +415,126 @@ model EnrollmentChild {
   @@index([groupId, status])
   @@index([memberId])
   @@map("enrollment_child")
+}
+
+// Mirrors frenchGrade in @repo/shared, in the same order: easiest first.
+enum FrenchGrade {
+  g3       @map("3")
+  g3_plus  @map("3+")
+  g4       @map("4")
+  g4_plus  @map("4+")
+  g5a      @map("5a")
+  g5b      @map("5b")
+  g5c      @map("5c")
+  g6a      @map("6a")
+  g6a_plus @map("6a+")
+  g6b      @map("6b")
+  g6b_plus @map("6b+")
+  g6c      @map("6c")
+  g6c_plus @map("6c+")
+  g7a      @map("7a")
+  g7a_plus @map("7a+")
+  g7b      @map("7b")
+
+  @@map("french_grade")
+}
+
+// Mirrors holdRole in @repo/shared.
+enum HoldRole {
+  start
+  hand
+  finish
+
+  @@map("hold_role")
+}
+
+// Mirrors ascentStatus in @repo/shared.
+enum AscentStatus {
+  flash
+  sent
+  project
+  attempt
+
+  @@map("ascent_status")
+}
+
+// A hold color the gym sets routes in, with the color the apps show for it.
+model HoldColor {
+  id        Int      @id @default(autoincrement())
+  orgId     Int
+  name      String
+  // #rrggbb, lowercase.
+  hex       String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+  org       Org      @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  routes    Route[]
+
+  @@unique([orgId, name])
+  @@map("hold_color")
+}
+
+// A route or boulder on the wall. The setter is a member who can log in; the
+// service checks that. Hold color and setter are in the route's org.
+model Route {
+  id          Int         @id @default(autoincrement())
+  orgId       Int
+  name        String?
+  grade       FrenchGrade
+  // Null for routes without a single hold color, e.g. on a spray wall.
+  holdColorId Int?
+  setterId    Int
+  setOn       DateTime    @db.Date
+  // Set when the route is taken down. Stripped routes keep their logs.
+  strippedAt  DateTime?   @db.Timestamptz
+  // File name of the photo in UPLOAD_DIR/routes; a new name for every photo.
+  photoFile   String?
+  photoWidth  Int?
+  photoHeight Int?
+  createdAt   DateTime    @default(now()) @db.Timestamptz
+  updatedAt   DateTime    @updatedAt @db.Timestamptz
+  org         Org         @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  holdColor   HoldColor?  @relation(fields: [holdColorId], references: [id], onDelete: Restrict)
+  setter      Member      @relation(fields: [setterId], references: [id], onDelete: Restrict)
+  holds       RouteHold[]
+  logs        RouteLog[]
+
+  @@index([orgId])
+  @@index([holdColorId])
+  @@index([setterId])
+  @@map("route")
+}
+
+// A hold of a route, as an ellipse on the route's photo. Coordinates are
+// shares of the photo's width (x) and height (y), from 0 to 1.
+model RouteHold {
+  id       Int      @id @default(autoincrement())
+  routeId  Int
+  // Order in which the setter marked the holds.
+  position Int      @db.SmallInt
+  role     HoldRole
+  cx       Float
+  cy       Float
+  rx       Float
+  ry       Float
+  route    Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@unique([routeId, position])
+  @@map("route_hold")
+}
+
+// One ascent or attempt of a route by a member, logged by that member.
+model RouteLog {
+  id        Int          @id @default(autoincrement())
+  routeId   Int
+  memberId  Int
+  status    AscentStatus
+  climbedOn DateTime     @db.Date
+  createdAt DateTime     @default(now()) @db.Timestamptz
+  route     Route        @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  member    Member       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@index([routeId])
+  @@index([memberId])
+  @@map("route_log")
 }
