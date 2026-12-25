@@ -1,9 +1,14 @@
-import type { CreateRouteLogBody, ListRouteLogsResponse, RouteLogResponse } from "@repo/shared";
+import {
+  climbDateBounds,
+  type CreateRouteLogBody,
+  type ListRouteLogsResponse,
+  type RouteLogResponse,
+} from "@repo/shared";
 import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { Actor } from "./audit.js";
-import { toDbDate, toIsoDate } from "./dates.js";
+import { isoDateIn, toDbDate, toIsoDate } from "./dates.js";
 import { requireDbId, toApiId } from "./ids.js";
 
 const routeLogSelect = {
@@ -44,18 +49,39 @@ export const listRouteLogs = async (db: Db, orgId: number, routeId: string): Pro
   return { items: logs.map(toRouteLogResponse) };
 };
 
-// Logs an ascent or attempt for the member making the request.
+// Logs an ascent or attempt for the member making the request. A flash must
+// be the member's first log on the route, and the climb lies between the day
+// the route was set and today, or the day it was stripped, in the gym's time zone.
 export const createRouteLog = async (
   db: Db,
   actor: Actor,
   routeId: string,
   body: CreateRouteLogBody,
+  now: Date,
+  timeZone: string,
 ): Promise<RouteLogResponse> => {
   if (actor.memberId === null) {
     throw new AppError("FORBIDDEN", 403, "Only a member can log an ascent");
   }
   const memberId = actor.memberId;
-  const id = await requireRoute(db, actor.orgId, routeId);
+  const route = await db.route.findUnique({
+    where: { id: requireDbId(routeId, "Route not found"), orgId: actor.orgId },
+    select: { id: true, setOn: true, strippedAt: true },
+  });
+  if (!route) {
+    throw new AppError("NOT_FOUND", 404, "Route not found");
+  }
+  const id = route.id;
+  const bounds = climbDateBounds(
+    { setOn: toIsoDate(route.setOn), strippedOn: route.strippedAt ? isoDateIn(route.strippedAt, timeZone) : null },
+    isoDateIn(now, timeZone),
+  );
+  if (body.climbedOn < bounds.min || body.climbedOn > bounds.max) {
+    throw new AppError("VALIDATION_ERROR", 400, "The climb must be between the day the route was set and today");
+  }
+  if (body.status === "flash" && (await db.routeLog.count({ where: { routeId: id, memberId } })) > 0) {
+    throw new AppError("VALIDATION_ERROR", 400, "A flash must be the first log on the route");
+  }
   const log = await db.routeLog.create({
     data: { routeId: id, memberId, status: body.status, climbedOn: toDbDate(body.climbedOn) },
     select: routeLogSelect,

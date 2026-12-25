@@ -20,6 +20,7 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { config } from "../config.js";
+import { isoDateIn } from "../services/dates.js";
 import { AppError } from "../errors.js";
 import { setRoutePhoto, readRoutePhoto } from "../services/routePhotos.js";
 import { createRouteLog, deleteRouteLog, listRouteLogs } from "../services/routeLogs.js";
@@ -30,6 +31,7 @@ import {
   listRouteSetters,
   replaceRouteHolds,
   stripRoute,
+  unstripRoute,
   updateRoute,
 } from "../services/routes.js";
 import { actorOf, orgIdOf } from "./actor.js";
@@ -63,6 +65,8 @@ const readPhotoUpload = async (request: FastifyRequest): Promise<Buffer> => {
   }
 };
 
+const gymToday = (): string => isoDateIn(new Date(), config.GYM_TIME_ZONE);
+
 export const routeRoutes: FastifyPluginAsync = async (app) => {
   await app.register(fastifyMultipart, {
     limits: { fileSize: MAX_ROUTE_PHOTO_BYTES, files: 1, fields: 0, parts: 1 },
@@ -94,7 +98,7 @@ export const routeRoutes: FastifyPluginAsync = async (app) => {
       onRequest: app.requireAbility("create", "Route"),
       schema: { body: createRouteBody, response: { 201: routeResponse, ...guardedErrorResponses(400, 404) } },
     },
-    async (request, reply) => reply.status(201).send(await createRoute(app.db, actorOf(request), request.body)),
+    async (request, reply) => reply.status(201).send(await createRoute(app.db, actorOf(request), request.body, gymToday())),
   );
 
   routes.get(
@@ -116,7 +120,7 @@ export const routeRoutes: FastifyPluginAsync = async (app) => {
         response: { 200: routeResponse, ...guardedErrorResponses(400, 404) },
       },
     },
-    async (request) => updateRoute(app.db, actorOf(request), request.params.id, request.body),
+    async (request) => updateRoute(app.db, actorOf(request), request.params.id, request.body, gymToday()),
   );
 
   routes.post(
@@ -126,6 +130,15 @@ export const routeRoutes: FastifyPluginAsync = async (app) => {
       schema: { params: routeParams, response: { 200: routeResponse, ...guardedErrorResponses(404) } },
     },
     async (request) => stripRoute(app.db, actorOf(request), request.params.id, new Date()),
+  );
+
+  routes.post(
+    "/:id/unstrip",
+    {
+      onRequest: app.requireAbility("update", "Route"),
+      schema: { params: routeParams, response: { 200: routeResponse, ...guardedErrorResponses(404) } },
+    },
+    async (request) => unstripRoute(app.db, actorOf(request), request.params.id),
   );
 
   routes.put(
@@ -196,7 +209,7 @@ export const routeRoutes: FastifyPluginAsync = async (app) => {
       },
     },
     async (request, reply) =>
-      reply.status(201).send(await createRouteLog(app.db, actorOf(request), request.params.id, request.body)),
+      reply.status(201).send(await createRouteLog(app.db, actorOf(request), request.params.id, request.body, new Date(), config.GYM_TIME_ZONE)),
   );
 
   routes.delete(

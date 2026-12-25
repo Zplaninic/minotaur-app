@@ -2,6 +2,7 @@ import {
   ascentStatus,
   frenchGrade,
   gradesBetween,
+  holdsProblems,
   type AscentStatus,
   type CreateRouteBody,
   type FrenchGrade,
@@ -11,6 +12,7 @@ import {
   type RouteDetailResponse,
   type RouteHold,
   type RouteResponse,
+  type RouteSort,
   type UpdateRouteBody,
 } from "@repo/shared";
 import { LOGIN_ROLES } from "@repo/shared/auth";
@@ -45,7 +47,7 @@ const routeSelect = (memberId: number | null) =>
     holdColor: { select: holdColorSelect },
     setter: { select: personSelect },
     logs: { where: { memberId: memberId ?? -1 }, select: { status: true } },
-    _count: { select: { holds: true } },
+    holds: { select: { role: true } },
   }) satisfies Prisma.RouteSelect;
 
 type RouteRow = Prisma.RouteGetPayload<{ select: ReturnType<typeof routeSelect> }>;
@@ -64,25 +66,62 @@ const toPerson = (person: { id: number; name: string; surname: string }) => ({
   surname: person.surname,
 });
 
-const toRouteResponse = (route: RouteRow): RouteResponse => ({
-  id: toApiId(route.id),
-  name: route.name,
-  grade: fromDbGrade(route.grade),
-  holdColor: route.holdColor ? toHoldColorResponse(route.holdColor) : null,
-  setter: toPerson(route.setter),
-  setOn: toIsoDate(route.setOn),
-  strippedAt: route.strippedAt?.toISOString() ?? null,
-  photo:
+// How many members flashed or sent each route, by route id.
+const sendCounts = async (db: Db, routeIds: readonly number[]): Promise<Map<number, number>> => {
+  const sends = await db.routeLog.groupBy({
+    by: ["routeId", "memberId"],
+    where: { routeId: { in: [...routeIds] }, status: { in: ["flash", "sent"] } },
+  });
+  const counts = new Map<number, number>();
+  for (const send of sends) {
+    counts.set(send.routeId, (counts.get(send.routeId) ?? 0) + 1);
+  }
+  return counts;
+};
+
+const toRouteResponse = (route: RouteRow, sendCount: number): RouteResponse => {
+  const photo =
     route.photoFile && route.photoWidth && route.photoHeight
       ? { version: route.photoFile, width: route.photoWidth, height: route.photoHeight }
-      : null,
-  holdCount: route._count.holds,
-  myBestStatus: bestStatus(route.logs),
-  createdAt: route.createdAt.toISOString(),
-  updatedAt: route.updatedAt.toISOString(),
-});
+      : null;
+  return {
+    id: toApiId(route.id),
+    name: route.name,
+    grade: fromDbGrade(route.grade),
+    holdColor: route.holdColor ? toHoldColorResponse(route.holdColor) : null,
+    setter: toPerson(route.setter),
+    setOn: toIsoDate(route.setOn),
+    strippedAt: route.strippedAt?.toISOString() ?? null,
+    photo,
+    holdCount: route.holds.length,
+    sendCount,
+    setupProblems: photo ? holdsProblems(route.holds) : ["noPhoto"],
+    myBestStatus: bestStatus(route.logs),
+    createdAt: route.createdAt.toISOString(),
+    updatedAt: route.updatedAt.toISOString(),
+  };
+};
 
 const routeNotFound = (): AppError => new AppError("NOT_FOUND", 404, "Route not found");
+
+// Postgres sorts the grade enum from easiest to hardest. Ties go newest first.
+const routeOrder = (sort: RouteSort): Prisma.RouteOrderByWithRelationInput[] => {
+  const newest: Prisma.RouteOrderByWithRelationInput[] = [{ setOn: "desc" }, { id: "desc" }];
+  if (sort === "gradeAsc") {
+    return [{ grade: "asc" }, ...newest];
+  }
+  if (sort === "gradeDesc") {
+    return [{ grade: "desc" }, ...newest];
+  }
+  return newest;
+};
+
+// today is the gym's calendar day, YYYY-MM-DD.
+const requireSetByToday = (body: CreateRouteBody, today: string): void => {
+  if (body.setOn > today) {
+    throw new AppError("VALIDATION_ERROR", 400, "A route cannot be set after today");
+  }
+};
 
 export const listRoutes = async (db: Db, actor: Actor, query: ListRoutesQuery): Promise<ListRoutesResponse> => {
   // An id that cannot exist matches no route.
@@ -98,9 +137,10 @@ export const listRoutes = async (db: Db, actor: Actor, query: ListRoutesQuery): 
       ...(query.setFrom ? { setOn: { gte: toDbDate(query.setFrom) } } : {}),
     },
     select: routeSelect(actor.memberId),
-    orderBy: [{ setOn: "desc" }, { id: "desc" }],
+    orderBy: routeOrder(query.sort ?? "newest"),
   });
-  return { items: routes.map(toRouteResponse) };
+  const counts = await sendCounts(db, routes.map((route) => route.id));
+  return { items: routes.map((route) => toRouteResponse(route, counts.get(route.id) ?? 0)) };
 };
 
 export const getRoute = async (db: Db, actor: Actor, routeId: string): Promise<RouteDetailResponse> => {
@@ -111,7 +151,8 @@ export const getRoute = async (db: Db, actor: Actor, routeId: string): Promise<R
   if (!route) {
     throw routeNotFound();
   }
-  return { ...toRouteResponse(route), holds: route.holds };
+  const counts = await sendCounts(db, [route.id]);
+  return { ...toRouteResponse(route, counts.get(route.id) ?? 0), holds: route.holds };
 };
 
 // Members who can log in: they set routes.
@@ -159,10 +200,12 @@ const readRoute = async (db: Db, actor: Actor, id: number): Promise<RouteRespons
   if (!route) {
     throw routeNotFound();
   }
-  return toRouteResponse(route);
+  const counts = await sendCounts(db, [route.id]);
+  return toRouteResponse(route, counts.get(route.id) ?? 0);
 };
 
-export const createRoute = async (db: Db, actor: Actor, body: CreateRouteBody): Promise<RouteResponse> => {
+export const createRoute = async (db: Db, actor: Actor, body: CreateRouteBody, today: string): Promise<RouteResponse> => {
+  requireSetByToday(body, today);
   const id = await db.$transaction(async (tx) => {
     const references = await resolveReferences(tx, actor.orgId, body);
     const route = await tx.route.create({
@@ -175,7 +218,14 @@ export const createRoute = async (db: Db, actor: Actor, body: CreateRouteBody): 
 };
 
 // Replaces the route's details. Its photo, holds and logs stay.
-export const updateRoute = async (db: Db, actor: Actor, routeId: string, body: UpdateRouteBody): Promise<RouteResponse> => {
+export const updateRoute = async (
+  db: Db,
+  actor: Actor,
+  routeId: string,
+  body: UpdateRouteBody,
+  today: string,
+): Promise<RouteResponse> => {
+  requireSetByToday(body, today);
   const id = requireDbId(routeId, "Route not found");
   await db.$transaction(async (tx) => {
     const existing = await tx.route.findUnique({ where: { id, orgId: actor.orgId }, select: { id: true } });
@@ -192,6 +242,13 @@ export const updateRoute = async (db: Db, actor: Actor, routeId: string, body: U
 export const stripRoute = async (db: Db, actor: Actor, routeId: string, now: Date): Promise<RouteResponse> => {
   const id = requireDbId(routeId, "Route not found");
   await db.route.updateMany({ where: { id, orgId: actor.orgId, strippedAt: null }, data: { strippedAt: now } });
+  return readRoute(db, actor, id);
+};
+
+// Puts a stripped route back on the wall.
+export const unstripRoute = async (db: Db, actor: Actor, routeId: string): Promise<RouteResponse> => {
+  const id = requireDbId(routeId, "Route not found");
+  await db.route.updateMany({ where: { id, orgId: actor.orgId }, data: { strippedAt: null } });
   return readRoute(db, actor, id);
 };
 

@@ -113,6 +113,21 @@ describe("routes", () => {
     expect(routeResponse.parse(stripped.json()).strippedAt).not.toBeNull();
     const onWall = await app.inject({ method: "GET", url: "/routes", headers: admin });
     expect(listRoutesResponse.parse(onWall.json()).items).toEqual([]);
+
+    const unstripped = await app.inject({ method: "POST", url: `/routes/${id}/unstrip`, headers: trainer });
+    expect(routeResponse.parse(unstripped.json()).strippedAt).toBeNull();
+  });
+
+  it("answers NOT_FOUND when putting back an unknown route", async () => {
+    expectError(await app.inject({ method: "POST", url: "/routes/999999/unstrip", headers: trainer }), 404, "NOT_FOUND");
+  });
+
+  it("sorts by grade and rejects an unknown sort", async () => {
+    await app.inject({ method: "POST", url: "/routes", payload: { ...routeBody(), grade: "7a" }, headers: trainer });
+    await app.inject({ method: "POST", url: "/routes", payload: { ...routeBody(), grade: "4" }, headers: trainer });
+    const sorted = await app.inject({ method: "GET", url: "/routes?sort=gradeAsc", headers: admin });
+    expect(listRoutesResponse.parse(sorted.json()).items.map((route) => route.grade)).toEqual(["4", "7a"]);
+    expectError(await app.inject({ method: "GET", url: "/routes?sort=rating", headers: admin }), 400, "VALIDATION_ERROR");
   });
 
   it("rejects a grade not on the French scale", async () => {
