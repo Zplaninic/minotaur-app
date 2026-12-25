@@ -35,6 +35,13 @@ export const auditAction = z.enum([
   "enrollment_child_accepted",
   "enrollment_child_rejected",
   "enrollment_child_reopened",
+  "user_created",
+  "user_role_changed",
+  "user_member_linked",
+  "user_member_unlinked",
+  "user_archived",
+  "user_password_set",
+  "org_join_code_reset",
 ]);
 export type AuditAction = z.infer<typeof auditAction>;
 

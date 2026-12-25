@@ -21,6 +21,7 @@ export const resetDb = async (db: Db): Promise<void> => {
     db.group.deleteMany(),
     db.session.deleteMany(),
     db.login.deleteMany(),
+    db.user.deleteMany(),
     db.memberGuardian.deleteMany(),
     db.member.deleteMany(),
     db.guardian.deleteMany(),
