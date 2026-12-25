@@ -1,6 +1,7 @@
 export * from "./attendance.js";
 export * from "./auditEvent.js";
 export * from "./auth.js";
+export * from "./climber.js";
 export * from "./common.js";
 export * from "./dashboard.js";
 export * from "./enrollmentRequest.js";
@@ -16,3 +17,4 @@ export * from "./person.js";
 export * from "./route.js";
 export * from "./subscription.js";
 export * from "./team.js";
+export * from "./user.js";

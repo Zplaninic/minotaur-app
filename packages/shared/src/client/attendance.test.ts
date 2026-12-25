@@ -120,12 +120,12 @@ describe("format", () => {
 describe("monthRosterCandidates", () => {
   it("lists group members first, then other members who may train, skipping the roster", () => {
     const everyone = [
-      { id: "3", role: "member" as const },
-      { id: "4", role: "child" as const },
-      { id: "5", role: "child" as const },
-      { id: "6", role: "member" as const },
-      { id: "7", role: "trainer" as const },
-      { id: "8", role: "admin" as const },
+      { id: "3", user: null },
+      { id: "4", user: null },
+      { id: "5", user: null },
+      { id: "6", user: { id: "16", role: "climber" as const } },
+      { id: "7", user: { id: "17", role: "trainer" as const } },
+      { id: "8", user: { id: "18", role: "admin" as const } },
     ];
     const group = [{ id: "4" }, { id: "5" }, { id: "6" }];
     expect(

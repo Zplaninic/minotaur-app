@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGroupBody, groupResponse, isGroupMemberRole, listGroupMembersResponse } from "./group.js";
-import { memberRole } from "./member.js";
+import { canTrainInGroups, createGroupBody, groupResponse, listGroupMembersResponse } from "./group.js";
 
 const validBody = { ownerId: "1", days: ["monday", "wednesday"], from: "17:00", to: "18:30" };
 
@@ -59,9 +58,12 @@ describe("groupResponse", () => {
   });
 });
 
-describe("isGroupMemberRole", () => {
-  it("allows children and members only", () => {
-    expect(memberRole.options.filter(isGroupMemberRole)).toEqual(["child", "member"]);
+describe("canTrainInGroups", () => {
+  it("allows members without an account and climbers, not the team", () => {
+    expect(canTrainInGroups({ user: null })).toBe(true);
+    expect(canTrainInGroups({ user: { role: "climber" } })).toBe(true);
+    expect(canTrainInGroups({ user: { role: "trainer" } })).toBe(false);
+    expect(canTrainInGroups({ user: { role: "admin" } })).toBe(false);
   });
 });
 

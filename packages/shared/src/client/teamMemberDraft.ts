@@ -1,8 +1,8 @@
 import {
   addTeamMemberBody,
-  setTeamMemberPasswordBody,
+  setUserPasswordBody,
   type AddTeamMemberBody,
-  type SetTeamMemberPasswordBody,
+  type SetUserPasswordBody,
   type TeamRole,
 } from "../types/team.js";
 
@@ -65,9 +65,10 @@ export const validateTeamMemberDraft = (draft: TeamMemberDraft): TeamMemberDraft
   return { ok: false, errors };
 };
 
-export type TeamPasswordValidation = { ok: true; body: SetTeamMemberPasswordBody } | { ok: false; error: "password" };
+export type UserPasswordValidation = { ok: true; body: SetUserPasswordBody } | { ok: false; error: "password" };
 
-export const validateTeamPassword = (password: string): TeamPasswordValidation => {
-  const result = setTeamMemberPasswordBody.safeParse({ password });
+// A password an admin sets for a team member or a climber.
+export const validateUserPassword = (password: string): UserPasswordValidation => {
+  const result = setUserPasswordBody.safeParse({ password });
   return result.success ? { ok: true, body: result.data } : { ok: false, error: "password" };
 };

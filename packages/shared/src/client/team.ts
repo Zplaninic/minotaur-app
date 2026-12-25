@@ -1,30 +1,46 @@
 import { z } from "zod";
+import { GROUP_OWNER_ROLE } from "../types/group.js";
 import {
   listTeamResponse,
   teamMemberResponse,
   type AddTeamMemberBody,
-  type SetTeamMemberPasswordBody,
+  type ListTeamResponse,
+  type SetUserPasswordBody,
   type TeamMemberResponse,
   type UpdateTeamMemberBody,
 } from "../types/team.js";
 import type { ApiClient } from "./apiClient.js";
+import { climberKeys } from "./climbers.js";
 import { groupKeys } from "./groups.js";
 import { memberKeys } from "./members.js";
 
 export const teamKeys = {
   all: ["team"] as const,
   list: () => [...teamKeys.all, "list"] as const,
+  trainers: () => [...teamKeys.all, "trainers"] as const,
+};
+
+export const fetchTeam = (api: ApiClient): Promise<ListTeamResponse> => api.fetch("/team", listTeamResponse);
+
+// The users who can own a group.
+export const fetchTrainers = async (api: ApiClient): Promise<ListTeamResponse> => {
+  const team = await fetchTeam(api);
+  return { items: team.items.filter((member) => member.role === GROUP_OWNER_ROLE) };
 };
 
 // Query options for TanStack Query: useQuery(teamQueries.list(api)).
 export const teamQueries = {
   list: (api: ApiClient) => ({
     queryKey: teamKeys.list(),
-    queryFn: () => api.fetch("/team", listTeamResponse),
+    queryFn: () => fetchTeam(api),
+  }),
+  trainers: (api: ApiClient) => ({
+    queryKey: teamKeys.trainers(),
+    queryFn: () => fetchTrainers(api),
   }),
 };
 
-const memberPath = (memberId: string): string => `/team/${encodeURIComponent(memberId)}`;
+const userPath = (userId: string): string => `/team/${encodeURIComponent(userId)}`;
 
 const json = (method: string, body: unknown): RequestInit => ({
   method,
@@ -37,21 +53,18 @@ export const addTeamMember = (api: ApiClient, body: AddTeamMemberBody): Promise<
 
 export const updateTeamMember = (
   api: ApiClient,
-  memberId: string,
+  userId: string,
   body: UpdateTeamMemberBody,
-): Promise<TeamMemberResponse> => api.fetch(memberPath(memberId), teamMemberResponse, json("PATCH", body));
+): Promise<TeamMemberResponse> => api.fetch(userPath(userId), teamMemberResponse, json("PATCH", body));
 
 // The server answers 204 with no body.
-export const setTeamMemberPassword = (
-  api: ApiClient,
-  memberId: string,
-  body: SetTeamMemberPasswordBody,
-): Promise<undefined> => api.fetch(`${memberPath(memberId)}/password`, z.undefined(), json("PUT", body));
+export const setTeamMemberPassword = (api: ApiClient, userId: string, body: SetUserPasswordBody): Promise<undefined> =>
+  api.fetch(`${userPath(userId)}/password`, z.undefined(), json("PUT", body));
 
-// The server answers 204 with no body.
-export const removeTeamMember = (api: ApiClient, memberId: string): Promise<undefined> =>
-  api.fetch(memberPath(memberId), z.undefined(), { method: "DELETE" });
+// The user stays as a climber. The server answers 204 with no body.
+export const removeTeamMember = (api: ApiClient, userId: string): Promise<undefined> =>
+  api.fetch(userPath(userId), z.undefined(), { method: "DELETE" });
 
-// A role change shows in the members list and the trainer pickers, and a
-// member who joins the team leaves their groups.
-export const keysToInvalidateAfterTeamChange = [teamKeys.all, memberKeys.all, groupKeys.all] as const;
+// A role change shows in the members list and the trainer pickers, a member
+// who joins the team leaves their groups, and climbers join or leave the team.
+export const keysToInvalidateAfterTeamChange = [teamKeys.all, memberKeys.all, groupKeys.all, climberKeys.all] as const;

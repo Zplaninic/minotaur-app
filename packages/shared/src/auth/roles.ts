@@ -1,8 +1,7 @@
-import type { MemberRole } from "../types/member.js";
+import type { UserRole } from "../types/user.js";
 
-// Roles that may log in. The partial unique index on member.email in
-// schema.prisma lists the same roles; change both together.
-export const LOGIN_ROLES = ["trainer", "admin"] as const satisfies readonly MemberRole[];
-export type LoginRole = (typeof LOGIN_ROLES)[number];
+// The roles of the team, the staff who run the club in the app.
+export const STAFF_ROLES = ["trainer", "admin"] as const satisfies readonly UserRole[];
+export type StaffRole = (typeof STAFF_ROLES)[number];
 
-export const isLoginRole = (role: MemberRole): role is LoginRole => (LOGIN_ROLES as readonly MemberRole[]).includes(role);
+export const isStaffRole = (role: UserRole): role is StaffRole => (STAFF_ROLES as readonly UserRole[]).includes(role);

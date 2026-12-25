@@ -1,20 +1,19 @@
 import { z } from "zod";
 import { id } from "./common.js";
-import { memberResponse, type MemberRole } from "./member.js";
+import { memberResponse } from "./member.js";
+import type { UserRole } from "./user.js";
 
 // In week order. Mirrored by the Postgres enum weekday.
 export const weekday = z.enum(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]);
 export type Weekday = z.infer<typeof weekday>;
 
 // The role a group's owner must have.
-export const GROUP_OWNER_ROLE = "trainer";
+export const GROUP_OWNER_ROLE = "trainer" satisfies UserRole;
 
-// The roles a member needs to be added to a group.
-export const GROUP_MEMBER_ROLES = ["child", "member"] as const satisfies readonly MemberRole[];
-export type GroupMemberRole = (typeof GROUP_MEMBER_ROLES)[number];
-
-export const isGroupMemberRole = (role: MemberRole): role is GroupMemberRole =>
-  GROUP_MEMBER_ROLES.some((allowed) => allowed === role);
+// Whether a member may train in groups: everyone but the team. Members
+// without an account and climbers may.
+export const canTrainInGroups = (member: { user: { role: UserRole } | null }): boolean =>
+  member.user === null || member.user.role === "climber";
 
 // Wall-clock time at the gym, 24-hour HH:mm. Not tied to a date or a time zone.
 export const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -57,6 +56,7 @@ export type CreateGroupBody = z.infer<typeof createGroupBody>;
 export const updateGroupBody = createGroupBody;
 export type UpdateGroupBody = z.infer<typeof updateGroupBody>;
 
+// id is the owner's user id.
 export const groupOwnerResponse = z.object({
   id,
   name: z.string(),

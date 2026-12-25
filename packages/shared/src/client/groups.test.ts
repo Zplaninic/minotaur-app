@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { MemberResponse, MemberRole } from "../types/member.js";
+import type { MemberResponse } from "../types/member.js";
+import type { UserRole } from "../types/user.js";
 import type { ApiClient } from "./apiClient.js";
 import {
   archiveGroup,
@@ -10,17 +11,17 @@ import {
   updateGroup,
 } from "./groups.js";
 
-const member = (id: string, role: MemberRole): MemberResponse => ({
+const member = (id: string, role: UserRole | null = null): MemberResponse => ({
   id,
   orgId: "1",
   name: "Ana",
   surname: "Horvat",
   birthday: "2014-03-12",
-  role,
   taxNumber: null,
   email: null,
   phone: null,
   guardians: [],
+  user: role === null ? null : { id: `u${id}`, role },
   isNew: false,
   createdAt: "2026-11-15T17:00:22.251Z",
 });
@@ -34,10 +35,10 @@ describe("groupKeys", () => {
 });
 
 describe("groupMemberCandidates", () => {
-  it("keeps children and members who are not in the group yet", () => {
-    const members = [member("1", "child"), member("2", "member"), member("3", "trainer"), member("4", "admin")];
-    const current = [member("2", "member")];
-    expect(groupMemberCandidates(members, current).map((candidate) => candidate.id)).toEqual(["1"]);
+  it("keeps members off the team who are not in the group yet", () => {
+    const members = [member("1"), member("2"), member("3", "trainer"), member("4", "admin"), member("5", "climber")];
+    const current = [member("2")];
+    expect(groupMemberCandidates(members, current).map((candidate) => candidate.id)).toEqual(["1", "5"]);
   });
 });
 

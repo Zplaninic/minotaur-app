@@ -8,7 +8,6 @@ import {
   type MemberResponse,
   type UpdateMemberBody,
 } from "../types/member.js";
-import { GROUP_OWNER_ROLE } from "../types/group.js";
 import type { ApiClient } from "./apiClient.js";
 import { attendanceKeys } from "./attendance.js";
 import { groupKeys } from "./groups.js";
@@ -19,7 +18,6 @@ export const memberKeys = {
   list: (query: MembersPageQuery) => [...memberKeys.all, "list", query] as const,
   pages: (pageSize: number, unpaid = false, search = "") =>
     [...memberKeys.all, "pages", pageSize, unpaid, search.trim()] as const,
-  trainers: () => [...memberKeys.all, "trainers"] as const,
   everyone: () => [...memberKeys.all, "everyone"] as const,
   detail: (memberId: string) => [...memberKeys.all, "detail", memberId] as const,
 };
@@ -72,11 +70,6 @@ export const memberQueries = {
   everyone: (api: ApiClient) => ({
     queryKey: memberKeys.everyone(),
     queryFn: () => fetchAllMembers(api),
-  }),
-  // The members who can own a group. One page: a club has few trainers.
-  trainers: (api: ApiClient) => ({
-    queryKey: memberKeys.trainers(),
-    queryFn: () => api.fetch(`/members?role=${GROUP_OWNER_ROLE}&page=1&pageSize=${MAX_PAGE_SIZE}`, listMembersResponse),
   }),
 };
 

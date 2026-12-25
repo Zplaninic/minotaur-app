@@ -54,6 +54,7 @@ export type AuditSubscription = z.infer<typeof auditSubscription>;
 // A changed value that points at another record, resolved to its current name.
 export const auditRef = z.discriminatedUnion("kind", [
   auditPerson.extend({ kind: z.literal("member") }),
+  auditPerson.extend({ kind: z.literal("user") }),
   auditSubscription.extend({ kind: z.literal("subscription") }),
 ]);
 export type AuditRef = z.infer<typeof auditRef>;
@@ -81,9 +82,11 @@ export const auditEventResponse = z.object({
   id,
   action: auditAction,
   createdAt: z.iso.datetime(),
-  // Who did it; null for the system (backend commands).
+  // The user who did it; null for the system (backend commands).
   actor: auditPerson.nullable(),
   member: auditPerson.nullable(),
+  // The account the event is about, for account events.
+  user: auditPerson.nullable(),
   group: auditGroup.nullable(),
   subscription: auditSubscription.nullable(),
   // The enrollment request, while it still exists.

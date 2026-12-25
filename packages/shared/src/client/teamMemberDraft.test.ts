@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyTeamMemberDraft, validateTeamMemberDraft, validateTeamPassword } from "./teamMemberDraft.js";
+import { emptyTeamMemberDraft, validateTeamMemberDraft, validateUserPassword } from "./teamMemberDraft.js";
 
 const password = "a long enough password";
 
@@ -33,9 +33,9 @@ describe("validateTeamMemberDraft", () => {
   });
 });
 
-describe("validateTeamPassword", () => {
+describe("validateUserPassword", () => {
   it("applies the rules for a new password", () => {
-    expect(validateTeamPassword(password)).toEqual({ ok: true, body: { password } });
-    expect(validateTeamPassword("short")).toEqual({ ok: false, error: "password" });
+    expect(validateUserPassword(password)).toEqual({ ok: true, body: { password } });
+    expect(validateUserPassword("short")).toEqual({ ok: false, error: "password" });
   });
 });

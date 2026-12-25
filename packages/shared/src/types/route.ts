@@ -92,6 +92,7 @@ export const routePhotoResponse = z.object({
 });
 export type RoutePhotoResponse = z.infer<typeof routePhotoResponse>;
 
+// A setter or a climber who logged the route; id is the user's id.
 export const routePersonResponse = z.object({
   id,
   name: z.string(),
@@ -189,7 +190,7 @@ export type CreateRouteLogBody = z.infer<typeof createRouteLogBody>;
 
 export const routeLogResponse = z.object({
   id,
-  member: routePersonResponse,
+  user: routePersonResponse,
   status: ascentStatus,
   climbedOn: z.iso.date(),
   createdAt: z.iso.datetime(),
