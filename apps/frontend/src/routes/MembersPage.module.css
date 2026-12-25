@@ -17,10 +17,6 @@
   gap: var(--space-3);
 }
 
-.header h1 {
-  font-size: var(--text-3xl);
-}
-
 .filters {
   display: flex;
   flex-wrap: wrap;

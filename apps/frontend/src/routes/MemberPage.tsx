@@ -51,7 +51,7 @@ export const MemberPage = () => {
       {member.isSuccess ? (
         <>
           <div className={styles.header}>
-            <h1 className={styles.title}>
+            <h1>
               {formatPersonName(member.data)}
               {member.data.user?.role === "trainer" ? <span className={styles.label}>{t("members.trainerLabel")}</span> : null}
             </h1>

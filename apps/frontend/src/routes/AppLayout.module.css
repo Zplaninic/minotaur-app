@@ -1,14 +1,17 @@
 .header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   background-color: var(--color-beige-10);
   box-shadow: var(--shadow-raised);
   color: var(--color-green-dark);
 }
 
-.nav {
+.bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-4);
   max-width: var(--width-page);
   margin: 0 auto;
   padding: var(--space-2) var(--space-4);
@@ -17,8 +20,93 @@
 .brand {
   display: inline-flex;
   align-items: center;
-  margin-right: var(--space-4);
   border-radius: var(--radius-md);
+}
+
+/* Phone: a menu button; the links open in a panel below. */
+.menuButton {
+  margin-left: auto;
+  min-height: var(--space-12);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--color-green-dark);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-green-dark);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.menuButton[aria-expanded="true"] {
+  background-color: var(--color-green-dark);
+  color: var(--color-beige-10);
+}
+
+.nav {
+  display: none;
+  flex-basis: 100%;
+  gap: var(--space-4);
+  padding-block: var(--space-2) var(--space-4);
+}
+
+.nav[data-open="true"] {
+  display: grid;
+}
+
+.links {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-green-dark-10);
+}
+
+
+/* Wide enough for every link in one row: no menu button. Narrower screens,
+   tablets included, keep the menu rather than wrap the links into rows. */
+@media (min-width: 70rem) {
+  .header {
+    position: static;
+  }
+
+  .bar {
+    flex-wrap: nowrap;
+  }
+
+  .menuButton {
+    display: none;
+  }
+
+  .nav,
+  .nav[data-open="true"] {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  .account {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    padding: 0;
+    border: none;
+  }
 }
 
 .link {
@@ -41,6 +129,15 @@
   color: var(--color-beige-10);
 }
 
+/* The user's name, kept short so the row stays one line. */
+.accountLink {
+  max-width: calc(var(--space-16) * 3);
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .main {
   display: grid;
   gap: var(--space-6);
@@ -52,21 +149,11 @@
 /* A page marked data-layout="wide" gets a third more room, for wide tables.
    The navigation widens with it so both stay aligned. */
 .main:has(> [data-layout="wide"]),
-.header:has(+ .main > [data-layout="wide"]) .nav {
+.header:has(+ .main > [data-layout="wide"]) .bar {
   max-width: calc(var(--width-page) * 4 / 3);
 }
 
-.account {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  margin-left: auto;
-}
 
-.name {
-  font-size: var(--text-sm);
-}
 
 .logout {
   min-height: var(--space-12);

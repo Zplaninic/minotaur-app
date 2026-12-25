@@ -98,7 +98,7 @@ describe("signup", () => {
     );
     const nav = screen.getByRole("navigation", { name: t("nav.label") });
     expect(screen.getByRole("link", { name: t("nav.routes") })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: t("nav.account") })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: t("nav.accountOf", { name: "Ana Horvat" }) })).toBeInTheDocument();
     for (const key of ["nav.members", "nav.groups", "nav.settings"] as const) {
       expect(nav).not.toHaveTextContent(t(key));
     }

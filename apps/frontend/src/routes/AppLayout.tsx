@@ -1,5 +1,6 @@
 import { toErrorCode } from "@repo/shared/client";
 import { Link, Navigate, Outlet, useLocation } from "@tanstack/react-router";
+import { useEffect, useId, useRef, useState } from "react";
 import { useAbility, useLogout, useMe } from "../api/auth";
 import { Button } from "../components/Button";
 import { Logo } from "../components/Logo";
@@ -15,6 +16,30 @@ export const AppLayout = () => {
   const ability = useAbility();
   const logout = useLogout();
   const location = useLocation();
+  const navId = useId();
+  const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLElement>(null);
+
+  // Opening the menu moves focus to its first link; Escape closes it and
+  // returns focus to the button.
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    nav.current?.querySelector("a")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  // Picking a link closes the menu.
+  const close = () => setOpen(false);
 
   if (me.isPending) {
     return (
@@ -41,64 +66,77 @@ export const AppLayout = () => {
     return location.pathname === "/login" ? null : <Navigate to="/login" search={{ redirect: location.href }} replace />;
   }
 
+  const fullName = `${me.data.name} ${me.data.surname}`;
+  const links = [
+    { to: "/members", label: t("nav.members"), show: ability.can("read", "Member") },
+    { to: "/groups", label: t("nav.groups"), show: ability.can("read", "Group") },
+    { to: "/routes", label: t("nav.routes"), show: ability.can("read", "Route") },
+    { to: "/subscriptions", label: t("nav.subscriptions"), show: ability.can("read", "Subscription") },
+    { to: "/enrollments", label: t("nav.enrollments"), show: ability.can("read", "EnrollmentRequest") },
+    { to: "/activity", label: t("nav.activity"), show: ability.can("read", "AuditEvent") },
+    { to: "/settings", label: t("nav.settings"), show: ability.can("read", "Team") },
+  ] as const;
   return (
     <>
       <TopProgress />
       <header className={styles.header}>
-        <nav className={styles.nav} aria-label={t("nav.label")}>
+        <div className={styles.bar}>
           <Link to="/" className={styles.brand}>
             <Logo variant="app" alt={t("app.name")} compact />
           </Link>
-          {ability.can("read", "Member") ? (
-            <Link to="/members" className={styles.link} activeProps={{ "aria-current": "page" }}>
-              {t("nav.members")}
-            </Link>
-          ) : null}
-          {ability.can("read", "Group") ? (
-            <Link to="/groups" className={styles.link} activeProps={{ "aria-current": "page" }}>
-              {t("nav.groups")}
-            </Link>
-          ) : null}
-          {ability.can("read", "Route") ? (
-            <Link to="/routes" className={styles.link} activeProps={{ "aria-current": "page" }}>
-              {t("nav.routes")}
-            </Link>
-          ) : null}
-          {ability.can("read", "Subscription") ? (
-            <Link to="/subscriptions" className={styles.link} activeProps={{ "aria-current": "page" }}>
-              {t("nav.subscriptions")}
-            </Link>
-          ) : null}
-          {ability.can("read", "EnrollmentRequest") ? (
-            <Link to="/enrollments" className={styles.link} activeProps={{ "aria-current": "page" }}>
-              {t("nav.enrollments")}
-            </Link>
-          ) : null}
-          {ability.can("read", "AuditEvent") ? (
-            <Link to="/activity" className={styles.link} activeProps={{ "aria-current": "page" }}>
-              {t("nav.activity")}
-            </Link>
-          ) : null}
-          {ability.can("read", "Team") ? (
-            <Link to="/settings" className={styles.link} activeProps={{ "aria-current": "page" }}>
-              {t("nav.settings")}
-            </Link>
-          ) : null}
-          <div className={styles.account}>
-            <span className={styles.name}>{t("nav.loggedInAs", { name: `${me.data.name} ${me.data.surname}` })}</span>
-            <Link to="/account" className={styles.link} activeProps={{ "aria-current": "page" }}>
-              {t("nav.account")}
-            </Link>
-            <button
-              type="button"
-              className={styles.logout}
-              onClick={() => logout.mutate()}
-              disabled={logout.isPending}
-            >
-              {t("nav.logout")}
-            </button>
-          </div>
-        </nav>
+          <button
+            ref={menuButton}
+            type="button"
+            className={styles.menuButton}
+            aria-expanded={open}
+            aria-controls={navId}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? t("nav.closeMenu") : t("nav.menu")}
+          </button>
+          <nav
+            id={navId}
+            ref={nav}
+            className={styles.nav}
+            data-open={open}
+            aria-label={t("nav.label")}
+          >
+            <div className={styles.links}>
+              {links
+                .filter((link) => link.show)
+                .map((link) => (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    className={styles.link}
+                    activeProps={{ "aria-current": "page" }}
+                    onClick={close}
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+            </div>
+            <div className={styles.account}>
+              <Link
+                to="/account"
+                className={[styles.link, styles.accountLink].join(" ")}
+                activeProps={{ "aria-current": "page" }}
+                aria-label={t("nav.accountOf", { name: fullName })}
+                onClick={close}
+              >
+                {fullName}
+              </Link>
+              <button
+                type="button"
+                className={styles.logout}
+                onClick={() => logout.mutate()}
+                disabled={logout.isPending}
+              >
+                {t("nav.logout")}
+              </button>
+            </div>
+          </nav>
+        </div>
       </header>
       <main className={styles.main}>
         <Outlet />

@@ -3,10 +3,6 @@
   gap: var(--space-6);
 }
 
-.page h1 {
-  font-size: var(--text-3xl);
-}
-
 /* The section list sits beside the content, and above it when the page gets
    too narrow for both. */
 .layout {
@@ -23,6 +19,23 @@
   flex: 1 1 12rem;
   grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
   gap: var(--space-2);
+}
+
+/* Phone: the section links make one row that scrolls sideways. */
+@media (width < 48rem) {
+  .sections {
+    display: flex;
+    flex-basis: 100%;
+    margin-inline: calc(-1 * var(--space-1));
+    padding: var(--space-1);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .section {
+    flex: none;
+    white-space: nowrap;
+  }
 }
 
 .content {

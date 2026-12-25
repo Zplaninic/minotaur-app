@@ -11,10 +11,6 @@
   gap: var(--space-4);
 }
 
-.header h1 {
-  font-size: var(--text-3xl);
-}
-
 .states {
   display: flex;
   flex-wrap: wrap;

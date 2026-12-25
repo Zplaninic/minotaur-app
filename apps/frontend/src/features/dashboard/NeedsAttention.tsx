@@ -1,5 +1,6 @@
 import type { DashboardResponse, OverduePaymentsResponse, SubscriptionSummaryResponse } from "@repo/shared";
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useAbility } from "../../api/auth";
 import { useDashboard } from "../../api/dashboard";
 import { useOverduePayments, useSubscriptionSummary } from "../../api/subscriptions";
@@ -9,6 +10,9 @@ import styles from "./Dashboard.module.css";
 import { SectionError } from "./SectionError";
 import { LoadingState } from "../../components/LoadingState";
 
+// Enough names to act on at a glance; the rest open on request.
+const NAMES_SHOWN = 12;
+
 type Money = { summary: SubscriptionSummaryResponse; overdue: OverduePaymentsResponse } | undefined;
 
 const Items = ({ dashboard, money }: { dashboard: DashboardResponse; money: Money }) => {
@@ -16,6 +20,8 @@ const Items = ({ dashboard, money }: { dashboard: DashboardResponse; money: Mone
   const unpaid = money?.summary.unpaid ?? 0;
   const overdue = money?.overdue.items.length ?? 0;
   const { withoutSubscription, month } = dashboard;
+  const [showAll, setShowAll] = useState(false);
+  const names = showAll ? withoutSubscription : withoutSubscription.slice(0, NAMES_SHOWN);
 
   if (unpaid === 0 && overdue === 0 && withoutSubscription.length === 0) {
     return <p>{t("dashboard.attention.allGood")}</p>;
@@ -48,7 +54,7 @@ const Items = ({ dashboard, money }: { dashboard: DashboardResponse; money: Mone
             })}
           </span>
           <ul className={styles.names} aria-labelledby="no-subscription-title">
-            {withoutSubscription.map((member) => (
+            {names.map((member) => (
               <li key={member.id}>
                 {/* The subscription is set on a group's attendance sheet; the first group is enough. */}
                 <Link
@@ -61,6 +67,13 @@ const Items = ({ dashboard, money }: { dashboard: DashboardResponse; money: Mone
               </li>
             ))}
           </ul>
+          {withoutSubscription.length > NAMES_SHOWN ? (
+            <button type="button" className={styles.more} onClick={() => setShowAll(!showAll)}>
+              {showAll
+                ? t("dashboard.attention.showFewer")
+                : t("dashboard.attention.showAll", { count: formatNumber(withoutSubscription.length) })}
+            </button>
+          ) : null}
         </li>
       ) : null}
     </ul>

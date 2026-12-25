@@ -63,7 +63,7 @@ export const GroupPage = () => {
       {group.isSuccess ? (
         <>
           <div className={styles.header}>
-            <h1 className={styles.title}>{groupName(group.data, t)}</h1>
+            <h1>{groupName(group.data, t)}</h1>
             <div className={styles.headerActions}>
               {ability.can("update", "Group") ? (
                 <Button variant="secondary" onClick={() => setEditing(true)}>

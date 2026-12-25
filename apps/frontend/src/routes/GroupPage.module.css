@@ -9,13 +9,9 @@
   text-underline-offset: var(--space-1);
 }
 
-.title {
-  font-size: var(--text-3xl);
-}
-
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   gap: var(--space-4);
   margin: 0;
   padding: var(--space-6);

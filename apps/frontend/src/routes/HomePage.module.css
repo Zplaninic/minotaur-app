@@ -1,10 +1,11 @@
-/* The logo files are made for light backgrounds; green-light is one of them. */
-.hero {
+.greeting {
   display: grid;
-  place-items: center;
-  padding: var(--space-12) var(--space-6);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-green-light-30);
+  gap: var(--space-2);
+}
+
+/* Weekdays and months come lowercase in Croatian; the line starts with a capital. */
+.date::first-letter {
+  text-transform: uppercase;
 }
 
 .page {

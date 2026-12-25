@@ -85,7 +85,7 @@ export const AttendancePage = () => {
 
       <div className={styles.header}>
         <div>
-          <h1 className={styles.title}>{t("attendance.title")}</h1>
+          <h1>{t("attendance.title")}</h1>
           {group.isSuccess ? <p className={styles.group}>{groupName(group.data, t)}</p> : null}
         </div>
         <div className={styles.actions}>
