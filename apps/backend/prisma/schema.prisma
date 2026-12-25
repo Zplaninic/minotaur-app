@@ -157,26 +157,27 @@ model Member {
 // An account that can log in to the app. A club member is linked to at most
 // one user; climbers who are not in the club have no member.
 model User {
-  id           Int          @id @default(autoincrement())
-  orgId        Int
-  memberId     Int?         @unique
-  name         String
-  surname      String
-  email        String
-  role         UserRole
-  createdAt    DateTime     @default(now()) @db.Timestamptz
-  updatedAt    DateTime     @updatedAt @db.Timestamptz
+  id            Int            @id @default(autoincrement())
+  orgId         Int
+  memberId      Int?           @unique
+  name          String
+  surname       String
+  email         String
+  role          UserRole
+  createdAt     DateTime       @default(now()) @db.Timestamptz
+  updatedAt     DateTime       @updatedAt @db.Timestamptz
   // Set when the account is archived. Archived users cannot log in but stay for history.
-  deletedAt    DateTime?    @db.Timestamptz
-  org          Org          @relation(fields: [orgId], references: [id], onDelete: Restrict)
-  member       Member?      @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  login        Login?
-  sessions     Session[]
-  ownedGroups  Group[]
-  setRoutes    Route[]
-  routeLogs    RouteLog[]
-  auditActions AuditEvent[] @relation("AuditActor")
-  auditEvents  AuditEvent[] @relation("AuditUser")
+  deletedAt     DateTime?      @db.Timestamptz
+  org           Org            @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  member        Member?        @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  login         Login?
+  sessions      Session[]
+  ownedGroups   Group[]
+  setRoutes     Route[]
+  routeLogs     RouteLog[]
+  routeComments RouteComment[]
+  auditActions  AuditEvent[]   @relation("AuditActor")
+  auditEvents   AuditEvent[]   @relation("AuditUser")
 
   // Login looks users up by email alone, so active users never share one.
   @@unique([email], map: "user_email_key", where: raw("(\"deletedAt\" IS NULL)"))
@@ -510,27 +511,28 @@ model HoldColor {
 // A route or boulder on the wall. The setter is a trainer or admin user; the
 // service checks that. Hold color and setter are in the route's org.
 model Route {
-  id          Int         @id @default(autoincrement())
+  id          Int            @id @default(autoincrement())
   orgId       Int
   name        String?
   grade       FrenchGrade
   // Null for routes without a single hold color, e.g. on a spray wall.
   holdColorId Int?
   setterId    Int
-  setOn       DateTime    @db.Date
+  setOn       DateTime       @db.Date
   // Set when the route is taken down. Stripped routes keep their logs.
-  strippedAt  DateTime?   @db.Timestamptz
+  strippedAt  DateTime?      @db.Timestamptz
   // File name of the photo in UPLOAD_DIR/routes; a new name for every photo.
   photoFile   String?
   photoWidth  Int?
   photoHeight Int?
-  createdAt   DateTime    @default(now()) @db.Timestamptz
-  updatedAt   DateTime    @updatedAt @db.Timestamptz
-  org         Org         @relation(fields: [orgId], references: [id], onDelete: Restrict)
-  holdColor   HoldColor?  @relation(fields: [holdColorId], references: [id], onDelete: Restrict)
-  setter      User        @relation(fields: [setterId], references: [id], onDelete: Restrict)
+  createdAt   DateTime       @default(now()) @db.Timestamptz
+  updatedAt   DateTime       @updatedAt @db.Timestamptz
+  org         Org            @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  holdColor   HoldColor?     @relation(fields: [holdColorId], references: [id], onDelete: Restrict)
+  setter      User           @relation(fields: [setterId], references: [id], onDelete: Restrict)
   holds       RouteHold[]
   logs        RouteLog[]
+  comments    RouteComment[]
 
   @@index([orgId])
   @@index([holdColorId])
@@ -570,4 +572,18 @@ model RouteLog {
   @@index([routeId])
   @@index([userId])
   @@map("route_log")
+}
+
+model RouteComment {
+  id        Int      @id @default(autoincrement())
+  routeId   Int
+  userId    Int
+  text      String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  route     Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([routeId])
+  @@index([userId])
+  @@map("route_comment")
 }

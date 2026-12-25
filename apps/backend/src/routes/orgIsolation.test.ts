@@ -358,6 +358,19 @@ describe("another org's records answer NOT_FOUND", () => {
     await expectNotFound(await call("DELETE", `${url}/${theirs.logId}`));
     expect(await app.db.routeLog.count({ where: { routeId: Number(theirs.routeId) } })).toBe(1);
   });
+
+  it("a route's comments", async () => {
+    const comment = await app.db.routeComment.create({
+      data: { routeId: Number(theirs.routeId), userId: Number(theirs.trainerId), text: "Theirs" },
+    });
+    const url = `/routes/${theirs.routeId}/comments`;
+    await expectNotFound(await call("GET", url));
+    await expectNotFound(await call("POST", url, { text: "Ours" }));
+    await expectNotFound(await call("DELETE", `${url}/${comment.id}`));
+    // Their comment through our route's address.
+    await expectNotFound(await call("DELETE", `/routes/${ours.routeId}/comments/${comment.id}`));
+    expect(await app.db.routeComment.findMany({ select: { text: true } })).toEqual([{ text: "Theirs" }]);
+  });
 });
 
 describe("our records cannot be tied to another org's", () => {

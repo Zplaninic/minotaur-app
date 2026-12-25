@@ -38,16 +38,11 @@ const requireRoute = async (db: Db, orgId: number, routeId: string): Promise<num
   return id;
 };
 
-// Newest climb first. onlyUserId narrows the list to that user's own logs.
-export const listRouteLogs = async (
-  db: Db,
-  orgId: number,
-  routeId: string,
-  onlyUserId: number | null,
-): Promise<ListRouteLogsResponse> => {
+// Everyone's logs, newest climb first.
+export const listRouteLogs = async (db: Db, orgId: number, routeId: string): Promise<ListRouteLogsResponse> => {
   const id = await requireRoute(db, orgId, routeId);
   const logs = await db.routeLog.findMany({
-    where: { routeId: id, ...(onlyUserId === null ? {} : { userId: onlyUserId }) },
+    where: { routeId: id },
     select: routeLogSelect,
     orderBy: [{ climbedOn: "desc" }, { id: "desc" }],
   });

@@ -3,9 +3,11 @@ import { join } from "node:path";
 import {
   errorResponse,
   holdColorResponse,
+  listRouteCommentsResponse,
   listRouteLogsResponse,
   listRouteSettersResponse,
   listRoutesResponse,
+  routeCommentResponse,
   routeDetailResponse,
   routeLogResponse,
   routeResponse,
@@ -246,6 +248,64 @@ describe("route logs", () => {
   });
 });
 
+describe("route comments", () => {
+  const commentAs = (id: string, headers: { authorization: string }, text: string) =>
+    app.inject({ method: "POST", url: `/routes/${id}/comments`, payload: { text }, headers });
+  const commentsOf = async (id: string, headers: { authorization: string }) =>
+    listRouteCommentsResponse.parse((await app.inject({ method: "GET", url: `/routes/${id}/comments`, headers })).json()).items;
+
+  it("lets everyone comment and read every comment, newest first", async () => {
+    const id = await createRoute();
+    const first = await commentAs(id, climber, "  The start hold spins  ");
+    expect(first.statusCode).toBe(201);
+    expect(routeCommentResponse.parse(first.json())).toMatchObject({ text: "The start hold spins", user: { id: climberId } });
+    expect((await commentAs(id, trainer, "Tightened it")).statusCode).toBe(201);
+
+    for (const headers of [climber, trainer, admin]) {
+      expect((await commentsOf(id, headers)).map((comment) => comment.text)).toEqual(["Tightened it", "The start hold spins"]);
+    }
+  });
+
+  it("lets a climber remove only their own comment", async () => {
+    const id = await createRoute();
+    const mine = routeCommentResponse.parse((await commentAs(id, climber, "Mine")).json());
+    const theirs = routeCommentResponse.parse((await commentAs(id, trainer, "Theirs")).json());
+    expectError(await app.inject({ method: "DELETE", url: `/routes/${id}/comments/${theirs.id}`, headers: climber }), 404, "NOT_FOUND");
+    expect((await app.inject({ method: "DELETE", url: `/routes/${id}/comments/${mine.id}`, headers: climber })).statusCode).toBe(204);
+    expect((await commentsOf(id, climber)).map((comment) => comment.text)).toEqual(["Theirs"]);
+  });
+
+  it.each([
+    ["trainer", () => trainer],
+    ["admin", () => admin],
+  ])("lets a %s remove anyone's comment", async (_role, headers) => {
+    const id = await createRoute();
+    const comment = routeCommentResponse.parse((await commentAs(id, climber, "Rude words")).json());
+    expect((await app.inject({ method: "DELETE", url: `/routes/${id}/comments/${comment.id}`, headers: headers() })).statusCode).toBe(204);
+    expect(await commentsOf(id, climber)).toEqual([]);
+  });
+
+  it("rejects an empty or too long comment", async () => {
+    const id = await createRoute();
+    expectError(await commentAs(id, climber, "   "), 400, "VALIDATION_ERROR");
+    expectError(await commentAs(id, climber, "a".repeat(1001)), 400, "VALIDATION_ERROR");
+  });
+
+  it("answers NOT_FOUND for an unknown route or comment", async () => {
+    const id = await createRoute();
+    expectError(await commentAs("999999", climber, "Hello"), 404, "NOT_FOUND");
+    expectError(await app.inject({ method: "GET", url: "/routes/999999/comments", headers: climber }), 404, "NOT_FOUND");
+    expectError(await app.inject({ method: "DELETE", url: `/routes/${id}/comments/999999`, headers: admin }), 404, "NOT_FOUND");
+  });
+
+  it("answers UNAUTHORIZED without a session", async () => {
+    const id = await createRoute();
+    expect((await app.inject({ method: "GET", url: `/routes/${id}/comments` })).statusCode).toBe(401);
+    expect((await app.inject({ method: "POST", url: `/routes/${id}/comments`, payload: {} })).statusCode).toBe(401);
+    expect((await app.inject({ method: "DELETE", url: `/routes/${id}/comments/1` })).statusCode).toBe(401);
+  });
+});
+
 describe("a climber", () => {
   const logAs = (id: string, headers: { authorization: string }, status = "sent") =>
     app.inject({ method: "POST", url: `/routes/${id}/logs`, payload: { status, climbedOn: "2026-12-18" }, headers });
@@ -258,7 +318,7 @@ describe("a climber", () => {
     expect((await app.inject({ method: "GET", url: "/hold-colors", headers: climber })).statusCode).toBe(200);
   });
 
-  it("logs their own climbs and sees only those", async () => {
+  it("logs their own climbs and sees everyone's", async () => {
     const id = await createRoute();
     expect((await logAs(id, trainer)).statusCode).toBe(201);
     const mine = await logAs(id, climber, "flash");
@@ -266,9 +326,9 @@ describe("a climber", () => {
     expect(routeLogResponse.parse(mine.json()).user.id).toBe(climberId);
 
     const logs = await app.inject({ method: "GET", url: `/routes/${id}/logs`, headers: climber });
-    expect(listRouteLogsResponse.parse(logs.json()).items.map((log) => log.user.id)).toEqual([climberId]);
-    const all = await app.inject({ method: "GET", url: `/routes/${id}/logs`, headers: trainer });
-    expect(listRouteLogsResponse.parse(all.json()).items).toHaveLength(2);
+    expect(listRouteLogsResponse.parse(logs.json()).items.map((log) => log.user.id).sort()).toEqual([climberId, trainerId].sort());
+    const trainerLog = listRouteLogsResponse.parse(logs.json()).items.find((log) => log.user.id === trainerId);
+    expectError(await app.inject({ method: "DELETE", url: `/routes/${id}/logs/${trainerLog?.id}`, headers: climber }), 404, "NOT_FOUND");
 
     const detail = await app.inject({ method: "GET", url: `/routes/${id}`, headers: climber });
     expect(routeDetailResponse.parse(detail.json())).toMatchObject({ myBestStatus: "flash", sendCount: 2 });

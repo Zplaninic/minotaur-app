@@ -216,7 +216,7 @@ describe("route logs", () => {
 
     await expect(deleteRouteLog(prisma, actor, created.id, log.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await deleteRouteLog(prisma, otherActor, created.id, log.id);
-    expect((await listRouteLogs(prisma, actor.orgId, created.id, null)).items).toEqual([]);
+    expect((await listRouteLogs(prisma, actor.orgId, created.id)).items).toEqual([]);
   });
 
   it("allows a flash only as the member's first log", async () => {
