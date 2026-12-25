@@ -20,6 +20,16 @@ export const SettingsPage = () => {
           <Link to="/settings/team" className={styles.section} activeProps={{ "aria-current": "page" }}>
             {t("settings.team")}
           </Link>
+          {ability.can("read", "Climber") ? (
+            <Link to="/settings/climbers" className={styles.section} activeProps={{ "aria-current": "page" }}>
+              {t("settings.climbers")}
+            </Link>
+          ) : null}
+          {ability.can("read", "Org") ? (
+            <Link to="/settings/signup" className={styles.section} activeProps={{ "aria-current": "page" }}>
+              {t("settings.signup")}
+            </Link>
+          ) : null}
         </nav>
         <div className={styles.content}>
           <Outlet />

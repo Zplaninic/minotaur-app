@@ -19,7 +19,7 @@ vi.mock("../api/client", () => ({ api: { fetch: vi.fn() } }));
 const fetchMock = vi.mocked(api.fetch);
 
 const trainer: MeResponse = {
-  memberId: "5",
+  userId: "5",
   name: "Iva",
   surname: "Kovač",
   email: "iva@example.com",

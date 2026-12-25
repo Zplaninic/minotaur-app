@@ -26,12 +26,13 @@ const groupMember = (id: string, name: string, surname: string): GroupMemberResp
   isNew: false,
 });
 
-const everyoneMember = (id: string, name: string, surname: string, role: MemberResponse["role"]): MemberResponse => ({
+// A trainer has an account on the team; the others are club members only.
+const everyoneMember = (id: string, name: string, surname: string, role: "child" | "member" | "trainer"): MemberResponse => ({
   ...ana,
   id,
   name,
   surname,
-  role,
+  user: role === "trainer" ? { id, role: "trainer" } : null,
   guardians: [],
 });
 

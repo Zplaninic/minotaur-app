@@ -65,6 +65,16 @@
   border-left: var(--space-1) solid var(--color-red);
 }
 
+.warning {
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-red-10);
+  border-left: var(--space-1) solid var(--color-red);
+  font-size: var(--text-sm);
+  /* A long email has no break point of its own. */
+  overflow-wrap: anywhere;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

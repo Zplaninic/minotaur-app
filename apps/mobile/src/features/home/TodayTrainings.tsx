@@ -34,7 +34,7 @@ export const TodayTrainings = () => {
         />
       );
     }
-    const trainings = groupsTrainingOn(groups.data.items, dashboard.data.today, me.data?.memberId);
+    const trainings = groupsTrainingOn(groups.data.items, dashboard.data.today, me.data?.userId);
     if (trainings.length === 0) {
       return <Text style={styles.text}>{t("dashboard.today.empty")}</Text>;
     }
@@ -47,7 +47,7 @@ export const TodayTrainings = () => {
             to: formatTimeOfDay(group.to),
             trainer: formatPersonName(group.owner),
           });
-          const isMine = group.owner.id === me.data?.memberId;
+          const isMine = group.owner.id === me.data?.userId;
           return (
             <Pressable
               key={group.id}

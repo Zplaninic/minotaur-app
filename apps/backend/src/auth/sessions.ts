@@ -1,5 +1,4 @@
-import type { MemberRole } from "@repo/shared";
-import { isLoginRole } from "@repo/shared/auth";
+import type { UserRole } from "@repo/shared";
 import { createHash, randomBytes } from "node:crypto";
 import type { Db } from "../db/client.js";
 
@@ -13,16 +12,16 @@ export const SESSION_COOKIE = "session";
 // Only the hash is stored, so the database never holds a usable token.
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
 
-export type SessionMember = {
+export type SessionUser = {
   id: number;
   name: string;
   surname: string;
-  email: string | null;
-  role: MemberRole;
+  email: string;
+  role: UserRole;
   org: { id: number; name: string };
 };
 
-export const sessionMemberSelect = {
+export const sessionUserSelect = {
   id: true,
   name: true,
   surname: true,
@@ -32,31 +31,31 @@ export const sessionMemberSelect = {
 } as const;
 
 export type ValidSession = {
-  member: SessionMember;
+  user: SessionUser;
   expiresAt: Date;
   renewed: boolean;
 };
 
 export const createSession = async (
   db: Db,
-  memberId: number,
+  userId: number,
   now: Date,
 ): Promise<{ token: string; expiresAt: Date }> => {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
-  await db.session.create({ data: { id: hashToken(token), memberId, expiresAt } });
+  await db.session.create({ data: { id: hashToken(token), userId, expiresAt } });
   return { token, expiresAt };
 };
 
-// The session behind a token, with the member's current role; null when the
-// token is unknown, expired, or the member may no longer log in.
+// The session behind a token, with the user's current role; null when the
+// token is unknown, expired, or the user is archived.
 export const validateSession = async (db: Db, token: string, now: Date): Promise<ValidSession | null> => {
   const id = hashToken(token);
   const session = await db.session.findUnique({
     where: { id },
     select: {
       expiresAt: true,
-      member: { select: sessionMemberSelect },
+      user: { select: { ...sessionUserSelect, deletedAt: true } },
     },
   });
   if (!session) {
@@ -66,16 +65,17 @@ export const validateSession = async (db: Db, token: string, now: Date): Promise
     await db.session.deleteMany({ where: { id } });
     return null;
   }
-  if (!isLoginRole(session.member.role)) {
+  const { deletedAt, ...user } = session.user;
+  if (deletedAt !== null) {
     return null;
   }
 
   if (session.expiresAt.getTime() - now.getTime() < SESSION_RENEW_WITHIN_MS) {
     const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
     await db.session.update({ where: { id }, data: { expiresAt } });
-    return { member: session.member, expiresAt, renewed: true };
+    return { user, expiresAt, renewed: true };
   }
-  return { member: session.member, expiresAt: session.expiresAt, renewed: false };
+  return { user, expiresAt: session.expiresAt, renewed: false };
 };
 
 export const deleteSession = async (db: Db, token: string): Promise<void> => {
@@ -83,16 +83,16 @@ export const deleteSession = async (db: Db, token: string): Promise<void> => {
 };
 
 // Takes only the session table, so it also works inside a transaction.
-export const deleteMemberSessions = async (db: Pick<Db, "session">, memberId: number): Promise<void> => {
-  await db.session.deleteMany({ where: { memberId } });
+export const deleteUserSessions = async (db: Pick<Db, "session">, userId: number): Promise<void> => {
+  await db.session.deleteMany({ where: { userId } });
 };
 
-// Every session of the member except the one behind keepToken. Takes only the
+// Every session of the user except the one behind keepToken. Takes only the
 // session table, so it also works inside a transaction.
 export const deleteOtherSessions = async (
   db: Pick<Db, "session">,
-  memberId: number,
+  userId: number,
   keepToken: string,
 ): Promise<void> => {
-  await db.session.deleteMany({ where: { memberId, id: { not: hashToken(keepToken) } } });
+  await db.session.deleteMany({ where: { userId, id: { not: hashToken(keepToken) } } });
 };

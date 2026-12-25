@@ -38,7 +38,7 @@ const run = (rows: ImportMemberRow[], dryRun = false) =>
 const membersWithGuardians = () =>
   prisma.member.findMany({
     orderBy: { id: "asc" },
-    select: { name: true, role: true, guardians: { select: { guardian: { select: { name: true, surname: true } } } } },
+    select: { name: true, guardians: { select: { guardian: { select: { name: true, surname: true } } } } },
   });
 
 describe("importMembers", () => {
@@ -46,7 +46,7 @@ describe("importMembers", () => {
     const result = await run([child()]);
     expect(result).toEqual({ imported: true, rows: [{ status: "create", problems: [] }] });
     expect(await membersWithGuardians()).toEqual([
-      { name: "Lovro", role: "child", guardians: [{ guardian: { name: "Iva Golub", surname: null } }] },
+      { name: "Lovro", guardians: [{ guardian: { name: "Iva Golub", surname: null } }] },
     ]);
     expect(await prisma.auditEvent.count({ where: { action: "member_created" } })).toBe(1);
   });

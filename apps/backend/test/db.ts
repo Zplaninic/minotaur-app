@@ -1,7 +1,8 @@
-import type { MemberRole } from "@repo/shared";
+import type { UserRole } from "@repo/shared";
 import { hashPassword } from "../src/auth/password.js";
 import { createSession } from "../src/auth/sessions.js";
 import type { Db } from "../src/db/client.js";
+import { newJoinCode } from "../src/services/orgs.js";
 
 // Empties every table, children first. Only ever runs against the test database.
 export const resetDb = async (db: Db): Promise<void> => {
@@ -21,6 +22,7 @@ export const resetDb = async (db: Db): Promise<void> => {
     db.group.deleteMany(),
     db.session.deleteMany(),
     db.login.deleteMany(),
+    db.user.deleteMany(),
     db.memberGuardian.deleteMany(),
     db.member.deleteMany(),
     db.guardian.deleteMany(),
@@ -31,7 +33,7 @@ export const resetDb = async (db: Db): Promise<void> => {
 
 export const createOrg = async (db: Db, name = "SPK Minotaur"): Promise<string> => {
   const org = await db.org.create({
-    data: { name, contactName: "Contact", email: "org@example.com" },
+    data: { name, contactName: "Contact", email: "org@example.com", joinCode: newJoinCode() },
     select: { id: true },
   });
   return String(org.id);
@@ -47,13 +49,47 @@ export const createGuardian = async (db: Db, orgId: string, name = "Iva", surnam
 
 export const TEST_PASSWORD = "correct horse battery";
 
-// A member with a password. Logging in still requires a login role.
+// A club member without an account.
+export const createClubMember = async (
+  db: Db,
+  orgId: string,
+  email = "member@example.com",
+): Promise<{ memberId: number; email: string }> => {
+  const member = await db.member.create({
+    data: { orgId: Number(orgId), name: "Test", surname: "Member", birthday: new Date("2014-01-01T00:00:00.000Z"), email },
+    select: { id: true },
+  });
+  return { memberId: member.id, email };
+};
+
+// A user with a password and no club member, like a climber who signed up.
+export const createUser = async (
+  db: Db,
+  orgId: string,
+  role: UserRole,
+  email = `${role}@example.com`,
+): Promise<{ userId: number; email: string }> => {
+  const user = await db.user.create({
+    data: {
+      orgId: Number(orgId),
+      name: "Test",
+      surname: role,
+      email,
+      role,
+      login: { create: { passwordHash: await hashPassword(TEST_PASSWORD) } },
+    },
+    select: { id: true },
+  });
+  return { userId: user.id, email };
+};
+
+// A club member with an account and a password.
 export const createLoginMember = async (
   db: Db,
   orgId: string,
-  role: MemberRole,
+  role: UserRole,
   email = `${role}@example.com`,
-): Promise<{ memberId: number; email: string }> => {
+): Promise<{ memberId: number; userId: number; email: string }> => {
   const member = await db.member.create({
     data: {
       orgId: Number(orgId),
@@ -61,22 +97,33 @@ export const createLoginMember = async (
       surname: role,
       birthday: new Date("1990-01-01T00:00:00.000Z"),
       email,
-      role,
-      login: { create: { passwordHash: await hashPassword(TEST_PASSWORD) } },
+      user: {
+        create: {
+          orgId: Number(orgId),
+          name: "Test",
+          surname: role,
+          email,
+          role,
+          login: { create: { passwordHash: await hashPassword(TEST_PASSWORD) } },
+        },
+      },
     },
-    select: { id: true },
+    select: { id: true, user: { select: { id: true } } },
   });
-  return { memberId: member.id, email };
+  if (!member.user) {
+    throw new Error("The user was not created with the member");
+  }
+  return { memberId: member.id, userId: member.user.id, email };
 };
 
-// Request headers of a logged-in member, without going through the
+// Request headers of a logged-in user, without going through the
 // rate-limited login route.
-export const authHeaders = async (db: Db, memberId: number): Promise<{ authorization: string }> => {
-  const { token } = await createSession(db, memberId, new Date());
+export const authHeaders = async (db: Db, userId: number): Promise<{ authorization: string }> => {
+  const { token } = await createSession(db, userId, new Date());
   return { authorization: `Bearer ${token}` };
 };
 
-export const loggedInAs = async (db: Db, orgId: string, role: MemberRole) => {
-  const { memberId } = await createLoginMember(db, orgId, role);
-  return authHeaders(db, memberId);
+export const loggedInAs = async (db: Db, orgId: string, role: UserRole) => {
+  const { userId } = await createLoginMember(db, orgId, role);
+  return authHeaders(db, userId);
 };

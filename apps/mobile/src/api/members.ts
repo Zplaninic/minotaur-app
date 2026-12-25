@@ -10,6 +10,7 @@ import {
   memberHistoryQueries,
   memberKeys,
   memberQueries,
+  teamQueries,
   nextMembersPage,
   setMemberNew,
   updateMember,
@@ -39,8 +40,8 @@ export const useMemberHistory = (memberId: string) => useQuery(memberHistoryQuer
 // Every member of the club, for pickers.
 export const useAllMembers = () => useQuery(memberQueries.everyone(api));
 
-// The members who can own a group.
-export const useTrainers = () => useQuery(memberQueries.trainers(api));
+// The trainers, who can own a group.
+export const useTrainers = () => useQuery(teamQueries.trainers(api));
 
 export const useCreateMember = () => {
   const queryClient = useQueryClient();

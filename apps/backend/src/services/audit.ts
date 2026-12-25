@@ -15,10 +15,10 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { monthOf, monthStart, toDbDate, toIsoDate, toTimeOfDay } from "./dates.js";
 import { toApiId, toDbId } from "./ids.js";
 
-// Who makes a change, and in which org. memberId is null for the system
+// Who makes a change, and in which org. userId is null for the system
 // (backend commands). Every record a change touches must be in the org.
-export type Actor = { orgId: number; memberId: number | null };
-export const systemActor = (orgId: number): Actor => ({ orgId, memberId: null });
+export type Actor = { orgId: number; userId: number | null };
+export const systemActor = (orgId: number): Actor => ({ orgId, userId: null });
 
 // A value as stored in the log. References to other records (owner,
 // subscription) are stored as their database ids.
@@ -28,6 +28,8 @@ export type StoredChanges = Record<string, StoredChange>;
 
 export type AuditEventInput = {
   action: AuditAction;
+  // The account the event is about.
+  userId?: number;
   memberId?: number;
   groupId?: number;
   subscriptionId?: number | null;
@@ -47,7 +49,8 @@ export const recordEvent = async (db: DbClient, actor: Actor, event: AuditEventI
     data: {
       orgId: actor.orgId,
       action: event.action,
-      actorId: actor.memberId,
+      actorId: actor.userId,
+      userId: event.userId ?? null,
       memberId: event.memberId ?? null,
       groupId: event.groupId ?? null,
       subscriptionId: event.subscriptionId ?? null,
@@ -93,7 +96,7 @@ const storedChanges = z.record(
 );
 
 // Changed fields that hold the id of another record, and what kind it is.
-const REF_FIELDS: Record<string, AuditRef["kind"]> = { owner: "member", subscription: "subscription" };
+const REF_FIELDS: Record<string, AuditRef["kind"]> = { owner: "user", member: "member", subscription: "subscription" };
 
 const personSelect = { id: true, name: true, surname: true } as const;
 
@@ -107,6 +110,7 @@ const eventSelect = {
   enrollmentRequestId: true,
   enrollmentChild: { select: { id: true, name: true } },
   actor: { select: personSelect },
+  user: { select: personSelect },
   member: { select: personSelect },
   group: { select: { id: true, days: true, from: true, to: true, owner: { select: personSelect } } },
   subscription: { select: { id: true, name: true } },
@@ -124,7 +128,7 @@ const parseChanges = (changes: Prisma.JsonValue): StoredChanges => storedChanges
 
 // Reference ids in the changes, looked up once for the whole page.
 const loadRefs = async (db: Db, orgId: number, changes: readonly StoredChanges[]) => {
-  const ids = { member: new Set<number>(), subscription: new Set<number>() };
+  const ids = { member: new Set<number>(), user: new Set<number>(), subscription: new Set<number>() };
   for (const fields of changes) {
     for (const [field, change] of Object.entries(fields)) {
       const kind = REF_FIELDS[field];
@@ -137,8 +141,9 @@ const loadRefs = async (db: Db, orgId: number, changes: readonly StoredChanges[]
       }
     }
   }
-  const [members, subscriptions] = await Promise.all([
+  const [members, users, subscriptions] = await Promise.all([
     db.member.findMany({ where: { orgId, id: { in: [...ids.member] } }, select: personSelect }),
+    db.user.findMany({ where: { orgId, id: { in: [...ids.user] } }, select: personSelect }),
     db.subscription.findMany({
       where: { orgId, id: { in: [...ids.subscription] } },
       select: { id: true, name: true },
@@ -146,6 +151,7 @@ const loadRefs = async (db: Db, orgId: number, changes: readonly StoredChanges[]
   ]);
   return {
     member: new Map(members.map((member): [number, AuditRef] => [member.id, { kind: "member", ...toPerson(member) }])),
+    user: new Map(users.map((user): [number, AuditRef] => [user.id, { kind: "user", ...toPerson(user) }])),
     subscription: new Map(
       subscriptions.map((subscription): [number, AuditRef] => [
         subscription.id,
@@ -178,6 +184,7 @@ const toEventResponse = (refs: Refs, row: EventRow, changes: StoredChanges): Aud
   createdAt: row.createdAt.toISOString(),
   actor: row.actor ? toPerson(row.actor) : null,
   member: row.member ? toPerson(row.member) : null,
+  user: row.user ? toPerson(row.user) : null,
   group: row.group
     ? {
         id: toApiId(row.group.id),

@@ -13,7 +13,7 @@ import { formatPersonName } from "../lib/format";
 import { useMessages } from "../lib/messages";
 import styles from "./SettingsPage.module.css";
 
-// Who can log in: trainers and admins.
+// The trainers and admins.
 export const SettingsTeamPage = () => {
   const { errorMessage, t } = useMessages();
   const ability = useAbility();
@@ -49,12 +49,12 @@ export const SettingsTeamPage = () => {
         onClose={closeManage}
         title={managing ? t("team.manageTitle", { name: formatPersonName(managing) }) : ""}
       >
-        {/* Keyed by member, so the forms start fresh for each one. */}
+        {/* Keyed by user, so the forms start fresh for each one. */}
         {managing ? (
           <ManageTeamMember
             key={managing.id}
             member={managing}
-            isSelf={managing.id === me.data?.memberId}
+            isSelf={managing.id === me.data?.userId}
             onClose={closeManage}
             onRemove={() => {
               setRemoving(managing);

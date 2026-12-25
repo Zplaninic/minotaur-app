@@ -1,7 +1,7 @@
 import { listAuditEventsResponse, type AuditAction, type ListAuditEventsResponse } from "../types/auditEvent.js";
-import { MAX_PAGE_SIZE } from "../types/common.js";
-import { listMembersResponse, type MemberResponse } from "../types/member.js";
+import type { TeamMemberResponse } from "../types/team.js";
 import type { ApiClient } from "./apiClient.js";
+import { fetchTeam } from "./team.js";
 
 // What the activity log is narrowed to. from and to are ISO datetimes.
 export type AuditEventFilters = {
@@ -53,18 +53,11 @@ export const fetchAuditEventsPage = (
 export const nextAuditEventsCursor = (last: ListAuditEventsResponse): string | undefined =>
   last.nextCursor ?? undefined;
 
-// The members who can act in the system: everyone with a login role. One page
-// per role: a club has few trainers and admins.
-export const fetchAuditActors = async (api: ApiClient): Promise<MemberResponse[]> => {
-  const pages = await Promise.all(
-    (["admin", "trainer"] as const).map((role) =>
-      api.fetch(`/members?role=${role}&page=1&pageSize=${MAX_PAGE_SIZE}`, listMembersResponse),
-    ),
-  );
-  // flatMap returns a new array, so sorting it in place is safe; Hermes has no toSorted.
-  return pages
-    .flatMap((page) => page.items)
-    .sort((a, b) => a.name.localeCompare(b.name) || a.surname.localeCompare(b.surname));
+// The users who act in the system: the team.
+export const fetchAuditActors = async (api: ApiClient): Promise<TeamMemberResponse[]> => {
+  const team = await fetchTeam(api);
+  // Sorts a copy; Hermes has no toSorted.
+  return [...team.items].sort((a, b) => a.name.localeCompare(b.name) || a.surname.localeCompare(b.surname));
 };
 
 export const auditEventQueries = {

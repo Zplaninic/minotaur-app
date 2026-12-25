@@ -14,8 +14,8 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn(), back: moc
 
 const fetchMock = jest.mocked(api.fetch);
 
-const marko: MemberResponse = { ...ana, id: "5", name: "Marko", surname: "Novak", role: "member", guardians: [] };
-const petra: MemberResponse = { ...ana, id: "2", name: "Petra", surname: "Kovač", role: "trainer", guardians: [] };
+const marko: MemberResponse = { ...ana, id: "5", name: "Marko", surname: "Novak", user: null, guardians: [] };
+const petra: MemberResponse = { ...ana, id: "2", name: "Petra", surname: "Kovač", user: { id: "2", role: "trainer" }, guardians: [] };
 
 let everyone: MemberResponse[];
 let online: boolean;

@@ -1,5 +1,6 @@
 import { toErrorCode } from "@repo/shared/client";
 import { Link, useLocation, useParams } from "@tanstack/react-router";
+import { useState } from "react";
 import { useAbility } from "../api/auth";
 import { routePhotoUrl, useRoute } from "../api/routes";
 import { Button } from "../components/Button";
@@ -7,6 +8,9 @@ import { LoadingState } from "../components/LoadingState";
 import { GradeBadge } from "../features/routes/GradeBadge";
 import { HoldColorDot } from "../features/routes/HoldColorDot";
 import { HoldRoleLegend } from "../features/routes/HoldRoleLegend";
+import { PhotoViewSwitch } from "../features/routes/PhotoViewSwitch";
+import { RouteCommentForm } from "../features/routes/RouteCommentForm";
+import { RouteCommentList } from "../features/routes/RouteCommentList";
 import { RouteLogForm } from "../features/routes/RouteLogForm";
 import { RouteLogList } from "../features/routes/RouteLogList";
 import { RoutePhoto } from "../features/routes/RoutePhoto";
@@ -22,6 +26,7 @@ export const RoutePage = () => {
   const { routeId } = useParams({ from: "/app/routes/$routeId" });
   const ability = useAbility();
   const route = useRoute(routeId);
+  const [fullColor, setFullColor] = useState(false);
   // The list this route was opened from, so "All routes" goes back to it.
   const listSearch = routeListSearch.catch({}).parse(useLocation({ select: (location) => location.state.routeListSearch }) ?? {});
 
@@ -76,12 +81,20 @@ export const RoutePage = () => {
               ) : null}
               {route.data.photo ? (
                 <>
-                  {route.data.holds.length > 0 ? <HoldRoleLegend /> : <p>{t("route.noHolds")}</p>}
+                  {route.data.holds.length > 0 ? (
+                    <>
+                      <PhotoViewSwitch fullColor={fullColor} onChange={setFullColor} />
+                      <HoldRoleLegend />
+                    </>
+                  ) : (
+                    <p>{t("route.noHolds")}</p>
+                  )}
                   <RoutePhoto
                     src={routePhotoUrl(routeId, route.data.photo.version)}
                     width={route.data.photo.width}
                     height={route.data.photo.height}
                     holds={route.data.holds}
+                    fullColor={fullColor}
                     label={t("route.photoLabel", { title: routeTitle(route.data, t) })}
                   />
                 </>
@@ -126,6 +139,14 @@ export const RoutePage = () => {
                 <h2 id="logs-title">{t("routeLog.listTitle")}</h2>
                 <RouteLogList routeId={routeId} />
               </section>
+
+              {ability.can("read", "RouteComment") ? (
+                <section className={styles.card} aria-labelledby="comments-title">
+                  <h2 id="comments-title">{t("routeComment.title")}</h2>
+                  {ability.can("create", "RouteComment") ? <RouteCommentForm routeId={routeId} /> : null}
+                  <RouteCommentList routeId={routeId} />
+                </section>
+              ) : null}
             </div>
           </div>
 

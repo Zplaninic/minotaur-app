@@ -1,0 +1,9 @@
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.text {
+  min-height: calc(3 * var(--space-8));
+  resize: vertical;
+}

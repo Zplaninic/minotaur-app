@@ -10,7 +10,7 @@ const NEW_PASSWORD = "a brand new password";
 // The password route allows 5 attempts per minute per IP, so each test builds
 // its own server and stays under that unless it tests the limit.
 let app: FastifyInstance;
-let memberId: number;
+let userId: number;
 let headers: { authorization: string };
 
 beforeAll(async () => {
@@ -21,8 +21,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await resetDb(app.db);
   const orgId = await createOrg(app.db);
-  memberId = (await createLoginMember(app.db, orgId, "trainer")).memberId;
-  headers = await authHeaders(app.db, memberId);
+  userId = (await createLoginMember(app.db, orgId, "trainer")).userId;
+  headers = await authHeaders(app.db, userId);
   await app.close();
   app = await buildServer();
 });
@@ -46,13 +46,13 @@ describe("GET /me", () => {
   it("answers the logged-in member", async () => {
     const response = await app.inject({ method: "GET", url: "/me", headers });
     expect(response.statusCode).toBe(200);
-    expect(meResponse.parse(response.json()).memberId).toBe(String(memberId));
+    expect(meResponse.parse(response.json()).userId).toBe(String(userId));
   });
 });
 
 describe("PUT /me/password", () => {
   it("changes the password, keeps this session and ends the others", async () => {
-    const otherDevice = await authHeaders(app.db, memberId);
+    const otherDevice = await authHeaders(app.db, userId);
 
     const response = await putPassword({ currentPassword: TEST_PASSWORD, newPassword: NEW_PASSWORD });
 
@@ -61,7 +61,7 @@ describe("PUT /me/password", () => {
     expect(await canLogIn(TEST_PASSWORD)).toBe(false);
     expect((await app.inject({ method: "GET", url: "/me", headers })).statusCode).toBe(200);
     expect((await app.inject({ method: "GET", url: "/me", headers: otherDevice })).statusCode).toBe(401);
-    expect(await app.db.auditEvent.count({ where: { action: "login_password_set", actorId: memberId } })).toBe(1);
+    expect(await app.db.auditEvent.count({ where: { action: "user_password_set", actorId: userId } })).toBe(1);
   });
 
   it("refuses a wrong current password with a validation error, keeping the old one", async () => {

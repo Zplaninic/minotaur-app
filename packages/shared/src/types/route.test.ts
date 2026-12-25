@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createHoldColorBody } from "./holdColor.js";
 import {
+  createRouteCommentBody,
+  MAX_ROUTE_COMMENT_LENGTH,
   canLogFlash,
   climbDateBounds,
   createRouteBody,
@@ -12,6 +14,18 @@ import {
 } from "./route.js";
 
 const route = { grade: "6a+", setterId: "2", setOn: "2026-12-20" };
+
+describe("createRouteCommentBody", () => {
+  it("trims the text", () => {
+    expect(createRouteCommentBody.parse({ text: "  Hold 3 spins  " })).toEqual({ text: "Hold 3 spins" });
+  });
+
+  it("refuses an empty or too long text", () => {
+    expect(createRouteCommentBody.safeParse({ text: "   " }).success).toBe(false);
+    expect(createRouteCommentBody.safeParse({ text: "a".repeat(MAX_ROUTE_COMMENT_LENGTH + 1) }).success).toBe(false);
+    expect(createRouteCommentBody.safeParse({ text: "a".repeat(MAX_ROUTE_COMMENT_LENGTH) }).success).toBe(true);
+  });
+});
 
 describe("FRENCH_GRADES", () => {
   it("runs from 3 to 7b with plus grades in between", () => {

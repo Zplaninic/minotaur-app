@@ -15,7 +15,7 @@ import {
   type RouteSort,
   type UpdateRouteBody,
 } from "@repo/shared";
-import { LOGIN_ROLES } from "@repo/shared/auth";
+import { isStaffRole, STAFF_ROLES } from "@repo/shared/auth";
 import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -29,10 +29,10 @@ import { requireDbId, toApiId, toDbId } from "./ids.js";
 const toDbGrade = (grade: FrenchGrade): DbFrenchGrade => DbFrenchGrade[`g${grade.replace("+", "_plus")}` as keyof typeof DbFrenchGrade];
 const fromDbGrade = (grade: DbFrenchGrade): FrenchGrade => frenchGrade.parse(grade.slice(1).replace("_plus", "+"));
 
-const personSelect = { id: true, name: true, surname: true } satisfies Prisma.MemberSelect;
+const personSelect = { id: true, name: true, surname: true } satisfies Prisma.UserSelect;
 
-// The route with the logged-in member's own logs, for their best status.
-const routeSelect = (memberId: number | null) =>
+// The route with the logged-in user's own logs, for their best status.
+const routeSelect = (userId: number | null) =>
   ({
     id: true,
     name: true,
@@ -46,7 +46,7 @@ const routeSelect = (memberId: number | null) =>
     updatedAt: true,
     holdColor: { select: holdColorSelect },
     setter: { select: personSelect },
-    logs: { where: { memberId: memberId ?? -1 }, select: { status: true } },
+    logs: { where: { userId: userId ?? -1 }, select: { status: true } },
     holds: { select: { role: true } },
   }) satisfies Prisma.RouteSelect;
 
@@ -66,10 +66,10 @@ const toPerson = (person: { id: number; name: string; surname: string }) => ({
   surname: person.surname,
 });
 
-// How many members flashed or sent each route, by route id.
+// How many users flashed or sent each route, by route id.
 const sendCounts = async (db: Db, routeIds: readonly number[]): Promise<Map<number, number>> => {
   const sends = await db.routeLog.groupBy({
-    by: ["routeId", "memberId"],
+    by: ["routeId", "userId"],
     where: { routeId: { in: [...routeIds] }, status: { in: ["flash", "sent"] } },
   });
   const counts = new Map<number, number>();
@@ -136,7 +136,7 @@ export const listRoutes = async (db: Db, actor: Actor, query: ListRoutesQuery): 
         : {}),
       ...(query.setFrom ? { setOn: { gte: toDbDate(query.setFrom) } } : {}),
     },
-    select: routeSelect(actor.memberId),
+    select: routeSelect(actor.userId),
     orderBy: routeOrder(query.sort ?? "newest"),
   });
   const counts = await sendCounts(db, routes.map((route) => route.id));
@@ -146,7 +146,7 @@ export const listRoutes = async (db: Db, actor: Actor, query: ListRoutesQuery): 
 export const getRoute = async (db: Db, actor: Actor, routeId: string): Promise<RouteDetailResponse> => {
   const route = await db.route.findUnique({
     where: { id: requireDbId(routeId, "Route not found"), orgId: actor.orgId },
-    select: { ...routeSelect(actor.memberId), ...holdsSelect },
+    select: { ...routeSelect(actor.userId), ...holdsSelect },
   });
   if (!route) {
     throw routeNotFound();
@@ -155,10 +155,10 @@ export const getRoute = async (db: Db, actor: Actor, routeId: string): Promise<R
   return { ...toRouteResponse(route, counts.get(route.id) ?? 0), holds: route.holds };
 };
 
-// Members who can log in: they set routes.
+// The team: they set routes.
 export const listRouteSetters = async (db: Db, orgId: number): Promise<ListRouteSettersResponse> => {
-  const setters = await db.member.findMany({
-    where: { orgId, deletedAt: null, role: { in: [...LOGIN_ROLES] } },
+  const setters = await db.user.findMany({
+    where: { orgId, deletedAt: null, role: { in: [...STAFF_ROLES] } },
     select: personSelect,
     orderBy: [{ name: "asc" }, { surname: "asc" }, { id: "asc" }],
   });
@@ -172,13 +172,13 @@ const resolveReferences = async (tx: Prisma.TransactionClient, orgId: number, bo
   const holdColorId = body.holdColorId === null ? null : requireDbId(body.holdColorId, "Hold color not found");
 
   // One after another: a transaction runs one query at a time.
-  const setter = await tx.member.findUnique({ where: { id: setterId, orgId, deletedAt: null }, select: { role: true } });
+  const setter = await tx.user.findUnique({ where: { id: setterId, orgId, deletedAt: null }, select: { role: true } });
   const holdColor =
     holdColorId === null ? null : await tx.holdColor.findUnique({ where: { id: holdColorId, orgId }, select: { id: true } });
   if (!setter) {
     throw new AppError("NOT_FOUND", 404, "Setter not found");
   }
-  if (!LOGIN_ROLES.some((role) => role === setter.role)) {
+  if (!isStaffRole(setter.role)) {
     throw new AppError("VALIDATION_ERROR", 400, "The setter must be a trainer or an admin");
   }
   if (holdColorId !== null && !holdColor) {
@@ -196,7 +196,7 @@ const toRouteData = (body: CreateRouteBody) => ({
 // The route as listed. Read outside transactions: Prisma loads a route's
 // relations with queries in parallel, which one transaction connection cannot run.
 const readRoute = async (db: Db, actor: Actor, id: number): Promise<RouteResponse> => {
-  const route = await db.route.findUnique({ where: { id, orgId: actor.orgId }, select: routeSelect(actor.memberId) });
+  const route = await db.route.findUnique({ where: { id, orgId: actor.orgId }, select: routeSelect(actor.userId) });
   if (!route) {
     throw routeNotFound();
   }

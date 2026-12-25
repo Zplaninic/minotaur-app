@@ -4,7 +4,6 @@ import {
   type GroupResponse,
   type MeResponse,
   type MemberResponse,
-  type MemberRole,
   type SubscriptionResponse,
 } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
@@ -23,13 +22,14 @@ vi.mock("../lib/downloadCsv", () => ({ downloadCsv: vi.fn() }));
 const fetchMock = vi.mocked(api.fetch);
 const downloadMock = vi.mocked(downloadCsv);
 
-const member = (id: string, name: string, surname: string, role: MemberRole): MemberResponse => ({
+// A trainer has an account on the team; the others are club members only.
+const member = (id: string, name: string, surname: string, role: "child" | "member" | "trainer"): MemberResponse => ({
   id,
   orgId: "1",
   name,
   surname,
   birthday: "2020-03-12",
-  role,
+  user: role === "trainer" ? { id, role: "trainer" } : null,
   taxNumber: null,
   email: null,
   phone: null,
@@ -49,7 +49,7 @@ const club = [
 let everyone: MemberResponse[];
 
 const trainer: MeResponse = {
-  memberId: "9",
+  userId: "9",
   name: "Ana",
   surname: "Trener",
   email: "ana@example.com",

@@ -1,13 +1,17 @@
 import fastifyMultipart from "@fastify/multipart";
 import {
   createRouteBody,
+  createRouteCommentBody,
   createRouteLogBody,
+  listRouteCommentsResponse,
   listRouteLogsResponse,
   listRouteSettersResponse,
   listRoutesQuery,
   listRoutesResponse,
   MAX_ROUTE_PHOTO_BYTES,
   replaceRouteHoldsBody,
+  routeCommentParams,
+  routeCommentResponse,
   routeDetailResponse,
   routeLogParams,
   routeLogResponse,
@@ -23,6 +27,7 @@ import { config } from "../config.js";
 import { isoDateIn } from "../services/dates.js";
 import { AppError } from "../errors.js";
 import { setRoutePhoto, readRoutePhoto } from "../services/routePhotos.js";
+import { createRouteComment, deleteRouteComment, listRouteComments } from "../services/routeComments.js";
 import { createRouteLog, deleteRouteLog, listRouteLogs } from "../services/routeLogs.js";
 import {
   createRoute,
@@ -34,7 +39,7 @@ import {
   unstripRoute,
   updateRoute,
 } from "../services/routes.js";
-import { actorOf, orgIdOf } from "./actor.js";
+import { abilityOf, actorOf, orgIdOf } from "./actor.js";
 import { guardedErrorResponses } from "./responses.js";
 
 const unreadablePhoto = (): AppError =>
@@ -220,6 +225,42 @@ export const routeRoutes: FastifyPluginAsync = async (app) => {
     },
     async (request, reply) => {
       await deleteRouteLog(app.db, actorOf(request), request.params.id, request.params.logId);
+      return reply.status(204).send();
+    },
+  );
+
+  routes.get(
+    "/:id/comments",
+    {
+      onRequest: app.requireAbility("read", "RouteComment"),
+      schema: { params: routeParams, response: { 200: listRouteCommentsResponse, ...guardedErrorResponses(404) } },
+    },
+    async (request) => listRouteComments(app.db, orgIdOf(request), request.params.id),
+  );
+
+  routes.post(
+    "/:id/comments",
+    {
+      onRequest: app.requireAbility("create", "RouteComment"),
+      schema: {
+        params: routeParams,
+        body: createRouteCommentBody,
+        response: { 201: routeCommentResponse, ...guardedErrorResponses(400, 404) },
+      },
+    },
+    async (request, reply) =>
+      reply.status(201).send(await createRouteComment(app.db, actorOf(request), request.params.id, request.body)),
+  );
+
+  routes.delete(
+    "/:id/comments/:commentId",
+    {
+      onRequest: app.requireAbility("delete", "RouteComment"),
+      schema: { params: routeCommentParams, response: { 204: z.undefined(), ...guardedErrorResponses(404) } },
+    },
+    async (request, reply) => {
+      const anyOwner = abilityOf(request).can("delete", "OthersRouteComments");
+      await deleteRouteComment(app.db, actorOf(request), request.params.id, request.params.commentId, anyOwner);
       return reply.status(204).send();
     },
   );

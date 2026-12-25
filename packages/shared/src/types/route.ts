@@ -92,6 +92,7 @@ export const routePhotoResponse = z.object({
 });
 export type RoutePhotoResponse = z.infer<typeof routePhotoResponse>;
 
+// A setter or a climber who logged the route; id is the user's id.
 export const routePersonResponse = z.object({
   id,
   name: z.string(),
@@ -189,7 +190,7 @@ export type CreateRouteLogBody = z.infer<typeof createRouteLogBody>;
 
 export const routeLogResponse = z.object({
   id,
-  member: routePersonResponse,
+  user: routePersonResponse,
   status: ascentStatus,
   climbedOn: z.iso.date(),
   createdAt: z.iso.datetime(),
@@ -203,6 +204,30 @@ export type ListRouteLogsResponse = z.infer<typeof listRouteLogsResponse>;
 
 export const routeLogParams = z.object({ id, logId: id });
 export type RouteLogParams = z.infer<typeof routeLogParams>;
+
+export const MAX_ROUTE_COMMENT_LENGTH = 1000;
+
+// A comment on a route by anyone who can see it, such as beta or a loose hold.
+export const createRouteCommentBody = z.object({
+  text: z.string().trim().min(1).max(MAX_ROUTE_COMMENT_LENGTH),
+});
+export type CreateRouteCommentBody = z.infer<typeof createRouteCommentBody>;
+
+export const routeCommentResponse = z.object({
+  id,
+  user: routePersonResponse,
+  text: z.string(),
+  createdAt: z.iso.datetime(),
+});
+export type RouteCommentResponse = z.infer<typeof routeCommentResponse>;
+
+export const listRouteCommentsResponse = z.object({
+  items: z.array(routeCommentResponse),
+});
+export type ListRouteCommentsResponse = z.infer<typeof listRouteCommentsResponse>;
+
+export const routeCommentParams = z.object({ id, commentId: id });
+export type RouteCommentParams = z.infer<typeof routeCommentParams>;
 
 // Largest photo upload, in bytes. The web app sends a scaled-down JPEG well below it.
 export const MAX_ROUTE_PHOTO_BYTES = 10 * 1024 * 1024;

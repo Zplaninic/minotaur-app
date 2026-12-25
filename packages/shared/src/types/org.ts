@@ -7,3 +7,9 @@ export const orgResponse = z.object({
   name: z.string(),
 });
 export type OrgResponse = z.infer<typeof orgResponse>;
+
+// The code in the org's signup link, for admins to share.
+export const joinCodeResponse = z.object({
+  joinCode: z.string(),
+});
+export type JoinCodeResponse = z.infer<typeof joinCodeResponse>;

@@ -47,7 +47,7 @@ export const GroupsScreen = () => {
   const groups = useGroups();
   const me = useMe();
   const { refreshing, onRefresh } = useManualRefresh(groups.refetch);
-  const isMine = (group: GroupResponse) => group.owner.id === me.data?.memberId;
+  const isMine = (group: GroupResponse) => group.owner.id === me.data?.userId;
   const items = groups.data?.items ?? [];
   // A trainer's own groups lead the list.
   const ordered = [...items.filter(isMine), ...items.filter((group) => !isMine(group))];

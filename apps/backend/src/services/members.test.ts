@@ -1,10 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createGuardian, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { TEST_PASSWORD, createClubMember, createGuardian, createLoginMember, createOrg, createUser as createTestUser, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
-import { AppError } from "../errors.js";
 import { addTrainingSession, getGroupAttendance, markAttendance } from "./attendance.js";
 import { systemActor, type Actor } from "./audit.js";
-import { addGroupMember, archiveGroup, createGroup, listGroupMembers } from "./groups.js";
+import { login } from "./auth.js";
+import { addGroupMember, createGroup, listGroupMembers } from "./groups.js";
 import { ageOn, archiveMember, createMember, getMember, listMembers, updateMember } from "./members.js";
 
 const now = new Date("2026-11-15T12:00:00.000Z");
@@ -253,7 +253,7 @@ describe("updateMember", () => {
     });
   });
 
-  it("refuses an OIB or login email another member has", async () => {
+  it("refuses an OIB another member has", async () => {
     await createMember(prisma, actor, adult({ taxNumber: "12345678901" }), today);
     const other = await createMember(prisma, actor, adult({ name: "Ana" }), today);
     await expect(
@@ -261,19 +261,67 @@ describe("updateMember", () => {
     ).rejects.toMatchObject({
       code: "P2002",
     });
-
-    await createLoginMember(prisma, orgId, "trainer", "trainer@example.com");
-    const { memberId } = await createLoginMember(prisma, orgId, "admin", "admin@example.com");
-    await expect(
-      updateMember(prisma, actor, String(memberId), { ...edit, email: "trainer@example.com" }, today),
-    ).rejects.toMatchObject({ code: "P2002" });
   });
 
-  it("keeps the email of a member who logs in", async () => {
-    const { memberId } = await createLoginMember(prisma, orgId, "trainer");
-    await expect(updateMember(prisma, actor, String(memberId), edit, today)).rejects.toMatchObject({
-      code: "VALIDATION_ERROR",
+  it("gives a linked account the new name, surname and email, which they then log in with", async () => {
+    const { memberId, userId } = await createLoginMember(prisma, orgId, "trainer");
+    await updateMember(
+      prisma,
+      actor,
+      String(memberId),
+      { ...edit, name: "Ana", surname: "Novak", email: "New@Example.com" },
+      today,
+    );
+    expect(
+      await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, surname: true, email: true } }),
+    ).toEqual({ name: "Ana", surname: "Novak", email: "new@example.com" });
+    await expect(login(prisma, { email: "new@example.com", password: TEST_PASSWORD }, now)).resolves.toMatchObject({
+      me: { userId: String(userId) },
     });
+  });
+
+  it("leaves a linked climber's own name and email alone when other fields are edited", async () => {
+    const { userId } = await createTestUser(prisma, orgId, "climber");
+    const member = await createMember(prisma, actor, adult({ email: "club@example.com" }), today);
+    await prisma.user.update({ where: { id: userId }, data: { memberId: Number(member.id) } });
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, surname: true, email: true } });
+
+    await updateMember(
+      prisma,
+      actor,
+      member.id,
+      { ...edit, email: "club@example.com", phone: "+385 91 111 2222" },
+      today,
+    );
+    expect(
+      await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, surname: true, email: true } }),
+    ).toEqual(before);
+  });
+
+  it("keeps the account's email when the member's email is cleared", async () => {
+    const { memberId, userId, email } = await createLoginMember(prisma, orgId, "trainer");
+    await updateMember(prisma, actor, String(memberId), edit, today);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } })).toEqual({ email });
+  });
+
+  it("refuses an email another account logs in with, and changes nothing", async () => {
+    await createLoginMember(prisma, orgId, "admin", "taken@example.com");
+    const { memberId, email } = await createLoginMember(prisma, orgId, "trainer");
+    await expect(
+      updateMember(prisma, actor, String(memberId), { ...edit, name: "Changed", email: "taken@example.com" }, today),
+    ).rejects.toMatchObject({ code: "EMAIL_TAKEN", statusCode: 409 });
+    expect(await prisma.member.findUniqueOrThrow({ where: { id: memberId }, select: { name: true, email: true } })).toEqual({
+      name: "Test",
+      email,
+    });
+  });
+
+  it("lets an unlinked member use an email that an account logs in with", async () => {
+    await createLoginMember(prisma, orgId, "admin", "taken@example.com");
+    const created = await createMember(prisma, actor, adult(), today);
+    await expect(
+      updateMember(prisma, actor, created.id, { ...edit, email: "taken@example.com" }, today),
+    ).resolves.toMatchObject({ email: "taken@example.com" });
   });
 
   it("refuses a birthday in the future", async () => {
@@ -310,7 +358,7 @@ describe("archiveMember", () => {
   const TODAY = "2026-11-16";
 
   const groupWithChild = async () => {
-    const trainerId = String((await createLoginMember(prisma, orgId, "trainer")).memberId);
+    const trainerId = String((await createLoginMember(prisma, orgId, "trainer")).userId);
     const groupId = (
       await createGroup(prisma, actor, {
         ownerId: trainerId,
@@ -322,7 +370,7 @@ describe("archiveMember", () => {
         maxMembers: null,
       })
     ).id;
-    const childId = String((await createLoginMember(prisma, orgId, "child")).memberId);
+    const childId = String((await createClubMember(prisma, orgId)).memberId);
     await addGroupMember(prisma, actor, groupId, childId, TODAY);
     return { trainerId, groupId, childId };
   };
@@ -346,34 +394,13 @@ describe("archiveMember", () => {
     expect((await getGroupAttendance(prisma, actor.orgId, groupId, "2026-12")).members).toEqual([]);
   });
 
-  it("removes the login and every session", async () => {
-    const { memberId } = await createLoginMember(prisma, orgId, "admin");
-    await prisma.session.create({ data: { id: "hash", memberId, expiresAt: now } });
+  it("leaves a linked account alone", async () => {
+    const { memberId, userId } = await createLoginMember(prisma, orgId, "climber");
 
     await archiveMember(prisma, actor, String(memberId), now, TODAY);
 
-    expect(await prisma.login.count({ where: { memberId } })).toBe(0);
-    expect(await prisma.session.count({ where: { memberId } })).toBe(0);
-  });
-
-  it("refuses the owner of an active group and changes nothing", async () => {
-    const { trainerId, groupId } = await groupWithChild();
-    await expect(
-      archiveMember(prisma, actor, trainerId, now, TODAY),
-    ).rejects.toMatchObject({ code: "CONFLICT" });
-    expect((await getMember(prisma, actor.orgId, trainerId)).id).toBe(trainerId);
-
-    await archiveGroup(prisma, actor, groupId, now);
-    await archiveMember(prisma, actor, trainerId, now, TODAY);
-    await expect(getMember(prisma, actor.orgId, trainerId)).rejects.toBeInstanceOf(AppError);
-  });
-
-  it("refuses to archive the member who asks", async () => {
-    const { memberId } = await createLoginMember(prisma, orgId, "admin");
-    await expect(archiveMember(prisma, { orgId: actor.orgId, memberId }, String(memberId), now, TODAY)).rejects.toMatchObject({
-      code: "FORBIDDEN",
-    });
-    expect((await getMember(prisma, actor.orgId, String(memberId))).id).toBe(String(memberId));
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: userId } })).toMatchObject({ memberId, deletedAt: null });
+    expect(await prisma.login.count({ where: { userId } })).toBe(1);
   });
 
   it("frees the tax number of an archived member", async () => {

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   groupResponse,
-  isGroupMemberRole,
+  canTrainInGroups,
   listGroupMembersResponse,
   listGroupsResponse,
   type CreateGroupBody,
@@ -76,13 +76,13 @@ export const removeGroupMember = (api: ApiClient, groupId: string, memberId: str
 // the month rosters, which follow the group's members.
 export const keysToInvalidateAfterGroupMemberChange = [groupKeys.all, attendanceKeys.all] as const;
 
-// The members who can still be added to a group: the right role, not yet in it.
+// The members who can still be added to a group: not on the team, not yet in it.
 export const groupMemberCandidates = (
   members: readonly MemberResponse[],
   current: readonly Pick<GroupMemberResponse, "id">[],
 ): MemberResponse[] => {
   const currentIds = new Set(current.map((member) => member.id));
-  return members.filter((member) => isGroupMemberRole(member.role) && !currentIds.has(member.id));
+  return members.filter((member) => canTrainInGroups(member) && !currentIds.has(member.id));
 };
 
 // Which wording a group's age range takes, or null when it has none.

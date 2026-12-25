@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { isGroupMemberRole } from "../types/group.js";
-import type { MemberRole } from "../types/member.js";
+import { canTrainInGroups } from "../types/group.js";
+import type { MemberResponse } from "../types/member.js";
 import {
   FIRST_MONTH,
   groupAttendanceResponse,
@@ -114,7 +114,7 @@ export type MonthRosterCandidate<Member> = { member: Member; inGroup: boolean };
 
 // The members who may train and are not on the month's roster yet: the
 // group's members first, then everyone else, each in the order of everyone.
-export const monthRosterCandidates = <Member extends { id: string; role: MemberRole }>(
+export const monthRosterCandidates = <Member extends Pick<MemberResponse, "id" | "user">>(
   everyone: readonly Member[],
   groupMembers: readonly { id: string }[],
   roster: readonly { id: string }[],
@@ -122,7 +122,7 @@ export const monthRosterCandidates = <Member extends { id: string; role: MemberR
   const inGroup = new Set(groupMembers.map((member) => member.id));
   const onRoster = new Set(roster.map((member) => member.id));
   const candidates = everyone
-    .filter((member) => isGroupMemberRole(member.role) && !onRoster.has(member.id))
+    .filter((member) => canTrainInGroups(member) && !onRoster.has(member.id))
     .map((member) => ({ member, inGroup: inGroup.has(member.id) }));
   return [...candidates.filter((candidate) => candidate.inGroup), ...candidates.filter((candidate) => !candidate.inGroup)];
 };

@@ -135,10 +135,20 @@ describe("EditMemberScreen", () => {
     expect(screen.getByRole("button", { name: t("common.retry") })).toBeOnTheScreen();
   });
 
+  it("offers a trainer no delete button, only saving", async () => {
+    const base = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (path, schema, init) =>
+      path === "/me" ? { ...admin, role: "trainer" } : base?.(path, schema, init),
+    );
+    await renderScreen();
+    expect(await screen.findByRole("button", { name: t("memberForm.saveChanges") })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: t("memberForm.delete") })).toBeNull();
+  });
+
   it("offers no delete button on the logged-in member's own form", async () => {
     const base = fetchMock.getMockImplementation();
     fetchMock.mockImplementation(async (path, schema, init) =>
-      path === "/members/9" ? { ...ana, id: admin.memberId } : base?.(path, schema, init),
+      path === "/members/9" ? { ...ana, id: "9", user: { id: admin.userId, role: "admin" } } : base?.(path, schema, init),
     );
     await render(
       <Providers>
@@ -165,19 +175,39 @@ describe("EditMemberScreen", () => {
     expect(await screen.findByRole("button", { name: t("memberForm.delete") })).toBeOnTheScreen();
   });
 
-  it("explains why a trainer who leads groups cannot be deleted", async () => {
+  it("shows why the member could not be deleted and stays", async () => {
     jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     const fallback = fetchMock.getMockImplementation();
     fetchMock.mockImplementation(async (path, schema, init) => {
       if (path === "/members/1" && init?.method === "DELETE") {
-        throw new ApiError("CONFLICT", 409);
+        throw new ApiError("NOT_FOUND", 404);
       }
       return fallback?.(path, schema, init);
     });
     await renderScreen();
     await fireEvent.press(await screen.findByRole("button", { name: t("memberForm.delete") }));
     await pressAlertButton(t("common.delete"));
-    expect(await screen.findByText(t("memberForm.deleteOwnerConflict"))).toBeOnTheScreen();
+    expect(await screen.findByText(t("error.NOT_FOUND"))).toBeOnTheScreen();
     expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it("shows a login email that another account uses on the email field", async () => {
+    const fallback = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (path, schema, init) => {
+      if (path === "/members/1" && init?.method === "PUT") {
+        throw new ApiError("EMAIL_TAKEN", 409);
+      }
+      return fallback?.(path, schema, init);
+    });
+    await renderScreen();
+    await screen.findByDisplayValue("Ana");
+    // The member's own email comes before the guardian's.
+    const [email] = screen.getAllByLabelText(new RegExp(`^${t("memberForm.email")}`));
+    if (!email) {
+      throw new Error("The form has no email field");
+    }
+    await fireEvent.changeText(email, "admin@example.com");
+    await fireEvent.press(screen.getByRole("button", { name: t("memberForm.saveChanges") }));
+    expect(await screen.findByText(t("memberForm.error.emailTaken"))).toBeOnTheScreen();
   });
 });

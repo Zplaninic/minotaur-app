@@ -9,7 +9,7 @@ import {
 } from "@repo/shared/client";
 import { useState, type FormEvent } from "react";
 import { useSaveGroup } from "../../api/groups";
-import { useTrainers } from "../../api/members";
+import { useTrainers } from "../../api/team";
 import { Button } from "../../components/Button";
 import { CheckboxGroup } from "../../components/CheckboxGroup";
 import { SelectField } from "../../components/SelectField";

@@ -28,7 +28,7 @@ export const RouteForm = ({ route, onCancel, onSaved }: RouteFormProps) => {
   const setters = useRouteSetters();
   const saveRoute = useSaveRoute(route?.id);
   const [draft, setDraft] = useState<RouteDraft>(() =>
-    route ? routeToDraft(route) : emptyRouteDraft(me.data?.memberId ?? "", today),
+    route ? routeToDraft(route) : emptyRouteDraft(me.data?.userId ?? "", today),
   );
   const [submitted, setSubmitted] = useState(false);
 

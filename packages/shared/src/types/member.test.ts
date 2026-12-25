@@ -66,11 +66,11 @@ describe("memberResponse", () => {
       name: "Ana",
       surname: "Horvat",
       birthday: "2014-03-12",
-      role: "child",
       taxNumber: null,
       email: null,
       phone: null,
       guardians: [],
+      user: null,
       isNew: false,
       createdAt: "2026-11-15T17:00:22.251Z",
     };

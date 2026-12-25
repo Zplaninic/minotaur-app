@@ -1,4 +1,4 @@
-import type { AuditEventResponse, ListAuditEventsResponse, MeResponse, MemberResponse } from "@repo/shared";
+import type { AuditEventResponse, ListAuditEventsResponse, MeResponse } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
@@ -13,27 +13,12 @@ vi.mock("../api/client", () => ({ api: { fetch: vi.fn() } }));
 const fetchMock = vi.mocked(api.fetch);
 
 const admin: MeResponse = {
-  memberId: "9",
+  userId: "9",
   name: "Zvonimir",
   surname: "Admin",
   email: "admin@example.com",
   role: "admin",
   org: { id: "1", name: "SPK Minotaur" },
-};
-
-const trainer: MemberResponse = {
-  id: "3",
-  orgId: "1",
-  name: "Ana",
-  surname: "Trainer",
-  birthday: "1990-01-01",
-  role: "trainer",
-  taxNumber: null,
-  email: "ana@example.com",
-  phone: null,
-  guardians: [],
-  isNew: false,
-  createdAt: "2026-09-01T10:00:00.000Z",
 };
 
 const event = (id: string, overrides: Partial<AuditEventResponse> = {}): AuditEventResponse => ({
@@ -42,6 +27,7 @@ const event = (id: string, overrides: Partial<AuditEventResponse> = {}): AuditEv
   createdAt: "2026-11-16T17:30:00.000Z",
   actor: { id: "3", name: "Ana", surname: "Trainer" },
   member: { id: "7", name: "Mia", surname: "Kid" },
+  user: null,
   group: null,
   subscription: { id: "1", name: "Kids 2x" },
   enrollmentRequestId: null,
@@ -85,11 +71,8 @@ beforeEach(() => {
     if (path === "/me") {
       return me;
     }
-    if (path.startsWith("/members?role=admin")) {
-      return { items: [], page: 1, pageSize: 100, total: 0 };
-    }
-    if (path.startsWith("/members?role=trainer")) {
-      return { items: [trainer], page: 1, pageSize: 100, total: 1 };
+    if (path === "/team") {
+      return { items: [{ id: "3", name: "Ana", surname: "Trainer", email: "ana@example.com", role: "trainer" }] };
     }
     const page = pages[path];
     if (page) {
@@ -148,6 +131,27 @@ describe("ActivityPage", () => {
       expect(screen.queryByRole("rowheader", { name: t("activity.action.member_updated") })).not.toBeInTheDocument(),
     );
     expect(await rowOf("activity.action.month_paid_set")).toBeInTheDocument();
+  });
+
+  it("names the account an account event is about, and the member it was linked to", async () => {
+    pages["/audit-events"] = {
+      items: [
+        event("5", {
+          action: "user_member_linked",
+          user: { id: "30", name: "Iva", surname: "Climber" },
+          member: { id: "7", name: "Mia", surname: "Kid" },
+          month: null,
+          subscription: null,
+          changes: { member: { from: null, to: { kind: "member", id: "7", name: "Mia", surname: "Kid" } } },
+        }),
+      ],
+      nextCursor: null,
+    };
+    renderPage();
+    const row = await rowOf("activity.action.user_member_linked");
+    expect(within(row).getByText(t("activity.target.user", { name: "Iva Climber" }))).toBeInTheDocument();
+    expect(within(row).getByText("Mia Kid")).toBeInTheDocument();
+    expect(row).toHaveTextContent(`${t("activity.field.member")}: – → Mia Kid`);
   });
 
   it("shows the empty state", async () => {

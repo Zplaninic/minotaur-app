@@ -12,7 +12,7 @@ type TeamTableProps = {
   onManage: (member: TeamMemberResponse) => void;
 };
 
-// Everyone who can log in, with their role.
+// The trainers and admins, with their role.
 export const TeamTable = ({ onManage }: TeamTableProps) => {
   const { errorMessage, t } = useMessages();
   const team = useTeam();
@@ -54,9 +54,9 @@ export const TeamTable = ({ onManage }: TeamTableProps) => {
             <tr key={member.id}>
               <th scope="row">
                 {formatPersonName(member)}
-                {member.id === me.data?.memberId ? <span className={styles.you}>{t("team.you")}</span> : null}
+                {member.id === me.data?.userId ? <span className={styles.you}>{t("team.you")}</span> : null}
               </th>
-              <td>{member.email ?? t("common.empty")}</td>
+              <td>{member.email}</td>
               <td>{t(teamRoleKey(member.role))}</td>
               <td className={styles.actions}>
                 <Button

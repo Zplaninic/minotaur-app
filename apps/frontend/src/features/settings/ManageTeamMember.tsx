@@ -1,5 +1,5 @@
 import { MIN_PASSWORD_LENGTH, teamRole, type TeamMemberResponse, type TeamRole } from "@repo/shared";
-import { toErrorCode, validateTeamPassword } from "@repo/shared/client";
+import { toErrorCode, validateUserPassword } from "@repo/shared/client";
 import { Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useSetTeamMemberPassword, useUpdateTeamMember } from "../../api/team";
@@ -26,7 +26,7 @@ export const ManageTeamMember = ({ member, isSelf, onClose, onRemove }: ManageTe
   const [password, setPasswordText] = useState("");
   const [passwordSubmitted, setPasswordSubmitted] = useState(false);
 
-  const passwordValidation = validateTeamPassword(password);
+  const passwordValidation = validateUserPassword(password);
   const roleCode = updateRole.error ? toErrorCode(updateRole.error) : undefined;
   // The only conflict a role change can run into.
   const roleError = roleCode ? (roleCode === "CONFLICT" ? t("team.error.ownsGroups") : errorMessage(roleCode)) : undefined;

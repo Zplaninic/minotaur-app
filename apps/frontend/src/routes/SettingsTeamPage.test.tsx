@@ -13,7 +13,7 @@ vi.mock("../api/client", () => ({ api: { fetch: vi.fn() } }));
 const fetchMock = vi.mocked(api.fetch);
 
 const admin: MeResponse = {
-  memberId: "9",
+  userId: "9",
   name: "Zvonimir",
   surname: "Admin",
   email: "admin@example.com",
@@ -57,7 +57,9 @@ beforeEach(() => {
       const member: TeamMemberResponse =
         added.kind === "new"
           ? { id: "20", name: added.name, surname: added.surname, email: added.email, role: added.role }
-          : { id: added.memberId, name: "Iva", surname: "Horvat", email: "iva@example.com", role: added.role };
+          : added.kind === "existing"
+            ? { id: "21", name: "Iva", surname: "Horvat", email: "iva@example.com", role: added.role }
+            : { id: added.userId, name: "Ana", surname: "Climber", email: "climber@example.com", role: added.role };
       team = [...team, member];
       return member;
     }

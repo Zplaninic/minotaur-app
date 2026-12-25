@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addTeamMemberBody, setTeamMemberPasswordBody, updateTeamMemberBody } from "./team.js";
+import { addTeamMemberBody, setUserPasswordBody, updateTeamMemberBody } from "./team.js";
 
 const password = "a long enough password";
 
@@ -14,8 +14,13 @@ describe("addTeamMemberBody", () => {
     expect(addTeamMemberBody.parse(body)).toMatchObject({ name: "Ana", email: "ana@example.com", role: "admin" });
   });
 
+  it("accepts a climber, who keeps their password", () => {
+    const body = { kind: "climber", userId: "9", role: "trainer" };
+    expect(addTeamMemberBody.parse(body)).toEqual(body);
+  });
+
   it.each([
-    ["a role that cannot log in", { role: "member" }],
+    ["a role that is not on the team", { role: "climber" }],
     ["a short password", { password: "short" }],
     ["an invalid email", { email: "ana@" }],
     ["no surname", { surname: "" }],
@@ -28,13 +33,13 @@ describe("addTeamMemberBody", () => {
 describe("updateTeamMemberBody", () => {
   it("only takes roles that can log in", () => {
     expect(updateTeamMemberBody.safeParse({ role: "admin" }).success).toBe(true);
-    expect(updateTeamMemberBody.safeParse({ role: "child" }).success).toBe(false);
+    expect(updateTeamMemberBody.safeParse({ role: "climber" }).success).toBe(false);
   });
 });
 
-describe("setTeamMemberPasswordBody", () => {
+describe("setUserPasswordBody", () => {
   it("applies the rules for a new password", () => {
-    expect(setTeamMemberPasswordBody.safeParse({ password }).success).toBe(true);
-    expect(setTeamMemberPasswordBody.safeParse({ password: "short" }).success).toBe(false);
+    expect(setUserPasswordBody.safeParse({ password }).success).toBe(true);
+    expect(setUserPasswordBody.safeParse({ password: "short" }).success).toBe(false);
   });
 });

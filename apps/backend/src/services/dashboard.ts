@@ -1,7 +1,8 @@
-import { GROUP_MEMBER_ROLES, type DashboardResponse } from "@repo/shared";
+import type { DashboardResponse } from "@repo/shared";
 import type { Db } from "../db/client.js";
 import { monthOf, monthStart, toDbDate } from "./dates.js";
 import { toApiId } from "./ids.js";
+import { traineeWhere } from "./members.js";
 
 const sum = (values: readonly number[]): number => values.reduce((total, value) => total + value, 0);
 
@@ -15,7 +16,7 @@ export const getDashboard = async (db: Db, orgId: number, today: string): Promis
   };
 
   const [activeMembers, withoutSubscription, rosterSizes, sessions] = await Promise.all([
-    db.member.count({ where: { orgId, deletedAt: null, role: { in: [...GROUP_MEMBER_ROLES] } } }),
+    db.member.count({ where: { orgId, deletedAt: null, ...traineeWhere } }),
     db.groupMonthMember.findMany({
       where: { ...rosterOfThisMonth, memberMonth: { subscriptionId: null } },
       select: { groupId: true, member: { select: { id: true, name: true, surname: true } } },

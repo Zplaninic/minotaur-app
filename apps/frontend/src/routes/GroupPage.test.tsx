@@ -1,4 +1,4 @@
-import type { GroupMemberResponse, GroupResponse, MemberResponse, MemberRole, MeResponse } from "@repo/shared";
+import type { GroupMemberResponse, GroupResponse, MemberResponse, MeResponse } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
@@ -16,7 +16,7 @@ const fetchMock = vi.mocked(api.fetch);
 const downloadMock = vi.mocked(downloadCsv);
 
 const admin: MeResponse = {
-  memberId: "9",
+  userId: "9",
   name: "Zvonimir",
   surname: "Admin",
   email: "admin@example.com",
@@ -40,13 +40,14 @@ const savedGroup: GroupResponse = {
   updatedAt: "2026-11-15T17:00:00.000Z",
 };
 
-const member = (id: string, name: string, surname: string, role: MemberRole): MemberResponse => ({
+// A trainer has an account on the team; the others are club members only.
+const member = (id: string, name: string, surname: string, role: "child" | "member" | "trainer"): MemberResponse => ({
   id,
   orgId: "1",
   name,
   surname,
   birthday: "2014-03-12",
-  role,
+  user: role === "trainer" ? { id, role: "trainer" } : null,
   taxNumber: null,
   email: null,
   phone: null,
@@ -120,6 +121,9 @@ beforeEach(() => {
     if (path === "/groups/1/members/4" && init?.method === "DELETE") {
       groupMembers = groupMembers.filter((groupMember) => groupMember.id !== "4");
       return undefined;
+    }
+    if (path === "/team") {
+      return { items: [{ id: "2", name: "Petra", surname: "Kovač", email: "petra@example.com", role: "trainer" }] };
     }
     if (path.startsWith("/members?")) {
       return { items: everyone, page: 1, pageSize: 100, total: everyone.length };

@@ -16,10 +16,13 @@ import { memberRoutes } from "./routes/members.js";
 import { meRoutes } from "./routes/me.js";
 import { routeRoutes } from "./routes/routes.js";
 import { subscriptionRoutes } from "./routes/subscriptions.js";
+import { climberRoutes } from "./routes/climbers.js";
+import { orgRoutes } from "./routes/org.js";
 import { teamRoutes } from "./routes/team.js";
 
 export const buildServer = async (): Promise<FastifyInstance> => {
   const app = Fastify({
+    trustProxy: config.TRUST_PROXY,
     logger: {
       level: config.LOG_LEVEL,
       serializers: {
@@ -48,6 +51,8 @@ export const buildServer = async (): Promise<FastifyInstance> => {
   await app.register(auditEventRoutes, { prefix: "/audit-events" });
   await app.register(enrollmentRequestRoutes, { prefix: "/enrollment-requests" });
   await app.register(teamRoutes, { prefix: "/team" });
+  await app.register(climberRoutes, { prefix: "/climbers" });
+  await app.register(orgRoutes, { prefix: "/org" });
   await app.register(holdColorRoutes, { prefix: "/hold-colors" });
   await app.register(routeRoutes, { prefix: "/routes" });
 

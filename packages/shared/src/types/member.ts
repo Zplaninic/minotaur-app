@@ -2,16 +2,10 @@ import { z } from "zod";
 import { id, paginatedResponse, paginationQuery } from "./common.js";
 import { createGuardianBody, guardianResponse } from "./guardian.js";
 import { email, personName, phone } from "./person.js";
+import { memberUserResponse } from "./user.js";
 
 // Members younger than this need at least one guardian.
 export const ADULT_AGE = 18;
-
-// Mirrored by the Postgres enum member_role.
-export const memberRole = z.enum(["child", "member", "trainer", "admin"]);
-export type MemberRole = z.infer<typeof memberRole>;
-
-// Every member created through the API gets this role.
-export const DEFAULT_MEMBER_ROLE: MemberRole = "child";
 
 // Nobody alive was born before this; it also keeps typos like year 0202 out.
 export const MIN_BIRTHDAY = "1900-01-01";
@@ -57,8 +51,7 @@ export type CreateMemberBody = z.infer<typeof createMemberBody>;
 export type CreateMemberInput = z.input<typeof createMemberBody>;
 
 // Replaces a member's editable fields: a missing birthday, OIB, email or phone is
-// cleared, and the guardian list becomes exactly this one. The role is not
-// editable.
+// cleared, and the guardian list becomes exactly this one.
 export const updateMemberBody = createMemberBody;
 export type UpdateMemberBody = z.infer<typeof updateMemberBody>;
 
@@ -75,11 +68,12 @@ export const memberResponse = z.object({
   name: z.string(),
   surname: z.string(),
   birthday: z.iso.date().nullable(),
-  role: memberRole,
   taxNumber: z.string().nullable(),
   email: z.string().nullable(),
   phone: z.string().nullable(),
   guardians: z.array(guardianResponse),
+  // The member's account in the app, if they have one.
+  user: memberUserResponse.nullable(),
   // New to the club: came in through an enrollment, or marked by hand.
   isNew: z.boolean(),
   createdAt: z.iso.datetime(),
@@ -93,8 +87,6 @@ export const listMembersQuery = paginationQuery.extend({
   // Every word must appear in the name, surname or email, ignoring case.
   // Blank means no search.
   search: z.string().trim().max(MAX_MEMBER_SEARCH_LENGTH).optional(),
-  // Only members with this role.
-  role: memberRole.optional(),
   // Only members with a past month that has a subscription and is not paid.
   unpaid: z.stringbool().optional(),
 });

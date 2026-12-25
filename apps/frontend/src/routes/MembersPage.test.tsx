@@ -21,7 +21,7 @@ const ana: MemberResponse = {
   name: "Ana",
   surname: "Horvat",
   birthday: "2014-03-12",
-  role: "child",
+  user: null,
   taxNumber: null,
   email: null,
   phone: null,
@@ -41,7 +41,7 @@ beforeEach(() => {
   fetchMock.mockImplementation(async (path, _schema, init) => {
     if (path === "/me") {
       return {
-        memberId: "9",
+        userId: "9",
         name: "Zvonimir",
         surname: "Admin",
         email: "admin@example.com",
@@ -75,6 +75,9 @@ beforeEach(() => {
     }
     if (path === "/members/2" && init?.method === "DELETE") {
       throw new ApiError("CONFLICT", 409);
+    }
+    if (path === "/members/2" && init?.method === "PUT") {
+      throw new ApiError("EMAIL_TAKEN", 409);
     }
     if (path === "/groups") {
       return {
@@ -251,9 +254,9 @@ describe("MembersPage", () => {
     expect(downloadMock).not.toHaveBeenCalled();
   });
 
-  it("offers a trainer no export", async () => {
+  it("offers a trainer no export and no delete, but lets them edit", async () => {
     fetchMock.mockImplementationOnce(async () => ({
-      memberId: "9",
+      userId: "9",
       name: "Petra",
       surname: "Kovač",
       email: "petra@example.com",
@@ -263,6 +266,8 @@ describe("MembersPage", () => {
     renderPage();
     await screen.findByRole("rowheader", { name: "Ana Horvat" });
     expect(screen.queryByRole("button", { name: t("export.csv") })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("members.editLabel", { name: "Ana Horvat" }) })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("members.deleteLabel", { name: "Ana Horvat" }) })).not.toBeInTheDocument();
   });
 
   it("searches by name, surname or email and starts again from the first page", async () => {
@@ -296,8 +301,33 @@ describe("MembersPage", () => {
     expect(await screen.findByText(t("members.unpaidEmpty"))).toBeInTheDocument();
   });
 
+  it("tells that a member's account follows the edit, and shows a taken login email on the email field", async () => {
+    members = [{ ...marko, email: "marko@example.com", user: { id: "7", role: "trainer" } }];
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("members.editLabel", { name: "Marko Babić" }) }));
+    const dialog = screen.getByRole("dialog", { name: t("memberForm.editTitle") });
+    expect(within(dialog).getByText(t("memberForm.accountHint"))).toBeInTheDocument();
+
+    const memberFields = within(within(dialog).getByRole("group", { name: t("memberForm.member") }));
+    const email = memberFields.getByLabelText(new RegExp(`^${t("memberForm.email")}`));
+    fireEvent.change(email, { target: { value: "admin@example.com" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: t("memberForm.saveChanges") }));
+
+    expect(await memberFields.findByText(t("memberForm.error.emailTaken"))).toBeInTheDocument();
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(memberFields.getAllByText(t("memberForm.error.emailTaken"))).toHaveLength(1);
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says nothing about an account for a member without one", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("members.editLabel", { name: "Ana Horvat" }) }));
+    const dialog = screen.getByRole("dialog", { name: t("memberForm.editTitle") });
+    expect(within(dialog).queryByText(t("memberForm.accountHint"))).not.toBeInTheDocument();
+  });
+
   it("labels trainers", async () => {
-    members = [{ ...marko, role: "trainer" }];
+    members = [{ ...marko, user: { id: "7", role: "trainer" } }];
     renderPage();
     const row = (await screen.findByRole("rowheader", { name: /Marko Babić/ })).closest("tr");
     expect(within(row as HTMLElement).getByText(t("members.trainerLabel"))).toBeInTheDocument();
@@ -390,23 +420,5 @@ describe("MembersPage", () => {
     fireEvent.click(within(confirm).getByRole("button", { name: t("common.delete") }));
 
     expect(await screen.findByRole("rowheader", { name: "Marko0 Babić" })).toBeInTheDocument();
-  });
-
-  it("offers no delete button for the logged-in member's own row", async () => {
-    members = [{ ...marko, id: "9" }, ana];
-    renderPage();
-    expect(await screen.findByRole("button", { name: t("members.deleteLabel", { name: "Ana Horvat" }) })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: t("members.deleteLabel", { name: "Marko Babić" }) })).not.toBeInTheDocument();
-  });
-
-  it("explains why a trainer who leads groups cannot be deleted", async () => {
-    members = [marko];
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: t("members.deleteLabel", { name: "Marko Babić" }) }));
-    const confirm = screen.getByRole("dialog", { name: t("members.deleteConfirmTitle", { name: "Marko Babić" }) });
-    fireEvent.click(within(confirm).getByRole("button", { name: t("common.delete") }));
-
-    expect(await within(confirm).findByRole("alert")).toHaveTextContent(t("members.deleteOwnerConflict"));
-    expect(screen.getByRole("rowheader", { name: "Marko Babić" })).toBeInTheDocument();
   });
 });

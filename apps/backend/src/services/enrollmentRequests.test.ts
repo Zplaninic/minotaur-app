@@ -24,7 +24,7 @@ beforeEach(async () => {
   await resetDb(prisma);
   orgId = await createOrg(prisma);
   actor = systemActor(Number(orgId));
-  trainerId = String((await createLoginMember(prisma, orgId, "trainer")).memberId);
+  trainerId = String((await createLoginMember(prisma, orgId, "trainer")).userId);
 });
 
 afterAll(async () => {
@@ -147,7 +147,7 @@ describe("acceptEnrollmentChild", () => {
       acceptEnrollmentChild(prisma, actor, request.id, childId, { surname: "Horvat", groupId }, TODAY),
     ).rejects.toMatchObject({ code: "CONFLICT" });
     expect(await prisma.guardian.count()).toBe(0);
-    expect(await prisma.member.count({ where: { role: "child" } })).toBe(0);
+    expect(await prisma.member.count({ where: { user: { is: null } } })).toBe(0);
   });
 
   it("answers NOT_FOUND for an archived group", async () => {
@@ -270,9 +270,9 @@ describe("review fixes", () => {
 
     const member = await prisma.member.findUniqueOrThrow({
       where: { id: Number(after.children[0]?.memberId) },
-      select: { role: true, guardians: true },
+      select: { guardians: true },
     });
-    expect(member).toEqual({ role: "member", guardians: [] });
+    expect(member).toEqual({ guardians: [] });
     expect(await prisma.guardian.count()).toBe(0);
   });
 

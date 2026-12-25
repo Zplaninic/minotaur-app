@@ -17,6 +17,10 @@ const envSchema = z.object({
   // Folder for uploaded files such as route photos. Relative paths start at
   // the backend's working directory.
   UPLOAD_DIR: z.string().min(1).default("uploads"),
+  // Behind a reverse proxy, take the client address from X-Forwarded-For so
+  // the login and signup limits count each client. Off without a proxy, where
+  // clients could set that header themselves.
+  TRUST_PROXY: z.stringbool().default(false),
 });
 
 export type Config = z.infer<typeof envSchema>;

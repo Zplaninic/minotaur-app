@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { id } from "./common.js";
-import { memberRole } from "./member.js";
 import { orgResponse } from "./org.js";
-import { email } from "./person.js";
+import { email, personName } from "./person.js";
+import { userRole } from "./user.js";
 
 export const MIN_PASSWORD_LENGTH = 12;
 export const MAX_PASSWORD_LENGTH = 128;
@@ -23,7 +23,20 @@ export const loginBody = z.object({
 export type LoginBody = z.infer<typeof loginBody>;
 export type LoginInput = z.input<typeof loginBody>;
 
-// The logged-in member's own password. The current one is checked like at
+// A new climber account, from the signup link the gym shares. The join code
+// says which org it belongs to.
+export const signupBody = z.object({
+  joinCode: z.string().trim().toUpperCase().min(1).max(32),
+  name: personName,
+  surname: personName,
+  email,
+  password: newPassword,
+  transport: sessionTransport.default("cookie"),
+});
+export type SignupBody = z.infer<typeof signupBody>;
+export type SignupInput = z.input<typeof signupBody>;
+
+// The logged-in user's own password. The current one is checked like at
 // login, so a change of the rules never blocks it.
 export const changePasswordBody = z.object({
   currentPassword: z.string().min(1).max(MAX_PASSWORD_LENGTH),
@@ -32,17 +45,17 @@ export const changePasswordBody = z.object({
 export type ChangePasswordBody = z.infer<typeof changePasswordBody>;
 
 export const meResponse = z.object({
-  memberId: id,
+  userId: id,
   name: z.string(),
   surname: z.string(),
   email: z.string(),
-  role: memberRole,
-  // The member's club. Everything the member sees and changes belongs to it.
+  role: userRole,
+  // The user's club. Everything the user sees and changes belongs to it.
   org: orgResponse,
 });
 export type MeResponse = z.infer<typeof meResponse>;
 
-// token and expiresAt are only sent for the "token" transport.
+// Answers login and signup. token and expiresAt are only sent for the "token" transport.
 export const loginResponse = z.object({
   me: meResponse,
   token: z.string().optional(),

@@ -1,11 +1,11 @@
 import { errorResponse, loginResponse, meResponse } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createLoginMember, createOrg, resetDb, TEST_PASSWORD } from "../../test/db.js";
+import { authHeaders, createClubMember, createLoginMember, createOrg, createUser, resetDb, TEST_PASSWORD } from "../../test/db.js";
 import { config } from "../config.js";
 import { buildServer } from "../server.js";
 import { systemActor } from "../services/audit.js";
-import { setMemberRole } from "../services/logins.js";
+import { archiveUser } from "../services/users.js";
 
 // The login route allows 5 attempts per minute per IP, so each test builds
 // its own server and stays under that unless it tests the limit.
@@ -71,9 +71,23 @@ describe("POST /auth/login", () => {
     });
   });
 
-  it.each(["child", "member"] as const)("refuses a %s even with the right password", async (role) => {
-    await createLoginMember(app.db, orgId, role);
-    const response = await login({ email: `${role}@example.com`, password: TEST_PASSWORD });
+  it("logs a climber in", async () => {
+    await createUser(app.db, orgId, "climber");
+    const response = await login({ email: "climber@example.com", password: TEST_PASSWORD });
+    expect(response.statusCode).toBe(200);
+    expect(loginResponse.parse(response.json()).me.role).toBe("climber");
+  });
+
+  it("refuses an archived user even with the right password", async () => {
+    const { userId } = await createUser(app.db, orgId, "climber");
+    await app.db.user.update({ where: { id: userId }, data: { deletedAt: new Date() } });
+    const response = await login({ email: "climber@example.com", password: TEST_PASSWORD });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it("does not log in with a club member's email that has no account", async () => {
+    await createClubMember(app.db, orgId, "kid@example.com");
+    const response = await login({ email: "kid@example.com", password: TEST_PASSWORD });
     expect(response.statusCode).toBe(401);
   });
 
@@ -91,6 +105,76 @@ describe("POST /auth/login", () => {
     const response = await login(payload);
     expect(response.statusCode).toBe(429);
     expect(errorResponse.parse(response.json()).code).toBe("RATE_LIMITED");
+  });
+});
+
+describe("POST /auth/signup", () => {
+  const signup = (payload: Record<string, unknown>) => app.inject({ method: "POST", url: "/auth/signup", payload });
+
+  const joinCode = async (): Promise<string> =>
+    (await app.db.org.findUniqueOrThrow({ where: { id: Number(orgId) }, select: { joinCode: true } })).joinCode;
+
+  const details = { name: "Ana", surname: "Horvat", email: "Ana@Example.com", password: "a long enough password" };
+
+  it("creates a climber in the org of the code and logs them in", async () => {
+    const code = await joinCode();
+    const response = await signup({ ...details, joinCode: code.toLowerCase() });
+    expect(response.statusCode).toBe(201);
+    expect(loginResponse.parse(response.json()).me).toMatchObject({
+      name: "Ana",
+      email: "ana@example.com",
+      role: "climber",
+      org: { id: orgId },
+    });
+    expect(sessionCookie(response.headers["set-cookie"])).toMatch(/HttpOnly/);
+    expect(await app.db.user.findFirst({ where: { email: "ana@example.com" } })).toMatchObject({
+      orgId: Number(orgId),
+      memberId: null,
+      role: "climber",
+    });
+    expect(await app.db.auditEvent.count({ where: { action: "user_created" } })).toBe(1);
+
+    const again = await login({ email: "ana@example.com", password: details.password });
+    expect(again.statusCode).toBe(200);
+  });
+
+  it("does not link the climber to a club member with the same email", async () => {
+    const { memberId } = await createClubMember(app.db, orgId, "ana@example.com");
+    expect((await signup({ ...details, joinCode: await joinCode() })).statusCode).toBe(201);
+    expect(await app.db.user.findFirst({ where: { email: "ana@example.com" }, select: { memberId: true } })).toEqual({
+      memberId: null,
+    });
+    expect(await app.db.member.findUniqueOrThrow({ where: { id: memberId }, select: { deletedAt: true } })).toEqual({
+      deletedAt: null,
+    });
+  });
+
+  it.each([
+    ["an unknown code", async () => ({ ...details, joinCode: "NOPE2345" })],
+    ["an email that already has an account", async () => {
+      await createUser(app.db, orgId, "trainer", "ana@example.com");
+      return { ...details, joinCode: await joinCode() };
+    }],
+  ])("answers the same SIGNUP_REFUSED for %s and creates nothing", async (_label, payload) => {
+    const body = await payload();
+    const before = await app.db.user.count();
+    const response = await signup(body);
+    expect(response.statusCode).toBe(400);
+    expect(errorResponse.parse(response.json()).code).toBe("SIGNUP_REFUSED");
+    expect(await app.db.user.count()).toBe(before);
+  });
+
+  it("rejects an invalid body", async () => {
+    const response = await signup({ ...details, joinCode: await joinCode(), password: "short" });
+    expect(response.statusCode).toBe(400);
+    expect(errorResponse.parse(response.json()).code).toBe("VALIDATION_ERROR");
+  });
+
+  it("answers RATE_LIMITED after 50 attempts in an hour", async () => {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      expect((await signup({ ...details, joinCode: "NOPE2345" })).statusCode).toBe(400);
+    }
+    expect((await signup({ ...details, joinCode: "NOPE2345" })).statusCode).toBe(429);
   });
 });
 
@@ -115,18 +199,26 @@ describe("sessions", () => {
     expect((await app.inject({ method: "GET", url: "/me", headers: { cookie } })).statusCode).toBe(401);
   });
 
-  it("locks a trainer out on the next request when their role changes", async () => {
-    const { memberId } = await createLoginMember(app.db, orgId, "trainer");
-    const headers = await authHeaders(app.db, memberId);
+  it("locks a user out on the next request when their account is archived", async () => {
+    const { userId } = await createLoginMember(app.db, orgId, "trainer");
+    const headers = await authHeaders(app.db, userId);
     expect((await app.inject({ method: "GET", url: "/members", headers })).statusCode).toBe(200);
 
-    await setMemberRole(app.db, systemActor(Number(orgId)), memberId, "member", "2026-11-16");
+    await archiveUser(app.db, systemActor(Number(orgId)), userId, new Date());
     expect((await app.inject({ method: "GET", url: "/members", headers })).statusCode).toBe(401);
   });
 
+  it("applies a role change on the next request", async () => {
+    const { userId } = await createLoginMember(app.db, orgId, "trainer");
+    const headers = await authHeaders(app.db, userId);
+    await app.db.user.update({ where: { id: userId }, data: { role: "climber" } });
+    expect((await app.inject({ method: "GET", url: "/members", headers })).statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: "/routes", headers })).statusCode).toBe(200);
+  });
+
   it("rejects an expired session", async () => {
-    const { memberId } = await createLoginMember(app.db, orgId, "admin");
-    const headers = await authHeaders(app.db, memberId);
+    const { userId } = await createLoginMember(app.db, orgId, "admin");
+    const headers = await authHeaders(app.db, userId);
     await app.db.session.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
     expect((await app.inject({ method: "GET", url: "/me", headers })).statusCode).toBe(401);
     expect(await app.db.session.count()).toBe(0);

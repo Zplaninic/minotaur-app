@@ -19,7 +19,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { authHeaders, createLoginMember, createOrg, createUser, resetDb } from "../../test/db.js";
 import { fakeJpeg } from "../../test/jpeg.js";
 import { multipartFile } from "../../test/multipart.js";
 import { config } from "../config.js";
@@ -67,7 +67,7 @@ let theirs: Club;
 const createClub = async (name: string, prefix: string): Promise<{ orgId: string; club: Club }> => {
   const orgId = await createOrg(app.db, name);
   const actor = systemActor(Number(orgId));
-  const trainerId = String((await createLoginMember(app.db, orgId, "trainer", `${prefix}-trainer@example.com`)).memberId);
+  const trainerId = String((await createLoginMember(app.db, orgId, "trainer", `${prefix}-trainer@example.com`)).userId);
   const child = await createMember(
     app.db,
     actor,
@@ -105,7 +105,7 @@ const createClub = async (name: string, prefix: string): Promise<{ orgId: string
   await replaceRouteHolds(app.db, actor, route.id, [{ role: "start", cx: 0.5, cy: 0.9, rx: 0.03, ry: 0.02 }]);
   const log = await createRouteLog(
     app.db,
-    { orgId: actor.orgId, memberId: Number(trainerId) },
+    { orgId: actor.orgId, userId: Number(trainerId) },
     route.id,
     { status: "sent", climbedOn: today },
     new Date(),
@@ -140,7 +140,7 @@ beforeEach(async () => {
   const our = await createClub("Ours", "our");
   ours = our.club;
   theirs = (await createClub("Theirs", "their")).club;
-  admin = await authHeaders(app.db, (await createLoginMember(app.db, our.orgId, "admin")).memberId);
+  admin = await authHeaders(app.db, (await createLoginMember(app.db, our.orgId, "admin")).userId);
   await createLoginMember(app.db, String(theirs.actor.orgId), "admin", "their-admin@example.com");
 });
 
@@ -358,6 +358,19 @@ describe("another org's records answer NOT_FOUND", () => {
     await expectNotFound(await call("DELETE", `${url}/${theirs.logId}`));
     expect(await app.db.routeLog.count({ where: { routeId: Number(theirs.routeId) } })).toBe(1);
   });
+
+  it("a route's comments", async () => {
+    const comment = await app.db.routeComment.create({
+      data: { routeId: Number(theirs.routeId), userId: Number(theirs.trainerId), text: "Theirs" },
+    });
+    const url = `/routes/${theirs.routeId}/comments`;
+    await expectNotFound(await call("GET", url));
+    await expectNotFound(await call("POST", url, { text: "Ours" }));
+    await expectNotFound(await call("DELETE", `${url}/${comment.id}`));
+    // Their comment through our route's address.
+    await expectNotFound(await call("DELETE", `/routes/${ours.routeId}/comments/${comment.id}`));
+    expect(await app.db.routeComment.findMany({ select: { text: true } })).toEqual([{ text: "Theirs" }]);
+  });
 });
 
 describe("our records cannot be tied to another org's", () => {
@@ -401,6 +414,58 @@ describe("our records cannot be tied to another org's", () => {
     await expectNotFound(await call("POST", "/routes", body));
     await expectNotFound(await call("PUT", `/routes/${ours.routeId}`, body));
     expect(await app.db.route.count({ where: { orgId: ours.actor.orgId } })).toBe(1);
+  });
+});
+
+describe("another org's accounts answer NOT_FOUND", () => {
+  const PASSWORD = "a takeover password";
+  const accountOf = (id: string | number) =>
+    app.db.user.findUniqueOrThrow({
+      where: { id: Number(id) },
+      select: { role: true, memberId: true, deletedAt: true, login: { select: { passwordHash: true } } },
+    });
+
+  it("their team member: role, password and removal", async () => {
+    const before = await accountOf(theirs.trainerId);
+    const url = `/team/${theirs.trainerId}`;
+    await expectNotFound(await app.inject({ method: "PATCH", url, payload: { role: "admin" }, headers: admin }));
+    await expectNotFound(await call("PUT", `${url}/password`, { password: PASSWORD }));
+    await expectNotFound(await call("DELETE", url));
+    expect(await accountOf(theirs.trainerId)).toEqual(before);
+  });
+
+  it("their climber: member link, password and removal", async () => {
+    const { userId } = await createUser(app.db, String(theirs.actor.orgId), "climber");
+    const before = await accountOf(userId);
+    const url = `/climbers/${userId}`;
+    await expectNotFound(await call("PUT", `${url}/member`, { memberId: ours.childId }));
+    await expectNotFound(await call("PUT", `${url}/member`, { memberId: null }));
+    await expectNotFound(await call("PUT", `${url}/password`, { password: PASSWORD }));
+    await expectNotFound(await call("DELETE", url));
+    expect(await accountOf(userId)).toEqual(before);
+  });
+
+  it("their member or climber added to our team", async () => {
+    const { userId } = await createUser(app.db, String(theirs.actor.orgId), "climber");
+    await expectNotFound(await call("POST", "/team", { kind: "existing", memberId: theirs.childId, role: "admin", password: PASSWORD }));
+    await expectNotFound(await call("POST", "/team", { kind: "climber", userId: String(userId), role: "admin" }));
+    expect(await accountOf(userId)).toMatchObject({ role: "climber" });
+    expect(await app.db.user.count({ where: { memberId: Number(theirs.childId) } })).toBe(0);
+  });
+
+  it("our climber linked to their member", async () => {
+    const { userId } = await createUser(app.db, String(ours.actor.orgId), "climber");
+    await expectNotFound(await call("PUT", `/climbers/${userId}/member`, { memberId: theirs.childId }));
+    expect(await accountOf(userId)).toMatchObject({ memberId: null });
+  });
+
+  it("their signup link stays theirs when we read or renew ours", async () => {
+    const codeOf = async (orgId: number) =>
+      (await app.db.org.findUniqueOrThrow({ where: { id: orgId }, select: { joinCode: true } })).joinCode;
+    const theirCode = await codeOf(theirs.actor.orgId);
+    expect((await call("GET", "/org/join-code")).json()).toEqual({ joinCode: await codeOf(ours.actor.orgId) });
+    expect((await call("POST", "/org/join-code")).statusCode).toBe(200);
+    expect(await codeOf(theirs.actor.orgId)).toBe(theirCode);
   });
 });
 

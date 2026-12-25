@@ -4,7 +4,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { AppError } from "../errors.js";
 import type { AuthContext } from "../plugins/auth.js";
-import { changeOwnPassword } from "../services/logins.js";
+import { changeOwnPassword } from "../services/users.js";
 import { errorResponses, guardedErrorResponses } from "./responses.js";
 
 // Guessing the current password through a stolen session is limited like login.

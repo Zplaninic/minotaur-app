@@ -1,5 +1,5 @@
 import { AbilityBuilder, createMongoAbility, type MongoAbility } from "@casl/ability";
-import type { MemberRole } from "../types/member.js";
+import type { UserRole } from "../types/user.js";
 
 export type Action = "manage" | "read" | "create" | "update" | "delete" | "export";
 export type Subject =
@@ -14,10 +14,17 @@ export type Subject =
   | "HoldColor"
   | "Route"
   | "RouteLog"
+  | "RouteComment"
+  // Removing other users' route comments. Without it a user removes only their own.
+  | "OthersRouteComments"
+  // Climber accounts: linking them to members, passwords, archiving.
+  | "Climber"
+  // The org's settings, such as its signup link.
+  | "Org"
   | "all";
 export type AppAbility = MongoAbility<[Action, Subject]>;
 
-export type AbilityUser = { memberId: string; role: MemberRole };
+export type AbilityUser = { userId: string; role: UserRole };
 
 // The only place that says what each role may do. The backend enforces it;
 // the apps use it to hide what is not allowed.
@@ -29,11 +36,14 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       can("manage", "all");
       break;
     case "trainer":
-      // Includes setting routes (hold colors, routes) and logging
-      // one's own ascents; a member only ever deletes their own logs.
+      // Includes setting routes (hold colors, routes), logging one's own
+      // ascents and removing anyone's route comments; a user only ever
+      // deletes their own logs.
       can("manage", "all");
       // Trainers see groups; only admins set them up.
       cannot(["create", "update", "delete"], "Group");
+      // Trainers add and edit members; only admins delete them.
+      cannot("delete", "Member");
       // Subscriptions and payments are for admins only.
       cannot("manage", "Subscription");
       // The activity log is for admins only.
@@ -42,12 +52,16 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       cannot("manage", "EnrollmentRequest");
       // Who can log in, and with which role, is for admins only.
       cannot("manage", "Team");
+      cannot("manage", "Climber");
+      cannot("manage", "Org");
       // Exported files take members' and guardians' data out of the app; admins only.
       cannot("export", "all");
       break;
-    case "member":
-    case "child":
-      // No rights yet; these roles cannot log in.
+    case "climber":
+      // Browse the routes, see who climbed them, keep a log of one's own
+      // climbs, and comment.
+      can("read", ["Route", "HoldColor", "RouteLog", "RouteComment"]);
+      can(["create", "delete"], ["RouteLog", "RouteComment"]);
       break;
   }
 

@@ -59,6 +59,7 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
   vertical-align: middle;
+  white-space: nowrap;
 }
 
 .actions {

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
 import {
   addTrainingSession,
@@ -26,8 +26,8 @@ beforeEach(async () => {
   await resetDb(prisma);
   orgId = await createOrg(prisma);
   actor = systemActor(Number(orgId));
-  admin = { orgId: actor.orgId, memberId: (await createLoginMember(prisma, orgId, "admin")).memberId };
-  trainerId = String((await createLoginMember(prisma, orgId, "trainer")).memberId);
+  admin = { orgId: actor.orgId, userId: (await createLoginMember(prisma, orgId, "admin")).userId };
+  trainerId = String((await createLoginMember(prisma, orgId, "trainer")).userId);
 });
 
 afterAll(async () => {
@@ -77,7 +77,7 @@ describe("recording", () => {
 
     const { items } = await list({ memberId: member.id });
     expect(items.map((event) => event.action)).toEqual(["member_updated", "member_created"]);
-    expect(items[0]?.actor?.id).toBe(String(admin?.memberId));
+    expect(items[0]?.actor?.id).toBe(String(admin?.userId));
     expect(items[0]?.changes).toEqual({ name: { changed: true }, email: { changed: true } });
 
     const stored = JSON.stringify(await prisma.auditEvent.findMany());
@@ -93,7 +93,7 @@ describe("recording", () => {
   });
 
   it("resolves the group owner to a name", async () => {
-    const otherTrainer = String((await createLoginMember(prisma, orgId, "trainer", "other@example.com")).memberId);
+    const otherTrainer = String((await createLoginMember(prisma, orgId, "trainer", "other@example.com")).userId);
     const created = await createGroup(prisma, admin, { ...group, ownerId: trainerId });
     await updateGroup(prisma, admin, created.id, { ...group, ownerId: otherTrainer, to: "19:30", maxMembers: 12 });
 
@@ -101,8 +101,8 @@ describe("recording", () => {
     expect(updated?.group?.id).toBe(created.id);
     expect(updated?.changes).toEqual({
       owner: {
-        from: { kind: "member", id: trainerId, name: "Test", surname: "trainer" },
-        to: { kind: "member", id: otherTrainer, name: "Test", surname: "trainer" },
+        from: { kind: "user", id: trainerId, name: "Test", surname: "trainer" },
+        to: { kind: "user", id: otherTrainer, name: "Test", surname: "trainer" },
       },
       to: { from: "19:00", to: "19:30" },
       maxMembers: { from: null, to: 12 },
@@ -117,7 +117,7 @@ describe("recording", () => {
 
     beforeEach(async () => {
       groupId = (await createGroup(prisma, actor, { ...group, ownerId: trainerId })).id;
-      childId = String((await createLoginMember(prisma, orgId, "child")).memberId);
+      childId = String((await createClubMember(prisma, orgId)).memberId);
       await addGroupMember(prisma, actor, groupId, childId, TODAY);
       sessionId = (await addTrainingSession(prisma, actor, groupId, "2026-11-16", TODAY)).id;
       const subscription = { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
@@ -146,7 +146,7 @@ describe("recording", () => {
       await setMonthPaid(prisma, admin, target(), true);
       await updateSubscription(prisma, admin, subscriptionId, { name: "Kids 2x", sessionsPerWeek: 2, price: 5000 });
 
-      const { items } = await list({ actorId: String(admin?.memberId) });
+      const { items } = await list({ actorId: String(admin?.userId) });
       expect(items.map((event) => [event.action, event.changes])).toEqual([
         ["subscription_updated", { price: { from: 4500, to: 5000 } }],
         ["month_paid_set", { paid: { from: false, to: true } }],

@@ -63,14 +63,6 @@ describe("validateMemberDraft", () => {
     });
   });
 
-  it("requires an email only for members who log in", () => {
-    expect(validateMemberDraft(adult, today, { emailRequired: true })).toEqual({
-      ok: false,
-      errors: { email: "email" },
-    });
-    expect(validateMemberDraft({ ...adult, email: "marko@example.com" }, today, { emailRequired: true }).ok).toBe(true);
-  });
-
   it("reports guardian fields by their index", () => {
     const guardian = { ...newGuardianDraft("a"), surname: "Horvat", email: "iva@" };
     const result = validateMemberDraft({ ...adult, guardians: [guardian] }, today);
@@ -134,11 +126,11 @@ describe("editing a member", () => {
     name: "Lovro",
     surname: "Golub",
     birthday: "2016-04-02",
-    role: "child",
     taxNumber: null,
     email: null,
     phone: "+385 91 000 0000",
     guardians: [{ id: "3", name: "Maja", surname: "Golub", email: null, phone: null }],
+    user: null,
     isNew: false,
     createdAt: "2026-11-15T17:00:00.000Z",
   };

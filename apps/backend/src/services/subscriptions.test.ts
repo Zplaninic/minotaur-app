@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
 import { createMonthSessions, setMonthPaid, setMonthSubscription } from "./attendance.js";
 import { systemActor, type Actor } from "./audit.js";
@@ -84,8 +84,8 @@ describe("payments", () => {
 
   // Leo and Nora have Kids 2x in October and November, Mia has none.
   beforeEach(async () => {
-    adminId = String((await createLoginMember(prisma, orgId, "admin")).memberId);
-    const trainerId = String((await createLoginMember(prisma, orgId, "trainer")).memberId);
+    adminId = String((await createLoginMember(prisma, orgId, "admin")).userId);
+    const trainerId = String((await createLoginMember(prisma, orgId, "trainer")).userId);
     groupId = (
       await createGroup(prisma, actor, {
         ownerId: trainerId,
@@ -98,7 +98,7 @@ describe("payments", () => {
       })
     ).id;
     const child = async (surname: string) => {
-      const id = String((await createLoginMember(prisma, orgId, "child", `${surname}@example.com`)).memberId);
+      const id = String((await createClubMember(prisma, orgId, `${surname}@example.com`)).memberId);
       await prisma.member.update({ where: { id: Number(id) }, data: { surname } });
       await addGroupMember(prisma, actor, groupId, id, "2026-10-01");
       return id;
@@ -185,7 +185,7 @@ describe("payments", () => {
 
     it("leaves out paid months, the current month and archived members", async () => {
       await pay(leo, "2026-10");
-      await archiveMember(prisma, { orgId: actor.orgId, memberId: Number(adminId) }, nora, new Date(), TODAY);
+      await archiveMember(prisma, { orgId: actor.orgId, userId: Number(adminId) }, nora, new Date(), TODAY);
       expect(await listOverduePayments(prisma, actor.orgId, TODAY)).toEqual({ items: [], total: 0 });
     });
 

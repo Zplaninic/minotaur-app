@@ -2,7 +2,7 @@ import { ApiError } from "@repo/shared/client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { api } from "../../api/client";
 import { translate as t } from "../../lib/messages";
-import { ana, Providers } from "../members/testUtils";
+import { Providers } from "../members/testUtils";
 import { AddGroupScreen } from "./AddGroupScreen";
 
 jest.mock("../../api/client", () => ({ api: { fetch: jest.fn() } }));
@@ -20,7 +20,7 @@ jest.mock("@react-native-community/datetimepicker", () => {
 
 const fetchMock = jest.mocked(api.fetch);
 
-const petra = { ...ana, id: "2", name: "Petra", surname: "Kovač", birthday: "1990-05-01", role: "trainer", guardians: [] };
+const petra = { id: "2", name: "Petra", surname: "Kovač", email: "petra@example.com", role: "trainer" };
 
 let postedBody: unknown;
 
@@ -29,8 +29,8 @@ beforeEach(() => {
   postedBody = undefined;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (path, _schema, init) => {
-    if (path.startsWith("/members?role=trainer")) {
-      return { items: [petra], page: 1, pageSize: 100, total: 1 };
+    if (path === "/team") {
+      return { items: [petra] };
     }
     if (path === "/groups" && init?.method === "POST") {
       postedBody = JSON.parse(String(init.body));

@@ -1,5 +1,4 @@
 import { MIN_PASSWORD_LENGTH, teamRole } from "@repo/shared";
-import { isLoginRole } from "@repo/shared/auth";
 import {
   emptyTeamMemberDraft,
   toErrorCode,
@@ -22,7 +21,7 @@ type AddTeamMemberFormProps = {
   onSaved: () => void;
 };
 
-// Gives a new person or an existing member a role that can log in, and a password.
+// Gives a new person or an existing member an account on the team, and a password.
 export const AddTeamMemberForm = ({ onCancel, onSaved }: AddTeamMemberFormProps) => {
   const { errorMessage, t } = useMessages();
   const everyone = useAllMembers();
@@ -51,8 +50,10 @@ export const AddTeamMemberForm = ({ onCancel, onSaved }: AddTeamMemberFormProps)
     }
   };
 
-  // Logging in needs an email, so members without one are not offered.
-  const candidates = (everyone.data ?? []).filter((member) => !isLoginRole(member.role) && member.email !== null);
+  // Members who already have an account are not offered: a climber joins the
+  // team from the climbers page. Logging in needs an email, so members without
+  // one are not offered either.
+  const candidates = (everyone.data ?? []).filter((member) => member.user === null && member.email !== null);
 
   return (
     <form className={styles.form} onSubmit={onSubmit} noValidate>

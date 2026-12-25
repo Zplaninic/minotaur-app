@@ -1,9 +1,7 @@
 import { recommendGroups, type GroupCapacity } from "@repo/enrollment";
 import {
   ADULT_AGE,
-  DEFAULT_MEMBER_ROLE,
   type AcceptEnrollmentChildBody,
-  type MemberRole,
   type CreateEnrollmentRequestBody,
   type EnrollmentChildStatus,
   type EnrollmentRequestState,
@@ -389,9 +387,9 @@ const requireNotMemberYet = async (
   }
 };
 
-// Adults join as members on their own; children as children with the parent
-// as guardian. Ages count in whole years.
-const roleForAge = (age: number): MemberRole => (Math.floor(age) >= ADULT_AGE ? "member" : DEFAULT_MEMBER_ROLE);
+// Adults join on their own; children get the parent as guardian. Ages count
+// in whole years.
+const isAdult = (age: number): boolean => Math.floor(age) >= ADULT_AGE;
 
 // Makes the child a member of the actor's org and adds them to the group, all
 // or nothing. A child under 18 gets the parent as guardian. today is
@@ -416,8 +414,7 @@ export const acceptEnrollmentChild = async (
     });
     const contact = { email: request.parentEmail, phone: request.parentPhone };
     await requireNotMemberYet(tx, orgId, contact, child.name, body.surname);
-    const role = roleForAge(child.age);
-    const guardianId = role === "member" ? null : await requestGuardian(tx, orgId, requestDbId);
+    const guardianId = isAdult(child.age) ? null : await requestGuardian(tx, orgId, requestDbId);
 
     // Only a pending child is updated, so a second accept of the same child
     // in a parallel request finds nothing to change.
@@ -429,7 +426,7 @@ export const acceptEnrollmentChild = async (
       throw notPending();
     }
     const member = await tx.member.create({
-      data: { orgId, name: child.name, surname: body.surname, role, isNew: true },
+      data: { orgId, name: child.name, surname: body.surname, isNew: true },
       select: { id: true },
     });
     if (guardianId !== null) {

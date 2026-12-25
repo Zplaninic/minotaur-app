@@ -1,7 +1,7 @@
 import { errorResponse, listTeamResponse, teamMemberResponse } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createLoginMember, createOrg, resetDb, TEST_PASSWORD } from "../../test/db.js";
+import { authHeaders, createLoginMember, createOrg, createUser, resetDb, TEST_PASSWORD } from "../../test/db.js";
 import { buildServer } from "../server.js";
 import { systemActor } from "../services/audit.js";
 import { login } from "../services/auth.js";
@@ -14,6 +14,7 @@ let app: FastifyInstance;
 let orgId: string;
 let adminId: number;
 let trainerId: number;
+let trainerMemberId: number;
 let admin: { authorization: string };
 let trainer: { authorization: string };
 
@@ -24,8 +25,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await resetDb(app.db);
   orgId = await createOrg(app.db);
-  adminId = (await createLoginMember(app.db, orgId, "admin")).memberId;
-  trainerId = (await createLoginMember(app.db, orgId, "trainer")).memberId;
+  adminId = (await createLoginMember(app.db, orgId, "admin")).userId;
+  ({ userId: trainerId, memberId: trainerMemberId } = await createLoginMember(app.db, orgId, "trainer"));
   admin = await authHeaders(app.db, adminId);
   trainer = await authHeaders(app.db, trainerId);
 });
@@ -63,7 +64,7 @@ const errorCode = (response: { json: () => unknown }) => errorResponse.parse(res
 
 const createMember = (email: string | null = "iva@example.com") =>
   app.db.member.create({
-    data: { orgId: Number(orgId), name: "Iva", surname: "Horvat", birthday: new Date("1985-04-02"), email, role: "member" },
+    data: { orgId: Number(orgId), name: "Iva", surname: "Horvat", birthday: new Date("1985-04-02"), email },
     select: { id: true },
   });
 
@@ -73,11 +74,15 @@ const canLogIn = async (email: string, password: string): Promise<boolean> =>
     () => false,
   );
 
+// A user who is not on the team.
+const createClimber = async (email = "climber@example.com") => ({ id: (await createUser(app.db, orgId, "climber", email)).userId });
+
 const newPerson = { kind: "new", name: "Ana", surname: "Kos", email: "Ana@Example.com", role: "trainer", password: NEW_PASSWORD };
 
 describe("GET /team", () => {
-  it("lists the members who can log in, and nobody else", async () => {
+  it("lists the team, and nobody else", async () => {
     await createMember();
+    await createClimber();
     const response = await app.inject({ method: "GET", url: "/team", headers: admin });
     expect(response.statusCode).toBe(200);
     expect(listTeamResponse.parse(response.json()).items.map((member) => [member.id, member.role])).toEqual([
@@ -116,7 +121,10 @@ describe("POST /team", () => {
       role: "trainer",
     });
     expect(await canLogIn("ana@example.com", NEW_PASSWORD)).toBe(true);
-    expect(await app.db.auditEvent.count({ where: { action: "login_created", actorId: adminId } })).toBe(1);
+    expect(await app.db.auditEvent.count({ where: { action: "user_created", actorId: adminId } })).toBe(1);
+    expect(await app.db.user.findFirst({ where: { email: "ana@example.com" }, select: { memberId: true } })).toEqual({
+      memberId: null,
+    });
   });
 
   it("makes an existing member a trainer and takes them out of their groups", async () => {
@@ -126,14 +134,31 @@ describe("POST /team", () => {
 
     const response = await post({ kind: "existing", memberId: String(id), role: "trainer", password: NEW_PASSWORD });
     expect(response.statusCode).toBe(201);
-    expect(teamMemberResponse.parse(response.json())).toMatchObject({ id: String(id), role: "trainer" });
+    const created = teamMemberResponse.parse(response.json());
+    expect(created).toMatchObject({ name: "Iva", email: "iva@example.com", role: "trainer" });
+    expect(await app.db.user.findUniqueOrThrow({ where: { id: Number(created.id) }, select: { memberId: true } })).toEqual({
+      memberId: id,
+    });
     expect(await canLogIn("iva@example.com", NEW_PASSWORD)).toBe(true);
     expect((await listGroupMembers(app.db, Number(orgId), group.id)).items).toEqual([]);
   });
 
+  it("makes a climber a trainer, who keeps their password", async () => {
+    const { id } = await createClimber();
+    const response = await post({ kind: "climber", userId: String(id), role: "trainer" });
+    expect(response.statusCode).toBe(201);
+    expect(teamMemberResponse.parse(response.json())).toMatchObject({ id: String(id), role: "trainer" });
+    expect(await canLogIn("climber@example.com", TEST_PASSWORD)).toBe(true);
+  });
+
+  it("answers NOT_FOUND for a climber id that is someone on the team", async () => {
+    const response = await post({ kind: "climber", userId: String(trainerId), role: "admin" });
+    expect(response.statusCode).toBe(404);
+  });
+
   it.each([
     ["a short password", { password: "short" }],
-    ["a role that cannot log in", { role: "member" }],
+    ["a role that is not on the team", { role: "climber" }],
     ["an invalid email", { email: "ana@" }],
     ["no name", { name: "" }],
   ])("rejects %s", async (_label, override) => {
@@ -155,8 +180,8 @@ describe("POST /team", () => {
     expect(errorCode(response)).toBe("CONFLICT");
   });
 
-  it("answers CONFLICT for someone already on the team, keeping their password", async () => {
-    const response = await post({ kind: "existing", memberId: String(trainerId), role: "admin", password: NEW_PASSWORD });
+  it("answers CONFLICT for a member who already has an account, keeping their password", async () => {
+    const response = await post({ kind: "existing", memberId: String(trainerMemberId), role: "admin", password: NEW_PASSWORD });
     expect(response.statusCode).toBe(409);
     expect(await canLogIn("trainer@example.com", TEST_PASSWORD)).toBe(true);
   });
@@ -164,7 +189,7 @@ describe("POST /team", () => {
   it("answers NOT_FOUND for a member of another club", async () => {
     const otherOrg = await createOrg(app.db, "Other club");
     const other = await app.db.member.create({
-      data: { orgId: Number(otherOrg), name: "Eva", surname: "Other", email: "eva@example.com", role: "member" },
+      data: { orgId: Number(otherOrg), name: "Eva", surname: "Other", email: "eva@example.com" },
       select: { id: true },
     });
     const response = await post({ kind: "existing", memberId: String(other.id), role: "trainer", password: NEW_PASSWORD });
@@ -197,14 +222,14 @@ describe("PATCH /team/:id", () => {
     expect(errorCode(response)).toBe("CONFLICT");
   });
 
-  it("rejects a role that cannot log in", async () => {
-    const response = await patch(trainerId, { role: "member" });
+  it("rejects a role that is not on the team", async () => {
+    const response = await patch(trainerId, { role: "climber" });
     expect(response.statusCode).toBe(400);
     expect(errorCode(response)).toBe("VALIDATION_ERROR");
   });
 
-  it("answers NOT_FOUND for a member who is not on the team", async () => {
-    const { id } = await createMember();
+  it("answers NOT_FOUND for a user who is not on the team", async () => {
+    const { id } = await createClimber();
     expect((await patch(id, { role: "trainer" })).statusCode).toBe(404);
   });
 
@@ -233,8 +258,8 @@ describe("PUT /team/:id/password", () => {
     expect(errorCode(response)).toBe("VALIDATION_ERROR");
   });
 
-  it("answers NOT_FOUND for a member who is not on the team", async () => {
-    const { id } = await createMember();
+  it("answers NOT_FOUND for a user who is not on the team", async () => {
+    const { id } = await createClimber();
     expect((await putPassword(id, { password: NEW_PASSWORD })).statusCode).toBe(404);
   });
 
@@ -244,16 +269,15 @@ describe("PUT /team/:id/password", () => {
 });
 
 describe("DELETE /team/:id", () => {
-  it("turns the trainer into a member who can no longer log in", async () => {
+  it("turns the trainer into a climber, who keeps their account", async () => {
     const response = await remove(trainerId);
     expect(response.statusCode).toBe(204);
-    expect(await app.db.member.findUnique({ where: { id: trainerId }, select: { role: true, deletedAt: true } })).toEqual({
-      role: "member",
+    expect(await app.db.user.findUnique({ where: { id: trainerId }, select: { role: true, deletedAt: true } })).toEqual({
+      role: "climber",
       deletedAt: null,
     });
-    expect(await app.db.login.count({ where: { memberId: trainerId } })).toBe(0);
-    expect(await canLogIn("trainer@example.com", TEST_PASSWORD)).toBe(false);
-    expect((await app.inject({ method: "GET", url: "/me", headers: trainer })).statusCode).toBe(401);
+    expect(await canLogIn("trainer@example.com", TEST_PASSWORD)).toBe(true);
+    expect((await app.inject({ method: "GET", url: "/members", headers: trainer })).statusCode).toBe(403);
   });
 
   it("refuses to remove the admin's own access", async () => {
@@ -269,8 +293,8 @@ describe("DELETE /team/:id", () => {
     expect(await canLogIn("trainer@example.com", TEST_PASSWORD)).toBe(true);
   });
 
-  it("answers NOT_FOUND for a member who is not on the team", async () => {
-    const { id } = await createMember();
+  it("answers NOT_FOUND for a user who is not on the team", async () => {
+    const { id } = await createClimber();
     expect((await remove(id)).statusCode).toBe(404);
   });
 

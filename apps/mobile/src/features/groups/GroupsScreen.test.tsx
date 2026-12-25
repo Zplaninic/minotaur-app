@@ -55,7 +55,7 @@ describe("GroupsScreen", () => {
   });
 
   it("puts the logged-in trainer's own groups first and marks them", async () => {
-    const mine = { ...group, id: "2", owner: { id: admin.memberId, name: "Zvonimir", surname: "Admin" } };
+    const mine = { ...group, id: "2", owner: { id: admin.userId, name: "Zvonimir", surname: "Admin" } };
     answer(admin, async () => ({ items: [group, mine] }));
     await renderScreen();
     const rows = await screen.findAllByRole("button", { name: /^Open group/ });
