@@ -1,8 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createClubMember, createGuardian, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { TEST_PASSWORD, createClubMember, createGuardian, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
 import { addTrainingSession, getGroupAttendance, markAttendance } from "./attendance.js";
 import { systemActor, type Actor } from "./audit.js";
+import { login } from "./auth.js";
 import { addGroupMember, createGroup, listGroupMembers } from "./groups.js";
 import { ageOn, archiveMember, createMember, getMember, listMembers, updateMember } from "./members.js";
 
@@ -262,10 +263,47 @@ describe("updateMember", () => {
     });
   });
 
-  it("changes a linked member's email without changing the email they log in with", async () => {
+  it("gives a linked account the new name, surname and email, which they then log in with", async () => {
+    const { memberId, userId } = await createLoginMember(prisma, orgId, "trainer");
+    await updateMember(
+      prisma,
+      actor,
+      String(memberId),
+      { ...edit, name: "Ana", surname: "Novak", email: "New@Example.com" },
+      today,
+    );
+    expect(
+      await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, surname: true, email: true } }),
+    ).toEqual({ name: "Ana", surname: "Novak", email: "new@example.com" });
+    await expect(login(prisma, { email: "new@example.com", password: TEST_PASSWORD }, now)).resolves.toMatchObject({
+      me: { userId: String(userId) },
+    });
+  });
+
+  it("keeps the account's email when the member's email is cleared", async () => {
     const { memberId, userId, email } = await createLoginMember(prisma, orgId, "trainer");
-    await updateMember(prisma, actor, String(memberId), { ...edit, email: "new@example.com" }, today);
+    await updateMember(prisma, actor, String(memberId), edit, today);
     expect(await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } })).toEqual({ email });
+  });
+
+  it("refuses an email another account logs in with, and changes nothing", async () => {
+    await createLoginMember(prisma, orgId, "admin", "taken@example.com");
+    const { memberId, email } = await createLoginMember(prisma, orgId, "trainer");
+    await expect(
+      updateMember(prisma, actor, String(memberId), { ...edit, name: "Changed", email: "taken@example.com" }, today),
+    ).rejects.toMatchObject({ code: "EMAIL_TAKEN", statusCode: 409 });
+    expect(await prisma.member.findUniqueOrThrow({ where: { id: memberId }, select: { name: true, email: true } })).toEqual({
+      name: "Test",
+      email,
+    });
+  });
+
+  it("lets an unlinked member use an email that an account logs in with", async () => {
+    await createLoginMember(prisma, orgId, "admin", "taken@example.com");
+    const created = await createMember(prisma, actor, adult(), today);
+    await expect(
+      updateMember(prisma, actor, created.id, { ...edit, email: "taken@example.com" }, today),
+    ).resolves.toMatchObject({ email: "taken@example.com" });
   });
 
   it("refuses a birthday in the future", async () => {

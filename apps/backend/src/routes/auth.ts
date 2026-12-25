@@ -10,8 +10,9 @@ import { errorResponses, guardedErrorResponses } from "./responses.js";
 
 // Brute-force protection for the open routes, per client IP address.
 const LOGIN_RATE_LIMIT = { max: 5, timeWindow: "1 minute" };
-// Signing up is done once, so a few tries an hour are plenty.
-const SIGNUP_RATE_LIMIT = { max: 10, timeWindow: "1 hour" };
+// Signing up is done once per person, but a gym's Wi-Fi puts everyone who
+// scans the signup code behind one address.
+const SIGNUP_RATE_LIMIT = { max: 50, timeWindow: "1 hour" };
 
 // The token travels in the body for the "token" transport, else in a cookie.
 const startSession = (reply: FastifyReply, transport: SessionTransport, result: LoginResult) => {

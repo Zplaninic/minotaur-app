@@ -16,6 +16,7 @@ import { monthOf, monthStart, toDbDate, toIsoDate } from "./dates.js";
 import { leaveGroups } from "./groups.js";
 import { guardianSelect, toGuardianResponse } from "./guardians.js";
 import { requireDbId, toApiId } from "./ids.js";
+import { syncUserFromMember } from "./users.js";
 
 const memberSelect = {
   id: true,
@@ -221,9 +222,9 @@ export const getMember = async (db: Db, orgId: number, memberId: string): Promis
   return toMemberResponse(member);
 };
 
-// Replaces the editable fields. A taken OIB or login email is a unique
-// constraint error, answered as CONFLICT. Unlinked guardians are kept. A
-// member who logs in keeps an email: it is their login name.
+// Replaces the editable fields. A taken OIB is a unique constraint error,
+// answered as CONFLICT. Unlinked guardians are kept. A linked account takes
+// the new name, surname and email (see syncUserFromMember).
 const editableSelect = {
   name: true,
   surname: true,
@@ -280,6 +281,7 @@ export const updateMember = async (
         phone: body.phone ?? null,
       },
     });
+    await syncUserFromMember(tx, memberDbId, { name: body.name, surname: body.surname, email: body.email ?? null });
     await tx.memberGuardian.deleteMany({ where: { memberId: memberDbId } });
     await linkGuardians(tx, actor.orgId, memberDbId, guardians);
 

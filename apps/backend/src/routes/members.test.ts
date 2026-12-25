@@ -190,6 +190,19 @@ describe("PUT /members/:id and GET /members/:id", () => {
     const response = await app.inject({ method: "GET", url: "/members/999999", headers });
     expect(response.statusCode).toBe(404);
   });
+
+  it("answers EMAIL_TAKEN when a linked member gets an email another account logs in with", async () => {
+    const { memberId } = await createLoginMember(app.db, orgId, "trainer");
+    const response = await app.inject({
+      method: "PUT",
+      url: `/members/${memberId}`,
+      // The admin who is logged in uses admin@example.com.
+      payload: { name: "Test", surname: "trainer", birthday: "1990-01-01", email: "admin@example.com" },
+      headers,
+    });
+    expect(response.statusCode).toBe(409);
+    expect(errorResponse.parse(response.json()).code).toBe("EMAIL_TAKEN");
+  });
 });
 
 describe("DELETE /members/:id", () => {

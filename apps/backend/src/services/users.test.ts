@@ -166,6 +166,16 @@ describe("archiveUser", () => {
     expect(await prisma.user.findUniqueOrThrow({ where: { id: userId } })).toMatchObject({ deletedAt: now });
   });
 
+  it("unlinks the member, so they can get a new account, and logs the unlink", async () => {
+    const { memberId, userId } = await createLoginMember(prisma, orgId, "climber");
+    await archiveUser(prisma, actor, userId, now);
+
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: userId } })).toMatchObject({ memberId: null });
+    const event = await prisma.auditEvent.findFirstOrThrow({ where: { action: "user_archived", userId } });
+    expect(event).toMatchObject({ memberId, changes: { member: { from: memberId, to: null } } });
+    await expect(createUserForMember(prisma, actor, memberId, "trainer", NEW_PASSWORD, TODAY)).resolves.toBeTypeOf("number");
+  });
+
   it("refuses the owner of an active group", async () => {
     const group = await trainerGroup();
     const owner = await prisma.group.findUniqueOrThrow({ where: { id: Number(group.id) }, select: { ownerId: true } });

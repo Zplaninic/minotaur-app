@@ -22,6 +22,7 @@ import { teamRoutes } from "./routes/team.js";
 
 export const buildServer = async (): Promise<FastifyInstance> => {
   const app = Fastify({
+    trustProxy: config.TRUST_PROXY,
     logger: {
       level: config.LOG_LEVEL,
       serializers: {

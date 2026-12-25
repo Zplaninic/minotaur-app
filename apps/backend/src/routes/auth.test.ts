@@ -170,8 +170,8 @@ describe("POST /auth/signup", () => {
     expect(errorResponse.parse(response.json()).code).toBe("VALIDATION_ERROR");
   });
 
-  it("answers RATE_LIMITED after 10 attempts in an hour", async () => {
-    for (let attempt = 0; attempt < 10; attempt += 1) {
+  it("answers RATE_LIMITED after 50 attempts in an hour", async () => {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
       expect((await signup({ ...details, joinCode: "NOPE2345" })).statusCode).toBe(400);
     }
     expect((await signup({ ...details, joinCode: "NOPE2345" })).statusCode).toBe(429);

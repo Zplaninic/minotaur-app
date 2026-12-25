@@ -137,6 +137,27 @@ export const createUser = async (
   });
 };
 
+// A linked member was edited: their account takes the new name, surname and
+// email, as it was the member's email that the account was made with. With
+// no email the account keeps its own, because it is their login name. An
+// email another account logs in with is refused.
+export const syncUserFromMember = async (
+  tx: Prisma.TransactionClient,
+  memberId: number,
+  details: { name: string; surname: string; email: string | null },
+): Promise<void> => {
+  const user = await tx.user.findFirst({ where: { memberId, deletedAt: null }, select: { id: true, email: true } });
+  if (!user) {
+    return;
+  }
+  // Login looks emails up lowercase.
+  const email = details.email?.toLowerCase() ?? user.email;
+  if (email !== user.email && (await tx.user.count({ where: { email, deletedAt: null, id: { not: user.id } } })) > 0) {
+    throw new AppError("EMAIL_TAKEN", 409, "Another account already logs in with this email");
+  }
+  await tx.user.update({ where: { id: user.id }, data: { name: details.name, surname: details.surname, email } });
+};
+
 // A new password ends every session, so a leaked password stops working everywhere.
 export const setUserPassword = async (db: Db, actor: Actor, userId: number, password: string): Promise<void> => {
   const passwordHash = await hashPassword(validPassword(password));
@@ -213,11 +234,19 @@ export const setUserRole = async (db: Db, actor: Actor, userId: number, role: Us
 // Their logs and history stay.
 export const archiveUser = async (db: Db, actor: Actor, userId: number, now: Date): Promise<void> => {
   await db.$transaction(async (tx) => {
-    await findActiveUser(tx, actor, userId);
+    const user = await findActiveUser(tx, actor, userId);
     await refuseIfOwnsGroups(tx, userId);
-    await tx.user.update({ where: { id: userId }, data: { deletedAt: now } });
+    // The member link goes too: a member has at most one account, archived
+    // ones included, so a kept link would block them from ever getting a new one.
+    await tx.user.update({ where: { id: userId }, data: { deletedAt: now, memberId: null } });
     await deleteUserSessions(tx, userId);
-    await recordEvent(tx, actor, { action: "user_archived", userId });
+    await recordEvent(tx, actor, {
+      action: "user_archived",
+      userId,
+      ...(user.memberId === null
+        ? {}
+        : { memberId: user.memberId, changes: { member: { from: user.memberId, to: null } } }),
+    });
   });
 };
 
