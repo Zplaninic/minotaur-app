@@ -26,7 +26,7 @@ apps/
       db/                   the single PrismaClient instance
       plugins/              cross-cutting plugins (auth, db, error handler)
       auth/                 passwords (scrypt) and sessions (hashed tokens)
-      cli/                  backend commands: org:create, login:create, login:set-password, member:set-role
+      cli/                  backend commands: org:create, user:create, user:set-password, user:set-role
   frontend/                 @repo/frontend: React + Vite, TanStack Query
     src/
       main.tsx              entry point, providers
@@ -52,7 +52,7 @@ packages/
         <resource>.ts       schemas and types for one resource
         common.ts           pagination, id, errorResponse
       auth/                 imported as "@repo/shared/auth", by all apps
-        roles.ts            LOGIN_ROLES: which member roles may log in
+        roles.ts            STAFF_ROLES: the user roles on the team (trainer, admin)
         abilities.ts        defineAbilityFor: CASL rules, what each role may do
       client/               imported as "@repo/shared/client", by frontend and mobile
         apiClient.ts        createApiClient: fetch, parse with zod, ApiError
@@ -155,7 +155,8 @@ Routes
   direct database access in handlers.
 - Every route declares the ability it needs with
   `onRequest: app.requireAbility(action, subject)`, or `app.requireSession`
-  for routes about the logged-in member. Only `POST /auth/login` is open.
+  for routes about the logged-in user. Only `POST /auth/login` and
+  `POST /auth/signup` are open.
   `onRequest`, not `preHandler`: it runs before body validation, so logged-out
   callers get 401, not validation details. Declare 401 and 403 in its
   response schemas.

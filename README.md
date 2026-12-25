@@ -23,7 +23,7 @@ pnpm --filter @repo/shared build
 pnpm --filter @repo/enrollment build
 pnpm --filter @repo/backend prisma migrate deploy
 pnpm --filter @repo/backend db:seed
-pnpm --filter @repo/backend login:create --org-id 1 --name <name> --surname <surname> --email <email> --role admin
+pnpm --filter @repo/backend user:create --org-id 1 --name <name> --surname <surname> --email <email> --role admin
 ```
 
 - `docker compose up -d` starts PostgreSQL on port 5433 with two databases:
@@ -32,7 +32,7 @@ pnpm --filter @repo/backend login:create --org-id 1 --name <name> --surname <sur
 - `db:seed` fills the dev database with invented demo data: the org (id 1),
   two trainers, groups, children and attendance. The trainers' password is
   `DEMO_TRAINER_PASSWORD` in `apps/backend/src/cli/seed.ts`.
-- `login:create` adds your own admin to that org. It asks for a password of at
+- `user:create` adds your own admin to that org. It asks for a password of at
   least 12 characters.
 
 Then run `pnpm dev` (below) and log in on http://localhost:5173.
@@ -83,11 +83,10 @@ and start with its URL:
 docker compose exec postgres psql -U minotaur -d minotaur_dev -c "CREATE DATABASE minotaur_prod;"
 export PROD_DB=postgresql://minotaur:minotaur@localhost:5433/minotaur_prod
 DATABASE_URL=$PROD_DB pnpm --filter @repo/backend prisma migrate deploy
-# The club's org (id 1). Another club is another org row with its own admin;
-# orgs never see each other's data
-docker compose exec postgres psql -U minotaur -d minotaur_prod -c \
-  "INSERT INTO org (name, \"contactName\", email, \"updatedAt\") VALUES ('<club>', '<contact>', '<email>', now());"
-DATABASE_URL=$PROD_DB pnpm --filter @repo/backend login:create --org-id 1 --name <name> --surname <surname> --email <email> --role admin
+# The club's org. Another club is another org with its own admin; orgs never
+# see each other's data. It prints the org's id for the next command
+DATABASE_URL=$PROD_DB pnpm --filter @repo/backend org:create --name <club> --contact-name <contact> --email <email>
+DATABASE_URL=$PROD_DB pnpm --filter @repo/backend user:create --org-id <id> --name <name> --surname <surname> --email <email> --role admin
 pnpm dev prod
 ```
 
@@ -99,17 +98,26 @@ After pulling new migrations, run `migrate deploy` with it again.
 
 ## Logins
 
-Only trainers and admins log in, with their member email. There is no
-sign-up and no password reset yet; logins are managed with backend commands,
-which ask for the password without showing it:
+An account (a user) is separate from the club's members. A user has a role:
+`climber`, `trainer` or `admin`, and may be linked to one member.
+
+- Climbers sign up themselves with the gym's signup link
+  (`/signup?code=<join code>`). Admins find the link under Settings, Signup
+  link, and can replace it there; the old link then stops working.
+- Admins add trainers and admins under Settings, Team, and link climbers to
+  members, set temporary passwords and remove accounts under Settings,
+  Climbers. There is no email, so a forgotten password is reset by an admin.
+
+The same is possible with backend commands, which ask for the password
+without showing it:
 
 ```sh
-# First admin: creates the member and the login
-pnpm --filter @repo/backend login:create --org-id 1 --name <name> --surname <surname> [--birthday <YYYY-MM-DD>] --email <email> --role admin
-# Existing member becomes trainer or admin (uses the member's email)
-pnpm --filter @repo/backend login:create --member-id <id> --role trainer
-pnpm --filter @repo/backend login:set-password --member-id <id>
-pnpm --filter @repo/backend member:set-role --member-id <id> --role <child|member|trainer|admin>
+# A user without a member, e.g. the first admin
+pnpm --filter @repo/backend user:create --org-id 1 --name <name> --surname <surname> --email <email> --role admin
+# An account for an existing member (uses the member's email)
+pnpm --filter @repo/backend user:create --member-id <id> --role trainer
+pnpm --filter @repo/backend user:set-password --user-id <id>
+pnpm --filter @repo/backend user:set-role --user-id <id> --role <climber|trainer|admin>
 ```
 
 Each package also has `typecheck`, `lint`, and `test`:
