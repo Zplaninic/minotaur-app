@@ -5,7 +5,9 @@ import {
   MAX_ROUTE_COMMENT_LENGTH,
   canLogFlash,
   climbDateBounds,
+  communityGrade,
   createRouteBody,
+  createRouteLogBody,
   FRENCH_GRADES,
   gradesBetween,
   holdsProblems,
@@ -122,7 +124,12 @@ describe("climbDateBounds", () => {
 describe("listRoutesQuery", () => {
   it("accepts a known sort and rejects others", () => {
     expect(listRoutesQuery.parse({ sort: "gradeDesc" }).sort).toBe("gradeDesc");
-    expect(listRoutesQuery.safeParse({ sort: "rating" }).success).toBe(false);
+    expect(listRoutesQuery.safeParse({ sort: "hardest" }).success).toBe(false);
+  });
+
+  it("filters by the member's status, or routes without a log", () => {
+    expect(listRoutesQuery.parse({ myStatus: "none" }).myStatus).toBe("none");
+    expect(listRoutesQuery.safeParse({ myStatus: "sent-ish" }).success).toBe(false);
   });
 });
 
@@ -133,5 +140,37 @@ describe("createHoldColorBody", () => {
 
   it("rejects a color that is not #rrggbb", () => {
     expect(createHoldColorBody.safeParse({ name: "Yellow", hex: "yellow" }).success).toBe(false);
+  });
+});
+
+describe("communityGrade", () => {
+  it("is null without grades", () => {
+    expect(communityGrade([])).toBeNull();
+  });
+
+  it("rounds the mean place on the scale to the nearest grade", () => {
+    expect(communityGrade(["6a", "6b"])).toBe("6a+");
+    expect(communityGrade(["6a", "6a", "6b"])).toBe("6a+");
+    expect(communityGrade(["5c", "6a", "6a"])).toBe("6a");
+  });
+});
+
+describe("createRouteLogBody", () => {
+  it("accepts a grade and a rating on a send", () => {
+    expect(createRouteLogBody.safeParse({ status: "sent", climbedOn: "2026-12-01", grade: "6a", rating: 4 }).success).toBe(true);
+  });
+
+  it("accepts a rating without a send", () => {
+    expect(createRouteLogBody.safeParse({ status: "project", climbedOn: "2026-12-01", rating: 2 }).success).toBe(true);
+  });
+
+  it("rejects a grade without a send", () => {
+    const result = createRouteLogBody.safeParse({ status: "attempt", climbedOn: "2026-12-01", grade: "6a" });
+    expect(result.error?.issues[0]?.path).toEqual(["grade"]);
+  });
+
+  it("rejects a rating outside 1 to 5", () => {
+    expect(createRouteLogBody.safeParse({ status: "sent", climbedOn: "2026-12-01", rating: 6 }).success).toBe(false);
+    expect(createRouteLogBody.safeParse({ status: "sent", climbedOn: "2026-12-01", rating: 2.5 }).success).toBe(false);
   });
 });
