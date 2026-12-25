@@ -34,6 +34,9 @@ pnpm --filter @repo/backend user:create --org-id 1 --name <name> --surname <surn
   `DEMO_TRAINER_PASSWORD` in `apps/backend/src/cli/seed.ts`.
 - `user:create` adds your own admin to that org. It asks for a password of at
   least 12 characters.
+- Once routes are on the wall, `pnpm --filter @repo/backend db:seed-climbing`
+  adds invented climbers who logged and commented on them. Their password is
+  `DEMO_CLIMBER_PASSWORD` in `apps/backend/src/cli/seedClimbing.ts`.
 
 Then run `pnpm dev` (below) and log in on http://localhost:5173.
 
@@ -119,7 +122,11 @@ An account (a user) is separate from the club's members. A user has a role:
 
 - Climbers sign up themselves with the gym's signup link
   (`/signup?code=<join code>`). Admins find the link under Settings, Signup
-  link, and can replace it there; the old link then stops working.
+  link, and can replace it there; the old link then stops working. Climbers
+  see the routes, who climbed them and everyone's comments, and log and
+  comment themselves.
+- Everyone removes their own climbs and comments; trainers and admins also
+  remove anyone's comments.
 - Admins add trainers and admins under Settings, Team, and link climbers to
   members, set temporary passwords and remove accounts under Settings,
   Climbers. There is no email, so a forgotten password is reset by an admin.

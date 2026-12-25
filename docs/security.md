@@ -51,6 +51,7 @@ What protects the app, and what still has to be checked before it goes live.
 
 - **Signup emails are not verified.** Anyone with the signup link can sign up
   with any email. Someone could take a member's or future trainer's email
-  first. A climber account itself only sees routes and its own logs. Admins
+  first. A climber account itself only sees routes, who climbed them and
+  comments, and adds its own climbs and comments. Admins
   see a warning before linking a climber to a member or adding them to the
   team. The fix is a confirmation email, which needs an email provider.
