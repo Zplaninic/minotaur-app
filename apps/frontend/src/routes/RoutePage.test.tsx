@@ -98,6 +98,25 @@ describe("RoutePage", () => {
     expect(await screen.findByText("Petra Kovač")).toBeInTheDocument();
   });
 
+  it("switches the photo between highlighted holds and full color", async () => {
+    renderPage();
+    const highlight = await screen.findByRole("button", { name: t("route.view.highlight") });
+    const fullColor = screen.getByRole("button", { name: t("route.view.fullColor") });
+    const photo = screen.getByTitle(photoLabel).closest("svg") as SVGSVGElement;
+    expect(highlight).toHaveAttribute("aria-pressed", "true");
+    expect(photo.querySelector("image")).toHaveAttribute("filter");
+
+    fireEvent.click(fullColor);
+    expect(fullColor).toHaveAttribute("aria-pressed", "true");
+    expect(photo.querySelectorAll("image")).toHaveLength(1);
+    expect(photo.querySelector("image")).not.toHaveAttribute("filter");
+    // The holds stay outlined on the color photo.
+    expect(photo.querySelectorAll(":scope > ellipse")).toHaveLength(2);
+
+    fireEvent.click(highlight);
+    expect(photo.querySelector("image")).toHaveAttribute("filter");
+  });
+
   it("logs the member's ascent", async () => {
     renderPage();
     fireEvent.click(await screen.findByLabelText(t("ascentStatus.flash")));

@@ -8,21 +8,34 @@ type RoutePhotoProps = Omit<SVGProps<SVGSVGElement>, "children" | "ref"> & {
   height: number;
   holds: readonly RouteHold[];
   label: string;
+  // Shows the whole photo in color instead of graying out all but the holds.
+  fullColor?: boolean;
   // Drawn above the holds, in photo pixels: the editor's handles.
   children?: ReactNode;
   ref?: Ref<SVGSVGElement>;
 };
 
 // The wall photo with the route's holds in color and everything else in
-// grayscale. Without holds the photo shows in color. Coordinates inside are
+// grayscale, unless fullColor is set. Without holds the photo shows in color. Coordinates inside are
 // photo pixels; holds are stored as shares of the photo's size.
-export const RoutePhoto = ({ src, width, height, holds, label, children, ref, className, ...svgProps }: RoutePhotoProps) => {
+export const RoutePhoto = ({
+  src,
+  width,
+  height,
+  holds,
+  label,
+  fullColor = false,
+  children,
+  ref,
+  className,
+  ...svgProps
+}: RoutePhotoProps) => {
   // useId can contain characters that url(#…) does not accept.
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const grayId = `${id}-gray`;
   const clipId = `${id}-holds`;
   const titleId = `${id}-title`;
-  const highlight = holds.length > 0;
+  const highlight = holds.length > 0 && !fullColor;
 
   return (
     <svg
@@ -48,6 +61,10 @@ export const RoutePhoto = ({ src, width, height, holds, label, children, ref, cl
         <>
           <rect width={width} height={height} className={styles.dim} />
           <image href={src} width={width} height={height} clipPath={`url(#${clipId})`} />
+        </>
+      ) : null}
+      {holds.length > 0 ? (
+        <>
           {holds.map((hold, index) => (
             <ellipse
               key={index}
