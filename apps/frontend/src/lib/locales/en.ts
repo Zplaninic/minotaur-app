@@ -673,6 +673,7 @@ export const en = {
 
   "nav.account": "Account",
   "account.title": "Your account",
+  "account.languageHint": "Until you choose one, the app uses your browser's language. The choice is kept on this device.",
   "passwordForm.title": "Change password",
   "passwordForm.hint": "Changing your password logs you out on every other device. You stay logged in here.",
   "passwordForm.current": "Current password",

@@ -677,6 +677,7 @@ export const hr: Record<keyof typeof en, string> = {
 
   "nav.account": "Račun",
   "account.title": "Vaš račun",
+  "account.languageHint": "Dok ne odaberete jezik, aplikacija koristi jezik vašeg preglednika. Odabir se pamti na ovom uređaju.",
   "passwordForm.title": "Promjena lozinke",
   "passwordForm.hint": "Promjenom lozinke odjavljujete se na svim ostalim uređajima. Ovdje ostajete prijavljeni.",
   "passwordForm.current": "Trenutna lozinka",

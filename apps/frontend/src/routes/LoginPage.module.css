@@ -25,8 +25,3 @@
 .title {
   font-size: var(--text-2xl);
 }
-
-.language {
-  display: flex;
-  justify-content: center;
-}
