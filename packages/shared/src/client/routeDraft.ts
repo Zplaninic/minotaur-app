@@ -11,7 +11,7 @@ export type RouteDraft = {
 };
 
 // Apps turn these codes into their own messages.
-export type RouteFieldError = "name" | "grade" | "setter" | "setOn" | "invalid";
+export type RouteFieldError = "name" | "grade" | "setter" | "setOn" | "setOnFuture" | "invalid";
 
 // Keyed by field: "name", "grade", "setterId", "setOn".
 export type RouteFieldErrors = Partial<Record<string, RouteFieldError>>;
@@ -42,13 +42,14 @@ const fieldErrors: Partial<Record<string, RouteFieldError>> = {
   setOn: "setOn",
 };
 
-export const validateRouteDraft = (draft: RouteDraft): RouteDraftValidation => {
+// A route is set on today at the latest.
+export const validateRouteDraft = (draft: RouteDraft, today: string): RouteDraftValidation => {
   const result = createRouteBody.safeParse({
     ...draft,
     holdColorId: draft.holdColorId === "" ? null : draft.holdColorId,
   });
   if (result.success) {
-    return { ok: true, body: result.data };
+    return result.data.setOn > today ? { ok: false, errors: { setOn: "setOnFuture" } } : { ok: true, body: result.data };
   }
   const errors: RouteFieldErrors = {};
   for (const issue of result.error.issues) {

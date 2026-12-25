@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createHoldColorBody } from "./holdColor.js";
-import { createRouteBody, FRENCH_GRADES, gradesBetween, routeHold } from "./route.js";
+import {
+  canLogFlash,
+  climbDateBounds,
+  createRouteBody,
+  FRENCH_GRADES,
+  gradesBetween,
+  holdsProblems,
+  listRoutesQuery,
+  routeHold,
+} from "./route.js";
 
 const route = { grade: "6a+", setterId: "2", setOn: "2026-12-20" };
 
@@ -52,6 +61,54 @@ describe("routeHold", () => {
     ["an unknown role", { role: "knee" }],
   ])("rejects %s", (_label, override) => {
     expect(routeHold.safeParse({ role: "hand", cx: 0.5, cy: 0.5, rx: 0.02, ry: 0.02, ...override }).success).toBe(false);
+  });
+});
+
+describe("holdsProblems", () => {
+  const holds = (...roles: ("start" | "hand" | "finish")[]) => roles.map((role) => ({ role }));
+
+  it("finds none with one or two start and finish holds", () => {
+    expect(holdsProblems(holds("start", "hand", "finish"))).toEqual([]);
+    expect(holdsProblems(holds("start", "start", "hand", "finish", "finish"))).toEqual([]);
+  });
+
+  it("asks for a start and a finish", () => {
+    expect(holdsProblems([])).toEqual(["noStart", "noFinish"]);
+    expect(holdsProblems(holds("start", "hand"))).toEqual(["noFinish"]);
+  });
+
+  it("allows at most two of each", () => {
+    expect(holdsProblems(holds("start", "start", "start", "finish", "finish", "finish"))).toEqual([
+      "tooManyStarts",
+      "tooManyFinishes",
+    ]);
+  });
+});
+
+describe("canLogFlash", () => {
+  it("allows a flash only as the first log", () => {
+    expect(canLogFlash(null)).toBe(true);
+    expect(canLogFlash("attempt")).toBe(false);
+  });
+});
+
+describe("climbDateBounds", () => {
+  it("runs from the set day to today", () => {
+    expect(climbDateBounds({ setOn: "2026-12-01", strippedOn: null }, "2026-12-20")).toEqual({
+      min: "2026-12-01",
+      max: "2026-12-20",
+    });
+  });
+
+  it("ends on the strip day of a stripped route", () => {
+    expect(climbDateBounds({ setOn: "2026-12-01", strippedOn: "2026-12-10" }, "2026-12-20").max).toBe("2026-12-10");
+  });
+});
+
+describe("listRoutesQuery", () => {
+  it("accepts a known sort and rejects others", () => {
+    expect(listRoutesQuery.parse({ sort: "gradeDesc" }).sort).toBe("gradeDesc");
+    expect(listRoutesQuery.safeParse({ sort: "rating" }).success).toBe(false);
   });
 });
 

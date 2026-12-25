@@ -73,6 +73,9 @@ export const updateRoute = (api: ApiClient, routeId: string, body: UpdateRouteBo
 export const stripRoute = (api: ApiClient, routeId: string): Promise<RouteResponse> =>
   api.fetch(`${routePath(routeId)}/strip`, routeResponse, { method: "POST" });
 
+export const unstripRoute = (api: ApiClient, routeId: string): Promise<RouteResponse> =>
+  api.fetch(`${routePath(routeId)}/unstrip`, routeResponse, { method: "POST" });
+
 export const replaceRouteHolds = (
   api: ApiClient,
   routeId: string,

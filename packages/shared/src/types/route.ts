@@ -39,6 +39,24 @@ export const routeHold = z.object({
 });
 export type RouteHold = z.infer<typeof routeHold>;
 
+// A complete route has one or two start holds (one per hand) and a finish of
+// one or two holds.
+export const MAX_START_HOLDS = 2;
+export const MAX_FINISH_HOLDS = 2;
+
+// What keeps a route from being completely set up.
+export const routeSetupProblem = z.enum(["noPhoto", "noStart", "tooManyStarts", "noFinish", "tooManyFinishes"]);
+export type RouteSetupProblem = z.infer<typeof routeSetupProblem>;
+
+export const holdsProblems = (holds: readonly { role: HoldRole }[]): RouteSetupProblem[] => {
+  const starts = holds.filter((hold) => hold.role === "start").length;
+  const finishes = holds.filter((hold) => hold.role === "finish").length;
+  return [
+    ...(starts === 0 ? (["noStart"] as const) : starts > MAX_START_HOLDS ? (["tooManyStarts"] as const) : []),
+    ...(finishes === 0 ? (["noFinish"] as const) : finishes > MAX_FINISH_HOLDS ? (["tooManyFinishes"] as const) : []),
+  ];
+};
+
 export const createRouteBody = z.object({
   // Left out or blank means the route has no name.
   name: z
@@ -88,6 +106,20 @@ export type AscentStatus = z.infer<typeof ascentStatus>;
 // Whether a status means the route was climbed to the top without falling.
 export const isSend = (status: AscentStatus): boolean => status === "flash" || status === "sent";
 
+// A flash is a send on the first try, so only a member's first log on a route
+// can be one. myBestStatus is null exactly when the member has no log yet.
+export const canLogFlash = (myBestStatus: AscentStatus | null): boolean => myBestStatus === null;
+
+// The days a climb of the route can be logged on, both YYYY-MM-DD and
+// included: from the day it was set to today, or to the day it was stripped.
+export const climbDateBounds = (
+  route: { setOn: string; strippedOn: string | null },
+  today: string,
+): { min: string; max: string } => ({
+  min: route.setOn,
+  max: route.strippedOn !== null && route.strippedOn < today ? route.strippedOn : today,
+});
+
 export const routeResponse = z.object({
   id,
   name: z.string().nullable(),
@@ -99,6 +131,10 @@ export const routeResponse = z.object({
   strippedAt: z.iso.datetime().nullable(),
   photo: routePhotoResponse.nullable(),
   holdCount: z.number().int().min(0),
+  // How many members flashed or sent the route.
+  sendCount: z.number().int().min(0),
+  // Empty for a complete route. Only noPhoto while the route has no photo.
+  setupProblems: z.array(routeSetupProblem),
   // The logged-in member's best status on the route, or null without a log.
   myBestStatus: ascentStatus.nullable(),
   createdAt: z.iso.datetime(),
@@ -111,6 +147,10 @@ export const routeDetailResponse = routeResponse.extend({
 });
 export type RouteDetailResponse = z.infer<typeof routeDetailResponse>;
 
+// newest: by set day, newest first. gradeAsc: easiest first. gradeDesc: hardest first.
+export const routeSort = z.enum(["newest", "gradeAsc", "gradeDesc"]);
+export type RouteSort = z.infer<typeof routeSort>;
+
 export const listRoutesQuery = z.object({
   gradeFrom: frenchGrade.optional(),
   gradeTo: frenchGrade.optional(),
@@ -119,6 +159,8 @@ export const listRoutesQuery = z.object({
   setFrom: z.iso.date().optional(),
   // Stripped routes instead of the ones on the wall.
   stripped: z.stringbool().optional(),
+  // Left out means newest.
+  sort: routeSort.optional(),
 });
 export type ListRoutesQuery = z.infer<typeof listRoutesQuery>;
 

@@ -6,17 +6,22 @@ import { newRoutesFrom, routePhotoPath } from "./routes.js";
 describe("validateRouteDraft", () => {
   it("builds the request body from a filled draft", () => {
     const draft = { ...emptyRouteDraft("2", "2026-12-20"), grade: "7a" };
-    expect(validateRouteDraft(draft)).toEqual({
+    expect(validateRouteDraft(draft, "2026-12-20")).toEqual({
       ok: true,
       body: { name: null, grade: "7a", holdColorId: null, setterId: "2", setOn: "2026-12-20" },
     });
   });
 
   it("names the missing grade", () => {
-    expect(validateRouteDraft(emptyRouteDraft("2", "2026-12-20"))).toEqual({
+    expect(validateRouteDraft(emptyRouteDraft("2", "2026-12-20"), "2026-12-20")).toEqual({
       ok: false,
       errors: { grade: "grade" },
     });
+  });
+
+  it("refuses a set day after today", () => {
+    const draft = { ...emptyRouteDraft("2", "2026-12-21"), grade: "7a" };
+    expect(validateRouteDraft(draft, "2026-12-20")).toEqual({ ok: false, errors: { setOn: "setOnFuture" } });
   });
 });
 
