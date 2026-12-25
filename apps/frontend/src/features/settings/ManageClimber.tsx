@@ -136,6 +136,7 @@ export const ManageClimber = ({ climber, onClose, onArchive }: ManageClimberProp
           }}
           options={teamRole.options.map((option) => ({ value: option, label: t(teamRoleKey(option)) }))}
           error={addToTeam.error ? errorMessage(toErrorCode(addToTeam.error)) : undefined}
+          required
         />
         <div className={styles.actions}>
           <Button type="submit" pending={addToTeam.isPending} disabled={role === ""}>

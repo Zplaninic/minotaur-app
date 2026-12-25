@@ -47,14 +47,15 @@ export const SignupLink = () => {
   return (
     <div className={styles.form}>
       <TextField label={t("signupLink.label")} value={link} onChange={() => undefined} readOnly />
-      {copy === "copied" ? <output>{t("signupLink.copied")}</output> : null}
-      {copy === "failed" ? <p role="alert">{t("signupLink.copyFailed")}</p> : null}
       <div className={styles.actions}>
         <Button variant="secondary" onClick={() => setConfirming(true)}>
           {t("signupLink.reset")}
         </Button>
         <Button onClick={onCopy}>{t("signupLink.copy")}</Button>
       </div>
+      {/* Below the buttons, so they do not move when it appears. */}
+      {copy === "copied" ? <output>{t("signupLink.copied")}</output> : null}
+      {copy === "failed" ? <p role="alert">{t("signupLink.copyFailed")}</p> : null}
       <ConfirmDialog
         open={confirming}
         title={t("signupLink.resetConfirmTitle")}

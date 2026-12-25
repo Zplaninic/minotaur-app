@@ -133,6 +133,27 @@ describe("ActivityPage", () => {
     expect(await rowOf("activity.action.month_paid_set")).toBeInTheDocument();
   });
 
+  it("names the account an account event is about, and the member it was linked to", async () => {
+    pages["/audit-events"] = {
+      items: [
+        event("5", {
+          action: "user_member_linked",
+          user: { id: "30", name: "Iva", surname: "Climber" },
+          member: { id: "7", name: "Mia", surname: "Kid" },
+          month: null,
+          subscription: null,
+          changes: { member: { from: null, to: { kind: "member", id: "7", name: "Mia", surname: "Kid" } } },
+        }),
+      ],
+      nextCursor: null,
+    };
+    renderPage();
+    const row = await rowOf("activity.action.user_member_linked");
+    expect(within(row).getByText(t("activity.target.user", { name: "Iva Climber" }))).toBeInTheDocument();
+    expect(within(row).getByText("Mia Kid")).toBeInTheDocument();
+    expect(row).toHaveTextContent(`${t("activity.field.member")}: – → Mia Kid`);
+  });
+
   it("shows the empty state", async () => {
     pages["/audit-events"] = { items: [], nextCursor: null };
     renderPage();
