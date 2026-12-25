@@ -60,19 +60,13 @@ export const MemberFormScreen = ({ member, onCreated }: MemberFormScreenProps) =
   const message = (code: MemberFieldError | undefined) =>
     code ? t(memberFieldErrorKey(code), { age: ADULT_AGE }) : undefined;
   const fieldError = (path: string) => message(errors[path]);
-  // A new member has no login, so a conflict is the tax number. An edited one
-  // may be a trainer whose login email is taken.
+  // The tax number is the only unique field a member has. A member with an
+  // account can also clash on the email the account logs in with.
   const taxNumberError =
-    fieldError("taxNumber") ??
-    (serverCode === "CONFLICT" && !member ? t("memberForm.error.taxNumberTaken") : undefined);
+    fieldError("taxNumber") ?? (serverCode === "CONFLICT" ? t("memberForm.error.taxNumberTaken") : undefined);
+  const emailError = fieldError("email") ?? (serverCode === "EMAIL_TAKEN" ? t("memberForm.error.emailTaken") : undefined);
   const formError =
-    serverCode === "CONFLICT"
-      ? member
-        ? t("memberForm.error.taken")
-        : undefined
-      : serverCode
-        ? errorMessage(serverCode)
-        : undefined;
+    serverCode && serverCode !== "CONFLICT" && serverCode !== "EMAIL_TAKEN" ? errorMessage(serverCode) : undefined;
 
   const update = (changes: Partial<MemberDraft>) => setDraft((current) => ({ ...current, ...changes }));
   const updateGuardian = (index: number, guardian: GuardianDraft) =>
@@ -147,8 +141,11 @@ export const MemberFormScreen = ({ member, onCreated }: MemberFormScreenProps) =
         <TextField
           label={t("memberForm.email")}
           value={draft.email}
-          onChangeText={(email) => update({ email })}
-          error={fieldError("email")}
+          onChangeText={(email) => {
+            update({ email });
+            saving.reset();
+          }}
+          error={emailError}
           keyboardType="email-address"
           autoCapitalize="none"
           optional

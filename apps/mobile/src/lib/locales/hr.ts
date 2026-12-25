@@ -116,11 +116,9 @@ export const hr: Record<keyof typeof en, string> = {
   "memberForm.delete": "Obriši člana",
   "memberForm.deleteConfirmTitle": "Obrisati člana {name}?",
   "memberForm.deleteConfirmText":
-    "Uklanja se s popisa članova i iz svojih grupa te se više ne može prijaviti. Dosadašnji dolasci ostaju spremljeni.",
-  "memberForm.deleteOwnerConflict": "Ovaj trener još vodi grupe. Najprije obrišite te grupe.",
+    "Uklanja se s popisa članova i iz svojih grupa. Dosadašnji dolasci ostaju spremljeni. Račun za prijavu se ne uklanja: uklonite ga na stranici Tim ili Penjači u web aplikaciji.",
   "memberForm.loading": "Učitavanje člana…",
   "memberForm.offlineTitle": "Nema veze",
-  "memberForm.error.taken": "Drugi član već ima ovaj OIB ili e-poštu za prijavu.",
   "memberForm.member": "Član",
   "memberForm.name": "Ime",
   "memberForm.surname": "Prezime",
@@ -155,6 +153,7 @@ export const hr: Record<keyof typeof en, string> = {
   "memberForm.error.birthday": "Odaberite datum rođenja.",
   "memberForm.error.taxNumber": "Unesite 11 znamenki OIB-a.",
   "memberForm.error.taxNumberTaken": "Član s ovim OIB-om već postoji.",
+  "memberForm.error.emailTaken": "S ovom e-poštom već se prijavljuje drugi račun.",
   "memberForm.error.email": "Unesite ispravnu adresu e-pošte, npr. ime@primjer.hr.",
   "memberForm.error.phone": "Unesite ispravan broj telefona, npr. +385 91 123 4567.",
   "memberForm.error.guardian": "Odaberite skrbnika.",
@@ -363,4 +362,5 @@ export const hr: Record<keyof typeof en, string> = {
   "error.NETWORK_ERROR": "Poslužitelj nije dostupan. Provjerite vezu i pokušajte ponovno.",
   "error.UNEXPECTED_RESPONSE": "Poslužitelj je poslao odgovor koji ne razumijemo. Pokušajte ponovno za trenutak.",
   "error.SIGNUP_REFUSED": "Račun nije moguće izraditi. Poveznica za prijavu je možda stara ili ova e-pošta već ima račun.",
+  "error.EMAIL_TAKEN": "S ovom e-poštom već se prijavljuje drugi račun.",
 };

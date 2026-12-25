@@ -1,5 +1,5 @@
 import type { MemberResponse } from "@repo/shared";
-import { toErrorCode, type ClientErrorCode } from "@repo/shared/client";
+import { toErrorCode } from "@repo/shared/client";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { useAbility, useMe } from "../../api/auth";
@@ -17,9 +17,6 @@ type DeleteMemberButtonProps = {
 // Asks first, then deletes the member and goes back to the list.
 export const DeleteMemberButton = ({ member }: DeleteMemberButtonProps) => {
   const { errorMessage, t } = useMessages();
-  // The only CONFLICT here is a trainer who still leads groups.
-  const archiveErrorMessage = (code: ClientErrorCode): string =>
-    code === "CONFLICT" ? t("memberForm.deleteOwnerConflict") : errorMessage(code);
   const router = useRouter();
   const ability = useAbility();
   const me = useMe();
@@ -34,7 +31,7 @@ export const DeleteMemberButton = ({ member }: DeleteMemberButtonProps) => {
     <View style={styles.container}>
       {archiveMember.error ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">
-          {archiveErrorMessage(toErrorCode(archiveMember.error))}
+          {errorMessage(toErrorCode(archiveMember.error))}
         </Text>
       ) : null}
       <Button
