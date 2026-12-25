@@ -125,16 +125,7 @@ const errorForPath = (path: readonly PropertyKey[]): MemberFieldError => {
   return (typeof field === "string" ? fieldErrors[field] : undefined) ?? "invalid";
 };
 
-export type MemberDraftRules = {
-  // Set for members who log in: their email is their login name.
-  emailRequired?: boolean;
-};
-
-export const validateMemberDraft = (
-  draft: MemberDraft,
-  today: Date,
-  rules: MemberDraftRules = {},
-): MemberDraftValidation => {
+export const validateMemberDraft = (draft: MemberDraft, today: Date): MemberDraftValidation => {
   const result = createMemberBody.safeParse(toCreateMemberInput(draft));
   const errors: MemberFieldErrors = {};
 
@@ -149,9 +140,6 @@ export const validateMemberDraft = (
   // ISO dates sort like the days they stand for.
   if (errors["birthday"] === undefined && draft.birthday > toIsoDate(today)) {
     errors["birthday"] = "birthday";
-  }
-  if (rules.emailRequired && draft.email.trim() === "") {
-    errors["email"] ??= "email";
   }
 
   const birthdayValid = errors["birthday"] === undefined && draft.birthday !== "";

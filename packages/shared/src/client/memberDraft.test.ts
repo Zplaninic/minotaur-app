@@ -63,14 +63,6 @@ describe("validateMemberDraft", () => {
     });
   });
 
-  it("requires an email only for members who log in", () => {
-    expect(validateMemberDraft(adult, today, { emailRequired: true })).toEqual({
-      ok: false,
-      errors: { email: "email" },
-    });
-    expect(validateMemberDraft({ ...adult, email: "marko@example.com" }, today, { emailRequired: true }).ok).toBe(true);
-  });
-
   it("reports guardian fields by their index", () => {
     const guardian = { ...newGuardianDraft("a"), surname: "Horvat", email: "iva@" };
     const result = validateMemberDraft({ ...adult, guardians: [guardian] }, today);
