@@ -9,8 +9,10 @@ export const HoldRoleLegend = () => {
     <ul className={styles.legend} aria-label={t("route.legend")}>
       {holdRole.options.map((role) => (
         <li key={role} className={styles.item}>
-          <svg viewBox="0 0 24 16" className={styles.swatch} aria-hidden="true">
-            <ellipse cx="12" cy="8" rx="9" ry="5" className={[styles.outline, styles[role]].join(" ")} />
+          {/* A hold on the photo: a dark disc in the role's outline. */}
+          <svg viewBox="0 0 24 24" className={styles.swatch} aria-hidden="true">
+            <circle cx="12" cy="12" r="12" className={styles.disc} />
+            <circle cx="12" cy="12" r="6.5" className={[styles.ring, styles[role]].join(" ")} />
           </svg>
           {t(holdRoleKey(role))}
         </li>
