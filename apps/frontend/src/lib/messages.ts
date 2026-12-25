@@ -7,6 +7,8 @@ import type {
   ImportRowProblem,
   ImportRowStatus,
   MemberRole,
+  RouteSetupProblem,
+  RouteSort,
   TeamRole,
   Weekday,
 } from "@repo/shared";
@@ -115,5 +117,10 @@ export const routeFieldErrorKey = (code: RouteFieldError): MessageKey => `routeF
 export const holdColorFieldErrorKey = (code: HoldColorFieldError): MessageKey => `holdColorForm.error.${code}` as const;
 
 export const holdRoleKey = (role: HoldRole): MessageKey => `holdRole.${role}` as const;
+
+export const routeSetupProblemKey = (problem: RouteSetupProblem): MessageKey =>
+  `routeSetup.problem.${problem}` as const;
+
+export const routeSortKey = (sort: RouteSort): MessageKey => `routes.sortBy.${sort}` as const;
 
 export const ascentStatusKey = (status: AscentStatus): MessageKey => `ascentStatus.${status}` as const;

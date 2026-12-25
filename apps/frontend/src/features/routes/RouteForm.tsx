@@ -32,7 +32,7 @@ export const RouteForm = ({ route, onCancel, onSaved }: RouteFormProps) => {
   );
   const [submitted, setSubmitted] = useState(false);
 
-  const validation = validateRouteDraft(draft);
+  const validation = validateRouteDraft(draft, today);
   const errors = submitted && !validation.ok ? validation.errors : {};
   const fieldError = (field: string) => {
     const code = errors[field];
@@ -118,6 +118,7 @@ export const RouteForm = ({ route, onCancel, onSaved }: RouteFormProps) => {
           label={t("routeForm.setOn")}
           type="date"
           value={draft.setOn}
+          max={today}
           onChange={(setOn) => update({ setOn })}
           error={fieldError("setOn")}
           required

@@ -1,4 +1,4 @@
-import { holdRole, MAX_ROUTE_HOLDS, type HoldRole, type RouteHold } from "@repo/shared";
+import { holdRole, holdsProblems, MAX_ROUTE_HOLDS, type HoldRole, type RouteHold } from "@repo/shared";
 import {
   addHold,
   moveHold,
@@ -18,6 +18,7 @@ import { holdRoleKey, useMessages } from "../../lib/messages";
 import { useAutosave } from "../../lib/useAutosave";
 import styles from "./HoldEditor.module.css";
 import { RoutePhoto } from "./RoutePhoto";
+import { RouteSetupProblems } from "./RouteSetupProblems";
 
 type HoldEditorProps = {
   routeId: string;
@@ -59,7 +60,8 @@ const HANDLE_GRAB_RADIUS = 0.02;
 
 // Click the photo to add a hold, drag a hold to move it, drag its handle to
 // resize it. The chosen hold's role is set with the buttons or Enter. Changes
-// save on their own; Done saves what is left and closes the editor.
+// save on their own; Done saves what is left and closes the editor, once the
+// route has its start and finish holds.
 export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDone }: HoldEditorProps) => {
   const { errorMessage, t } = useMessages();
   const saveHolds = useSaveRouteHolds(routeId);
@@ -90,6 +92,7 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
     .map((hold, index) => ({ hold, index }))
     .toSorted((a, b) => b.hold.rx * b.hold.ry - a.hold.rx * a.hold.ry);
   const full = holds.length >= MAX_ROUTE_HOLDS;
+  const problems = holdsProblems(holds);
 
   const remember = (previous: RouteHold[]) => setHistory((current) => [...current.slice(1 - MAX_UNDO), previous]);
 
@@ -297,10 +300,16 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
           <Button variant="secondary" disabled={history.length === 0} onClick={undo}>
             {t("holdEditor.undo")}
           </Button>
-          <Button pending={finishing} onClick={() => void finish()}>
+          <Button
+            pending={finishing}
+            disabled={problems.length > 0}
+            aria-describedby={problems.length > 0 ? "hold-editor-problems" : undefined}
+            onClick={() => void finish()}
+          >
             {t("holdEditor.done")}
           </Button>
         </div>
+        <RouteSetupProblems id="hold-editor-problems" problems={problems} />
         {status === "error" ? (
           <div role="alert" className={styles.error}>
             <p>{t("holdEditor.saveFailed", { reason: errorMessage(toErrorCode(saveHolds.error)) })}</p>

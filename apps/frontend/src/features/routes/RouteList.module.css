@@ -84,8 +84,22 @@
   font-weight: var(--weight-semibold);
 }
 
+.incomplete {
+  justify-self: start;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-red-10);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
 .sent {
   background-color: var(--color-green-light-40);
+}
+
+.count {
+  margin-block-end: calc(-1 * var(--space-2));
+  font-size: var(--text-sm);
 }
 
 .state {

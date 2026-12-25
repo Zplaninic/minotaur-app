@@ -1,10 +1,11 @@
 import type { MeResponse, RouteDetailResponse } from "@repo/shared";
-import { ApiError } from "@repo/shared/client";
+import { ApiError, toIsoDate } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
+import { formatCalendarDate } from "../lib/format";
 import { translate as t } from "../lib/messages";
 import { createAppRouter } from "./router";
 
@@ -31,6 +32,8 @@ const route: RouteDetailResponse = {
   strippedAt: null,
   photo: { version: "abc.jpg", width: 1200, height: 1600 },
   holdCount: 2,
+  sendCount: 0,
+  setupProblems: ["noFinish"],
   myBestStatus: null,
   createdAt: "2026-12-17T10:00:00.000Z",
   updatedAt: "2026-12-17T10:00:00.000Z",
@@ -79,9 +82,6 @@ const renderPage = () =>
 
 const photoLabel = t("route.photoLabel", { title: "Prvi korak" });
 
-const holdSaves = () => fetchMock.mock.calls.filter(([path]) => path === "/routes/1/holds");
-const savedRoles = (call: (typeof fetchMock.mock.calls)[number] | undefined): string[] =>
-  JSON.parse(String(call?.[2]?.body)).holds.map((h: { role: string }) => h.role);
 
 describe("RoutePage", () => {
   it("shows the photo with its holds, the details and the logs", async () => {
@@ -92,6 +92,9 @@ describe("RoutePage", () => {
     // The clip path keeps one ellipse per hold in color.
     expect(photo.querySelectorAll("clipPath ellipse")).toHaveLength(2);
     expect(screen.getByRole("list", { name: t("route.legend") })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: t("route.setupProblems") })).toHaveTextContent(
+      t("routeSetup.problem.noFinish"),
+    );
     expect(await screen.findByText("Petra Kovač")).toBeInTheDocument();
   });
 
@@ -110,178 +113,32 @@ describe("RoutePage", () => {
     expect(JSON.parse(String(init?.body))).toMatchObject({ status: "flash" });
   });
 
-  it("saves hold changes on its own, once, after a pause", async () => {
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
-    const hold = screen.getByRole("button", {
-      name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }),
-    });
-    fireEvent.keyDown(hold, { key: "Enter" });
-    expect(
-      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.finish") }) }),
-    ).toBeInTheDocument();
-
-    const roles = screen.getByRole("group", { name: t("holdEditor.role") });
-    fireEvent.click(within(roles).getByRole("button", { name: t("holdRole.start") }));
-    expect(holdSaves()).toHaveLength(0);
-
-    expect(await screen.findByText(t("holdEditor.saved"), undefined, { timeout: 3000 })).toBeInTheDocument();
-    expect(holdSaves()).toHaveLength(1);
-    expect(holdSaves()[0]?.[2]).toMatchObject({ method: "PUT" });
-    expect(savedRoles(holdSaves()[0])).toEqual(["start", "start"]);
-  });
-
-  it("saves at once on Done and closes the editor", async () => {
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
-    fireEvent.keyDown(
-      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) }),
-      { key: "Enter" },
-    );
-    fireEvent.click(screen.getByRole("button", { name: t("holdEditor.done") }));
-
-    expect(await screen.findByRole("button", { name: t("route.markHolds") })).toBeInTheDocument();
-    expect(holdSaves()).toHaveLength(1);
-    expect(savedRoles(holdSaves()[0])).toEqual(["start", "finish"]);
-  });
-
-  it("keeps the editor open with a retry when saving fails", async () => {
-    let fail = true;
+  it("offers a flash only before the member's first log", async () => {
     const fallback = fetchMock.getMockImplementation();
-    fetchMock.mockImplementation(async (path, schema, init) => {
-      if (path === "/routes/1/holds" && fail) {
-        fail = false;
-        throw new ApiError("INTERNAL_ERROR", 500);
-      }
-      return fallback?.(path, schema, init);
-    });
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
-    fireEvent.keyDown(
-      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) }),
-      { key: "Delete" },
+    fetchMock.mockImplementation(async (path, schema, init) =>
+      path === "/routes/1" ? { ...route, myBestStatus: "attempt" } : fallback?.(path, schema, init),
     );
-    fireEvent.click(screen.getByRole("button", { name: t("holdEditor.done") }));
-
-    const alert = await screen.findByRole("alert");
-    expect(screen.queryByRole("button", { name: t("route.markHolds") })).not.toBeInTheDocument();
-    fireEvent.click(within(alert).getByRole("button", { name: t("common.retry") }));
-    expect(await screen.findByText(t("holdEditor.saved"))).toBeInTheDocument();
-    expect(holdSaves()).toHaveLength(2);
+    renderPage();
+    expect(await screen.findByLabelText(t("ascentStatus.flash"))).toBeDisabled();
+    expect(screen.getByText(t("routeLog.flashOnlyFirst"))).toBeInTheDocument();
   });
 
-  it("focuses a hold added by a click, so the keyboard acts on it", async () => {
+  it("limits the climb day to between the set day and today", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
-    const first = screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 1, role: t("holdRole.start") }) });
-    const svg = first.closest("svg");
-    if (!svg) {
-      throw new Error("hold editor photo missing");
-    }
-    svg.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 });
-    fireEvent.pointerDown(svg, { clientX: 100, clientY: 50, pointerId: 1 });
-
-    const added = screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 3, role: t("holdRole.hand") }) });
-    expect(added).toHaveFocus();
-    fireEvent.keyDown(added, { key: "Enter" });
-    expect(
-      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 3, role: t("holdRole.finish") }) }),
-    ).toBeInTheDocument();
+    const day = await screen.findByLabelText(t("routeLog.climbedOn"));
+    expect(day).toHaveAttribute("min", "2026-12-17");
+    fireEvent.change(day, { target: { value: "2026-12-01" } });
+    fireEvent.click(screen.getByRole("button", { name: t("routeLog.submit") }));
+    const range = { min: formatCalendarDate("2026-12-17"), max: formatCalendarDate(toIsoDate(new Date())) };
+    expect(await screen.findByText(t("routeLog.error.climbedOnRange", range))).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([path, , init]) => path === "/routes/1/logs" && init?.method === "POST")).toBe(false);
   });
 
-  it("undoes changes with the Undo button and with Ctrl+Z", async () => {
+  it("links setters to the edit page instead of editing in place", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
-    const startLabel = t("holdEditor.holdLabel", { number: 1, role: t("holdRole.start") });
-    const undo = screen.getByRole("button", { name: t("holdEditor.undo") });
-    expect(undo).toBeDisabled();
-
-    fireEvent.keyDown(screen.getByRole("button", { name: startLabel }), { key: "Delete" });
-    expect(screen.queryByRole("button", { name: startLabel })).not.toBeInTheDocument();
-    fireEvent.click(undo);
-    expect(screen.getByRole("button", { name: startLabel })).toBeInTheDocument();
-    expect(undo).toBeDisabled();
-
-    fireEvent.keyDown(screen.getByRole("button", { name: startLabel }), { key: "Delete" });
-    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
-    expect(screen.getByRole("button", { name: startLabel })).toBeInTheDocument();
-  });
-
-  it("cycles a chosen hold's role when it is clicked again", async () => {
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
-    const hold = screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) });
-    const svg = hold.closest("svg");
-    if (!svg) {
-      throw new Error("hold editor photo missing");
-    }
-    svg.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 });
-    svg.setPointerCapture = vi.fn();
-    const click = (pointerId: number) => {
-      fireEvent.pointerDown(hold, { clientX: 100, clientY: 50, pointerId });
-      fireEvent.pointerUp(svg, { clientX: 100, clientY: 50, pointerId });
-    };
-
-    click(1);
-    expect(hold).toHaveAccessibleName(t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }));
-    click(2);
-    expect(hold).toHaveAccessibleName(t("holdEditor.holdLabel", { number: 2, role: t("holdRole.finish") }));
-    click(3);
-    expect(hold).toHaveAccessibleName(t("holdEditor.holdLabel", { number: 2, role: t("holdRole.start") }));
-  });
-
-  it("lets go of the chosen hold with Escape", async () => {
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
-    fireEvent.focus(screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) }));
-    expect(screen.getByRole("group", { name: t("holdEditor.role") })).toBeEnabled();
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.getByRole("group", { name: t("holdEditor.noneSelected") })).toBeDisabled();
-  });
-
-  it("moves a dragged hold by the pointer's travel, and Shift+click adds a hold on top of one", async () => {
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
-    const hold = screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) });
-    const svg = hold.closest("svg");
-    if (!svg) {
-      throw new Error("hold editor photo missing");
-    }
-    svg.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 });
-    svg.setPointerCapture = vi.fn();
-
-    // Hold 2 is centered at (100, 50); grab it 4px right of center and move 10px.
-    fireEvent.pointerDown(hold, { clientX: 104, clientY: 50, pointerId: 1 });
-    fireEvent.pointerMove(svg, { clientX: 110, clientY: 50, pointerId: 1 });
-    fireEvent.pointerMove(svg, { clientX: 114, clientY: 50, pointerId: 1 });
-    fireEvent.pointerUp(svg, { clientX: 114, clientY: 50, pointerId: 1 });
-
-    fireEvent.pointerDown(hold, { clientX: 102, clientY: 50, pointerId: 2, shiftKey: true });
-    expect(
-      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 3, role: t("holdRole.hand") }) }),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: t("holdEditor.done") }));
-    await waitFor(() => expect(holdSaves()).toHaveLength(1));
-    const saved = JSON.parse(String(holdSaves()[0]?.[2]?.body)).holds as { cx: number }[];
-    expect(saved[1]?.cx).toBeCloseTo(0.55);
-    expect(saved[2]?.cx).toBeCloseTo(0.51);
-  });
-
-  it("removes a hold with the Delete key", async () => {
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: t("route.markHolds") }));
-    fireEvent.keyDown(
-      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 1, role: t("holdRole.start") }) }),
-      { key: "Delete" },
-    );
-    expect(
-      screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 1, role: t("holdRole.hand") }) }),
-    ).toBeInTheDocument();
-    for (const role of ["start", "hand", "finish"] as const) {
-      expect(
-        screen.queryByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t(`holdRole.${role}`) }) }),
-      ).not.toBeInTheDocument();
-    }
+    const edit = await screen.findByRole("link", { name: t("route.edit") });
+    expect(edit).toHaveAttribute("href", "/routes/1/edit");
+    expect(screen.queryByRole("button", { name: t("holdEditor.done") })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("route.strip") })).not.toBeInTheDocument();
   });
 });

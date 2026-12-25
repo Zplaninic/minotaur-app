@@ -1,21 +1,17 @@
 import { toErrorCode } from "@repo/shared/client";
-import { Link, useParams } from "@tanstack/react-router";
-import { useState } from "react";
+import { Link, useLocation, useParams } from "@tanstack/react-router";
 import { useAbility } from "../api/auth";
-import { routePhotoUrl, useRoute, useStripRoute } from "../api/routes";
+import { routePhotoUrl, useRoute } from "../api/routes";
 import { Button } from "../components/Button";
-import { ConfirmDialog } from "../components/ConfirmDialog";
-import { Dialog } from "../components/Dialog";
 import { LoadingState } from "../components/LoadingState";
 import { GradeBadge } from "../features/routes/GradeBadge";
 import { HoldColorDot } from "../features/routes/HoldColorDot";
-import { HoldEditor } from "../features/routes/HoldEditor";
 import { HoldRoleLegend } from "../features/routes/HoldRoleLegend";
-import { RouteForm } from "../features/routes/RouteForm";
 import { RouteLogForm } from "../features/routes/RouteLogForm";
 import { RouteLogList } from "../features/routes/RouteLogList";
 import { RoutePhoto } from "../features/routes/RoutePhoto";
-import { RoutePhotoUpload } from "../features/routes/RoutePhotoUpload";
+import { RouteSetupProblems } from "../features/routes/RouteSetupProblems";
+import { routeListSearch } from "../features/routes/routeListSearch";
 import { routeTitle } from "../features/routes/routeTitle";
 import { formatCalendarDate, formatDateTime, formatPersonName } from "../lib/format";
 import { useMessages } from "../lib/messages";
@@ -26,15 +22,8 @@ export const RoutePage = () => {
   const { routeId } = useParams({ from: "/app/routes/$routeId" });
   const ability = useAbility();
   const route = useRoute(routeId);
-  const stripRoute = useStripRoute(routeId);
-  const [editing, setEditing] = useState(false);
-  const [markingHolds, setMarkingHolds] = useState(false);
-  const [stripping, setStripping] = useState(false);
-  const closeEdit = () => setEditing(false);
-  const closeStrip = () => {
-    setStripping(false);
-    stripRoute.reset();
-  };
+  // The list this route was opened from, so "All routes" goes back to it.
+  const listSearch = routeListSearch.catch({}).parse(useLocation({ select: (location) => location.state.routeListSearch }) ?? {});
 
   if (!ability.can("read", "Route")) {
     return <p role="alert">{t("auth.noAccess")}</p>;
@@ -44,7 +33,7 @@ export const RoutePage = () => {
 
   return (
     <div className={styles.page}>
-      <Link to="/routes" className={styles.back}>
+      <Link to="/routes" search={listSearch} className={styles.back}>
         {t("route.back")}
       </Link>
 
@@ -68,45 +57,24 @@ export const RoutePage = () => {
               <GradeBadge grade={route.data.grade} />
             </h1>
             {canSet ? (
-              <div className={styles.headerActions}>
-                <Button variant="secondary" onClick={() => setEditing(true)}>
-                  {t("route.edit")}
-                </Button>
-                {route.data.strippedAt === null ? (
-                  <Button variant="secondary" onClick={() => setStripping(true)}>
-                    {t("route.strip")}
-                  </Button>
-                ) : null}
-              </div>
+              <Link
+                to="/routes/$routeId/edit"
+                params={{ routeId }}
+                state={{ routeListSearch: listSearch }}
+                className={styles.edit}
+              >
+                {t("route.edit")}
+              </Link>
             ) : null}
           </div>
 
           <div className={styles.layout}>
             <section className={styles.photoColumn} aria-label={t("route.photo")}>
-              {canSet && !markingHolds ? (
-                <div className={styles.photoActions}>
-                  {route.data.photo ? (
-                    <Button onClick={() => setMarkingHolds(true)}>{t("route.markHolds")}</Button>
-                  ) : null}
-                  <RoutePhotoUpload
-                    routeId={routeId}
-                    hasPhoto={route.data.photo !== null}
-                    holdCount={route.data.holds.length}
-                    onUploaded={() => setMarkingHolds(true)}
-                  />
-                </div>
+              {/* A missing photo is already said below, in place of the photo. */}
+              {canSet ? (
+                <RouteSetupProblems problems={route.data.setupProblems.filter((problem) => problem !== "noPhoto")} />
               ) : null}
-              {route.data.photo && markingHolds ? (
-                <HoldEditor
-                  routeId={routeId}
-                  src={routePhotoUrl(routeId, route.data.photo.version)}
-                  size={route.data.photo}
-                  holds={route.data.holds}
-                  label={t("route.photoLabel", { title: routeTitle(route.data, t) })}
-                  onDone={() => setMarkingHolds(false)}
-                />
-              ) : null}
-              {route.data.photo && !markingHolds ? (
+              {route.data.photo ? (
                 <>
                   {route.data.holds.length > 0 ? <HoldRoleLegend /> : <p>{t("route.noHolds")}</p>}
                   <RoutePhoto
@@ -117,10 +85,10 @@ export const RoutePage = () => {
                     label={t("route.photoLabel", { title: routeTitle(route.data, t) })}
                   />
                 </>
-              ) : null}
-              {route.data.photo ? null : <p className={styles.state}>{t("route.noPhoto")}</p>}
+              ) : (
+                <p className={styles.state}>{t("route.noPhoto")}</p>
+              )}
             </section>
-
             <div className={styles.infoColumn}>
               <dl className={styles.facts}>
                 <div>
@@ -150,7 +118,7 @@ export const RoutePage = () => {
               {ability.can("create", "RouteLog") ? (
                 <section className={styles.card} aria-labelledby="log-title">
                   <h2 id="log-title">{t("routeLog.title")}</h2>
-                  <RouteLogForm routeId={routeId} />
+                  <RouteLogForm route={route.data} />
                 </section>
               ) : null}
 
@@ -161,20 +129,6 @@ export const RoutePage = () => {
             </div>
           </div>
 
-          <Dialog open={editing} onClose={closeEdit} title={t("routeForm.editTitle")}>
-            <RouteForm route={route.data} onCancel={closeEdit} onSaved={closeEdit} />
-          </Dialog>
-          <ConfirmDialog
-            open={stripping}
-            title={t("route.stripTitle")}
-            message={t("route.stripMessage")}
-            confirmLabel={t("route.stripConfirm")}
-            pendingLabel={t("route.stripping")}
-            pending={stripRoute.isPending}
-            error={stripRoute.error ? errorMessage(toErrorCode(stripRoute.error)) : undefined}
-            onCancel={closeStrip}
-            onConfirm={() => stripRoute.mutate(undefined, { onSuccess: closeStrip })}
-          />
         </>
       ) : null}
     </div>

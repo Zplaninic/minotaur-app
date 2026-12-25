@@ -29,3 +29,47 @@
   margin: 0;
   accent-color: var(--color-green-dark);
 }
+
+.tabs {
+  display: inline-flex;
+  justify-self: start;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-green-dark-30);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-beige-10);
+}
+
+.legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* With the group's padding the pill reaches the --space-12 touch height. */
+.tab {
+  min-height: calc(var(--space-12) - 2 * var(--space-1));
+  padding: 0 var(--space-4);
+  border: none;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-green-dark);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease;
+}
+
+.tab:hover:not([aria-pressed="true"]) {
+  background-color: var(--color-green-light-30);
+}
+
+.tab[aria-pressed="true"] {
+  background-color: var(--color-green-dark);
+  color: var(--color-beige-10);
+}

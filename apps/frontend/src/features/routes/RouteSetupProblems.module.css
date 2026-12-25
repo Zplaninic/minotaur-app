@@ -1,0 +1,10 @@
+.problems {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-8);
+  border-left: var(--space-1) solid var(--color-red);
+  border-radius: var(--radius-md);
+  background-color: var(--color-red-10);
+  font-size: var(--text-sm);
+}

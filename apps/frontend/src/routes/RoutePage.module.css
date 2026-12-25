@@ -25,12 +25,22 @@
   font-size: var(--text-3xl);
 }
 
-.headerActions,
-.photoActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-3);
+/* Looks like a secondary button: it opens the edit page. */
+.edit {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-12);
+  padding: var(--space-2) var(--space-6);
+  border: var(--border-width) solid var(--color-green-dark);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-beige-10);
+  color: var(--color-green-dark);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.edit:hover {
+  background-color: var(--color-green-light-30);
 }
 
 .layout {

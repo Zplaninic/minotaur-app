@@ -8,6 +8,7 @@ import {
   routePhotoPath,
   routeQueries,
   stripRoute,
+  unstripRoute,
   updateRoute,
   uploadRoutePhoto,
 } from "@repo/shared/client";
@@ -45,6 +46,8 @@ export const useSaveRoute = (routeId?: string) =>
   );
 
 export const useStripRoute = (routeId: string) => useRouteChange(() => stripRoute(api, routeId));
+
+export const useUnstripRoute = (routeId: string) => useRouteChange(() => unstripRoute(api, routeId));
 
 export const useSaveRouteHolds = (routeId: string) =>
   useRouteChange((holds: readonly RouteHold[]) => replaceRouteHolds(api, routeId, holds));

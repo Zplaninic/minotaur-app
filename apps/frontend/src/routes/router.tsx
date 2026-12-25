@@ -7,6 +7,7 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import { month } from "@repo/shared";
+import { routeListSearch } from "../features/routes/routeListSearch";
 import { z } from "zod";
 import { AccountPage } from "./AccountPage";
 import { ActivityPage } from "./ActivityPage";
@@ -20,6 +21,7 @@ import { LoginPage } from "./LoginPage";
 import { MemberPage } from "./MemberPage";
 import { MembersPage } from "./MembersPage";
 import { NotFoundPage } from "./NotFoundPage";
+import { RouteEditPage } from "./RouteEditPage";
 import { RoutePage } from "./RoutePage";
 import { RouteSetupPage } from "./RouteSetupPage";
 import { RoutesPage } from "./RoutesPage";
@@ -80,6 +82,7 @@ const groupRoute = createRoute({
 const climbingRoutesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/routes",
+  validateSearch: routeListSearch,
   component: RoutesPage,
 });
 
@@ -93,6 +96,12 @@ const climbingRouteRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/routes/$routeId",
   component: RoutePage,
+});
+
+const climbingRouteEditRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/routes/$routeId/edit",
+  component: RouteEditPage,
 });
 
 const subscriptionsRoute = createRoute({
@@ -161,6 +170,7 @@ const routeTree = rootRoute.addChildren([
     climbingRoutesRoute,
     climbingRouteSetupRoute,
     climbingRouteRoute,
+    climbingRouteEditRoute,
     subscriptionsRoute,
     enrollmentsRoute,
     activityRoute,
