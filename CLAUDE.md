@@ -26,7 +26,7 @@ apps/
       db/                   the single PrismaClient instance
       plugins/              cross-cutting plugins (auth, db, error handler)
       auth/                 passwords (scrypt) and sessions (hashed tokens)
-      cli/                  backend commands: login:create, login:set-password, member:set-role
+      cli/                  backend commands: org:create, login:create, login:set-password, member:set-role
   frontend/                 @repo/frontend: React + Vite, TanStack Query
     src/
       main.tsx              entry point, providers
