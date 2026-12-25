@@ -115,8 +115,12 @@ describe("defineAbilityFor", () => {
     }
   });
 
-  it.each(["admin", "trainer"] as const)("lets %s see everyone's route logs", (role) => {
-    expect(defineAbilityFor({ userId: "1", role }).can("read", "OthersRouteLogs")).toBe(true);
+  it.each(["admin", "trainer"] as const)("lets %s comment and remove anyone's route comments", (role) => {
+    const ability = defineAbilityFor({ userId: "1", role });
+    for (const action of ["read", "create", "delete"] as const) {
+      expect(ability.can(action, "RouteComment")).toBe(true);
+    }
+    expect(ability.can("delete", "OthersRouteComments")).toBe(true);
   });
 
   it("lets a climber browse routes and log their own climbs", () => {
@@ -126,7 +130,14 @@ describe("defineAbilityFor", () => {
     for (const action of ["read", "create", "delete"] as const) {
       expect(ability.can(action, "RouteLog")).toBe(true);
     }
-    expect(ability.can("read", "OthersRouteLogs")).toBe(false);
+  });
+
+  it("lets a climber comment and remove only their own comments", () => {
+    const ability = defineAbilityFor({ userId: "1", role: "climber" });
+    for (const action of ["read", "create", "delete"] as const) {
+      expect(ability.can(action, "RouteComment")).toBe(true);
+    }
+    expect(ability.can("delete", "OthersRouteComments")).toBe(false);
   });
 
   it("lets a climber change no routes and see no club data", () => {

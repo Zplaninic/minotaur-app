@@ -1,15 +1,19 @@
 import { z } from "zod";
 import {
   isSend,
+  listRouteCommentsResponse,
   listRouteLogsResponse,
   listRouteSettersResponse,
   listRoutesResponse,
+  routeCommentResponse,
   routeDetailResponse,
   routeLogResponse,
   routeResponse,
   type CreateRouteBody,
+  type CreateRouteCommentBody,
   type CreateRouteLogBody,
   type ListRoutesQuery,
+  type RouteCommentResponse,
   type RouteDetailResponse,
   type RouteHold,
   type RouteLogResponse,
@@ -23,6 +27,7 @@ export const routeKeys = {
   list: (query: ListRoutesQuery) => [...routeKeys.all, "list", query] as const,
   detail: (routeId: string) => [...routeKeys.all, "detail", routeId] as const,
   logs: (routeId: string) => [...routeKeys.all, "logs", routeId] as const,
+  comments: (routeId: string) => [...routeKeys.all, "comments", routeId] as const,
   setters: () => [...routeKeys.all, "setters"] as const,
 };
 
@@ -51,6 +56,10 @@ export const routeQueries = {
   logs: (api: ApiClient, routeId: string) => ({
     queryKey: routeKeys.logs(routeId),
     queryFn: () => api.fetch(`${routePath(routeId)}/logs`, listRouteLogsResponse),
+  }),
+  comments: (api: ApiClient, routeId: string) => ({
+    queryKey: routeKeys.comments(routeId),
+    queryFn: () => api.fetch(`${routePath(routeId)}/comments`, listRouteCommentsResponse),
   }),
   setters: (api: ApiClient) => ({
     queryKey: routeKeys.setters(),
@@ -101,6 +110,17 @@ export const createRouteLog = (api: ApiClient, routeId: string, body: CreateRout
 // The server answers 204 with no body.
 export const deleteRouteLog = (api: ApiClient, routeId: string, logId: string): Promise<undefined> =>
   api.fetch(`${routePath(routeId)}/logs/${encodeURIComponent(logId)}`, z.undefined(), { method: "DELETE" });
+
+export const createRouteComment = (
+  api: ApiClient,
+  routeId: string,
+  body: CreateRouteCommentBody,
+): Promise<RouteCommentResponse> =>
+  api.fetch(`${routePath(routeId)}/comments`, routeCommentResponse, sendJson("POST", body));
+
+// The server answers 204 with no body.
+export const deleteRouteComment = (api: ApiClient, routeId: string, commentId: string): Promise<undefined> =>
+  api.fetch(`${routePath(routeId)}/comments/${encodeURIComponent(commentId)}`, z.undefined(), { method: "DELETE" });
 
 // A route's details, its place in the lists, and the logged-in member's best status.
 export const keysToInvalidateAfterRouteChange = [routeKeys.all] as const;

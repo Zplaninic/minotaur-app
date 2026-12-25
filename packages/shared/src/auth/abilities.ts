@@ -14,8 +14,9 @@ export type Subject =
   | "HoldColor"
   | "Route"
   | "RouteLog"
-  // Other users' route logs. Without it a user only sees their own.
-  | "OthersRouteLogs"
+  | "RouteComment"
+  // Removing other users' route comments. Without it a user removes only their own.
+  | "OthersRouteComments"
   // Climber accounts: linking them to members, passwords, archiving.
   | "Climber"
   // The org's settings, such as its signup link.
@@ -35,8 +36,9 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       can("manage", "all");
       break;
     case "trainer":
-      // Includes setting routes (hold colors, routes) and logging
-      // one's own ascents; a user only ever deletes their own logs.
+      // Includes setting routes (hold colors, routes), logging one's own
+      // ascents and removing anyone's route comments; a user only ever
+      // deletes their own logs.
       can("manage", "all");
       // Trainers see groups; only admins set them up.
       cannot(["create", "update", "delete"], "Group");
@@ -56,9 +58,10 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       cannot("export", "all");
       break;
     case "climber":
-      // Browse the routes and keep a log of one's own climbs.
-      can("read", ["Route", "HoldColor", "RouteLog"]);
-      can(["create", "delete"], "RouteLog");
+      // Browse the routes, see who climbed them, keep a log of one's own
+      // climbs, and comment.
+      can("read", ["Route", "HoldColor", "RouteLog", "RouteComment"]);
+      can(["create", "delete"], ["RouteLog", "RouteComment"]);
       break;
   }
 
