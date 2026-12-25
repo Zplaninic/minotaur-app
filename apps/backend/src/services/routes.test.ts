@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { createClubMember, createLoginMember, createOrg, createUser, resetDb } from "../../test/db.js";
 import { fakeJpeg } from "../../test/jpeg.js";
 import { config } from "../config.js";
 import { prisma } from "../db/client.js";
@@ -29,8 +29,8 @@ beforeEach(async () => {
   await rm(join(config.UPLOAD_DIR, "routes"), { recursive: true, force: true });
   orgId = await createOrg(prisma);
   const setter = await createLoginMember(prisma, orgId, "trainer");
-  actor = { orgId: Number(orgId), memberId: setter.memberId };
-  setterId = String(setter.memberId);
+  actor = { orgId: Number(orgId), userId: setter.userId };
+  setterId = String(setter.userId);
 });
 
 afterAll(async () => {
@@ -69,16 +69,16 @@ describe("createRoute", () => {
     });
   });
 
-  it("rejects a setter who cannot log in", async () => {
-    const child = await createLoginMember(prisma, orgId, "child");
-    await expect(createRoute(prisma, actor, route({ setterId: String(child.memberId) }), TODAY)).rejects.toMatchObject({
+  it("rejects a setter who is not on the team", async () => {
+    const climber = await createUser(prisma, orgId, "climber");
+    await expect(createRoute(prisma, actor, route({ setterId: String(climber.userId) }), TODAY)).rejects.toMatchObject({
       code: "VALIDATION_ERROR",
     });
   });
 
   it("does not find a hold color of another org", async () => {
     const otherOrg = await createOrg(prisma, "Other club");
-    const other = await createHoldColor(prisma, { orgId: Number(otherOrg), memberId: null }, { name: "Yellow", hex: "#ffd400" });
+    const other = await createHoldColor(prisma, { orgId: Number(otherOrg), userId: null }, { name: "Yellow", hex: "#ffd400" });
     await expect(createRoute(prisma, actor, route({ holdColorId: other.id }), TODAY)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
@@ -111,7 +111,7 @@ describe("listRoutes", () => {
     await createRouteLog(prisma, actor, created.id, { status: "attempt", climbedOn: "2026-12-11" }, NOW, "UTC");
     await createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn: "2026-12-12" }, NOW, "UTC");
     const other = await createLoginMember(prisma, orgId, "admin");
-    const otherActor = { orgId: actor.orgId, memberId: other.memberId };
+    const otherActor = { orgId: actor.orgId, userId: other.userId };
     await createRouteLog(prisma, otherActor, created.id, { status: "flash", climbedOn: "2026-12-12" }, NOW, "UTC");
 
     expect((await listRoutes(prisma, actor, {})).items[0]?.myBestStatus).toBe("sent");
@@ -122,7 +122,7 @@ describe("listRoutes", () => {
     await createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn: "2026-12-11" }, NOW, "UTC");
     await createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn: "2026-12-12" }, NOW, "UTC");
     const other = await createLoginMember(prisma, orgId, "admin");
-    const otherActor = { orgId: actor.orgId, memberId: other.memberId };
+    const otherActor = { orgId: actor.orgId, userId: other.userId };
     await createRouteLog(prisma, otherActor, created.id, { status: "project", climbedOn: "2026-12-12" }, NOW, "UTC");
 
     expect((await listRoutes(prisma, actor, {})).items[0]?.sendCount).toBe(1);
@@ -204,7 +204,7 @@ describe("route logs", () => {
   it("lets members delete only their own logs", async () => {
     const created = await createRoute(prisma, actor, route(), TODAY);
     const other = await createLoginMember(prisma, orgId, "admin");
-    const otherActor = { orgId: actor.orgId, memberId: other.memberId };
+    const otherActor = { orgId: actor.orgId, userId: other.userId };
     const log = await createRouteLog(
       prisma,
       otherActor,
@@ -216,7 +216,7 @@ describe("route logs", () => {
 
     await expect(deleteRouteLog(prisma, actor, created.id, log.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await deleteRouteLog(prisma, otherActor, created.id, log.id);
-    expect((await listRouteLogs(prisma, actor.orgId, created.id)).items).toEqual([]);
+    expect((await listRouteLogs(prisma, actor.orgId, created.id, null)).items).toEqual([]);
   });
 
   it("allows a flash only as the member's first log", async () => {
@@ -248,8 +248,9 @@ describe("route logs", () => {
 });
 
 describe("listRouteSetters", () => {
-  it("lists the members who can log in", async () => {
-    await createLoginMember(prisma, orgId, "child");
+  it("lists the team, not club members or climbers", async () => {
+    await createClubMember(prisma, orgId);
+    await createUser(prisma, orgId, "climber");
     await createLoginMember(prisma, orgId, "admin");
     const { items } = await listRouteSetters(prisma, Number(orgId));
     expect(items.map((item) => item.surname).sort()).toEqual(["admin", "trainer"]);

@@ -6,8 +6,9 @@ import type { Actor } from "../services/audit.js";
 import { systemActor } from "../services/audit.js";
 import { isoDateIn } from "../services/dates.js";
 import { addGroupMember, createGroup, removeGroupMember } from "../services/groups.js";
-import { createMemberWithLogin } from "../services/logins.js";
 import { createMember } from "../services/members.js";
+import { newJoinCode } from "../services/orgs.js";
+import { createUser } from "../services/users.js";
 import { runCommand } from "./run.js";
 
 // Demo data for the development database: invented trainers, groups,
@@ -38,14 +39,13 @@ const LITTLE: AgeBand = { birthYears: [2019, 2021], ageFrom: 5, ageTo: 7 };
 const MIDDLE: AgeBand = { birthYears: [2015, 2018], ageFrom: 8, ageTo: 11 };
 const TEENS: AgeBand = { birthYears: [2008, 2014], ageFrom: 12, ageTo: null };
 
-type DemoTrainer = { name: string; surname: string; email: string; birthday: string; groups: DemoGroup[] };
+type DemoTrainer = { name: string; surname: string; email: string; groups: DemoGroup[] };
 
 const TRAINERS: readonly DemoTrainer[] = [
   {
     name: "Lorena",
     surname: "Vidmar",
     email: "lorena.vidmar@demo.example.com",
-    birthday: "1994-04-18",
     groups: [
       { days: ["monday", "wednesday"], from: "17:00", to: "18:00", ...LITTLE, size: 10 },
       { days: ["monday", "wednesday"], from: "18:00", to: "19:00", ...MIDDLE, size: 12 },
@@ -56,7 +56,6 @@ const TRAINERS: readonly DemoTrainer[] = [
     name: "Dario",
     surname: "Kolarec",
     email: "dario.kolarec@demo.example.com",
-    birthday: "1990-09-02",
     groups: [
       { days: ["tuesday", "thursday"], from: "16:30", to: "17:30", ...LITTLE, size: 9 },
       { days: ["tuesday", "thursday"], from: "17:30", to: "19:00", ...MIDDLE, size: 12 },
@@ -225,7 +224,7 @@ await runCommand("pnpm --filter @repo/backend db:seed", {}, async (db) => {
   if (config.NODE_ENV !== "development") {
     throw new Error("db:seed runs only with NODE_ENV=development.");
   }
-  const seeded = await db.member.count({ where: { email: { in: TRAINERS.map((trainer) => trainer.email) } } });
+  const seeded = await db.user.count({ where: { email: { in: TRAINERS.map((trainer) => trainer.email) } } });
   if (seeded > 0) {
     throw new Error("The demo data is already there: the demo trainers exist.");
   }
@@ -233,7 +232,7 @@ await runCommand("pnpm --filter @repo/backend db:seed", {}, async (db) => {
   const org =
     (await db.org.findFirst({ orderBy: { id: "asc" }, select: { id: true } })) ??
     (await db.org.create({
-      data: { name: "SPK Minotaur", contactName: "Demo", email: "club@demo.example.com" },
+      data: { name: "SPK Minotaur", contactName: "Demo", email: "club@demo.example.com", joinCode: newJoinCode() },
       select: { id: true },
     }));
   const actor = systemActor(org.id);
@@ -242,10 +241,10 @@ await runCommand("pnpm --filter @repo/backend db:seed", {}, async (db) => {
 
   const lines: string[] = [];
   for (const trainer of TRAINERS) {
-    const trainerId = await createMemberWithLogin(
+    const trainerId = await createUser(
       db,
       actor,
-      { name: trainer.name, surname: trainer.surname, birthday: trainer.birthday, email: trainer.email },
+      { name: trainer.name, surname: trainer.surname, email: trainer.email },
       "trainer",
       DEMO_TRAINER_PASSWORD,
     );

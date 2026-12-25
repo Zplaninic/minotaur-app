@@ -67,7 +67,7 @@ let theirs: Club;
 const createClub = async (name: string, prefix: string): Promise<{ orgId: string; club: Club }> => {
   const orgId = await createOrg(app.db, name);
   const actor = systemActor(Number(orgId));
-  const trainerId = String((await createLoginMember(app.db, orgId, "trainer", `${prefix}-trainer@example.com`)).memberId);
+  const trainerId = String((await createLoginMember(app.db, orgId, "trainer", `${prefix}-trainer@example.com`)).userId);
   const child = await createMember(
     app.db,
     actor,
@@ -105,7 +105,7 @@ const createClub = async (name: string, prefix: string): Promise<{ orgId: string
   await replaceRouteHolds(app.db, actor, route.id, [{ role: "start", cx: 0.5, cy: 0.9, rx: 0.03, ry: 0.02 }]);
   const log = await createRouteLog(
     app.db,
-    { orgId: actor.orgId, memberId: Number(trainerId) },
+    { orgId: actor.orgId, userId: Number(trainerId) },
     route.id,
     { status: "sent", climbedOn: today },
     new Date(),
@@ -140,7 +140,7 @@ beforeEach(async () => {
   const our = await createClub("Ours", "our");
   ours = our.club;
   theirs = (await createClub("Theirs", "their")).club;
-  admin = await authHeaders(app.db, (await createLoginMember(app.db, our.orgId, "admin")).memberId);
+  admin = await authHeaders(app.db, (await createLoginMember(app.db, our.orgId, "admin")).userId);
   await createLoginMember(app.db, String(theirs.actor.orgId), "admin", "their-admin@example.com");
 });
 

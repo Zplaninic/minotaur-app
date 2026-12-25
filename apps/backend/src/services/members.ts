@@ -1,6 +1,5 @@
 import {
   ADULT_AGE,
-  DEFAULT_MEMBER_ROLE,
   type CreateGuardianBody,
   type CreateMemberBody,
   type ListMembersQuery,
@@ -9,9 +8,7 @@ import {
   type MemberResponse,
   type UpdateMemberBody,
 } from "@repo/shared";
-import { isLoginRole } from "@repo/shared/auth";
 import type { Db } from "../db/client.js";
-import { deleteMemberSessions } from "../auth/sessions.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { diff, hasChanges, recordEvent, type Actor } from "./audit.js";
@@ -26,12 +23,12 @@ const memberSelect = {
   name: true,
   surname: true,
   birthday: true,
-  role: true,
   taxNumber: true,
   email: true,
   phone: true,
   isNew: true,
   createdAt: true,
+  user: { select: { id: true, role: true } },
   guardians: {
     select: { guardian: { select: guardianSelect } },
     orderBy: [{ guardian: { name: "asc" } }, { guardian: { surname: "asc" } }, { guardianId: "asc" }],
@@ -39,6 +36,12 @@ const memberSelect = {
 } satisfies Prisma.MemberSelect;
 
 type MemberRow = Prisma.MemberGetPayload<{ select: typeof memberSelect }>;
+
+// Members who train in groups: everyone but the team. The same rule as
+// canTrainInGroups in @repo/shared, as a database filter.
+export const traineeWhere = {
+  OR: [{ user: { is: null } }, { user: { is: { role: "climber" } } }],
+} satisfies Prisma.MemberWhereInput;
 
 type ResolvedGuardian =
   | { kind: "existing"; id: number; details: CreateGuardianBody | undefined }
@@ -57,11 +60,11 @@ const toMemberResponse = (member: MemberRow): MemberResponse => ({
   name: member.name,
   surname: member.surname,
   birthday: member.birthday ? toIsoDate(member.birthday) : null,
-  role: member.role,
   taxNumber: member.taxNumber,
   email: member.email,
   phone: member.phone,
   guardians: member.guardians.map((link) => toGuardianResponse(link.guardian)),
+  user: member.user ? { id: toApiId(member.user.id), role: member.user.role } : null,
   isNew: member.isNew,
   createdAt: member.createdAt.toISOString(),
 });
@@ -89,7 +92,6 @@ export const listMembers = async (
     orgId,
     deletedAt: null,
     AND: searchWhere(query.search),
-    ...(query.role ? { role: query.role } : {}),
     ...(query.unpaid
       ? {
           months: {
@@ -195,7 +197,6 @@ export const createMember = async (
         name: body.name,
         surname: body.surname,
         birthday: body.birthday ? toDbDate(body.birthday) : null,
-        role: DEFAULT_MEMBER_ROLE,
         taxNumber: body.taxNumber ?? null,
         email: body.email ?? null,
         phone: body.phone ?? null,
@@ -261,13 +262,10 @@ export const updateMember = async (
   return db.$transaction(async (tx) => {
     const member = await tx.member.findUnique({
       where: { id: memberDbId, orgId: actor.orgId, deletedAt: null },
-      select: { role: true, ...editableSelect },
+      select: editableSelect,
     });
     if (!member) {
       throw new AppError("NOT_FOUND", 404, "Member not found");
-    }
-    if (isLoginRole(member.role) && !body.email) {
-      throw new AppError("VALIDATION_ERROR", 400, "A member who logs in needs an email");
     }
     await requireExistingGuardians(tx, actor.orgId, guardians);
 
@@ -320,10 +318,8 @@ export const setMemberNew = async (db: Db, actor: Actor, memberId: string, isNew
 
 // Hides the member and keeps their past rosters and attendance for history.
 // They leave their groups and the rosters after the current month, the same
-// as being removed from a group, and lose their login. A group's owner must
-// be active, so an owner of active groups cannot be archived. Nobody archives
-// themselves, so the last admin cannot lock everyone out. today is YYYY-MM-DD
-// at the gym.
+// as being removed from a group. A linked account is not touched: who can log
+// in is managed on the team and climber pages. today is YYYY-MM-DD at the gym.
 export const archiveMember = async (
   db: Db,
   actor: Actor,
@@ -332,10 +328,6 @@ export const archiveMember = async (
   today: string,
 ): Promise<void> => {
   const memberDbId = requireDbId(memberId, "Member not found");
-  if (memberDbId === actor.memberId) {
-    throw new AppError("FORBIDDEN", 403, "You cannot delete yourself");
-  }
-
   await db.$transaction(async (tx) => {
     const { count } = await tx.member.updateMany({
       where: { id: memberDbId, orgId: actor.orgId, deletedAt: null },
@@ -344,12 +336,7 @@ export const archiveMember = async (
     if (count === 0) {
       throw new AppError("NOT_FOUND", 404, "Member not found");
     }
-    if ((await tx.group.count({ where: { ownerId: memberDbId, deletedAt: null } })) > 0) {
-      throw new AppError("CONFLICT", 409, "The member owns groups; give them to another trainer first");
-    }
     await leaveGroups(tx, memberDbId, today);
-    await tx.login.deleteMany({ where: { memberId: memberDbId } });
-    await deleteMemberSessions(tx, memberDbId);
     await recordEvent(tx, actor, { action: "member_archived", memberId: memberDbId });
   });
 };

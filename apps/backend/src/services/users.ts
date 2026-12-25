@@ -1,30 +1,30 @@
 import {
   email as emailSchema,
   GROUP_OWNER_ROLE,
-  isGroupMemberRole,
   newPassword,
   personName,
   type ChangePasswordBody,
-  type MemberRole,
+  type UserRole,
 } from "@repo/shared";
-import { isLoginRole, type LoginRole } from "@repo/shared/auth";
+import { isStaffRole } from "@repo/shared/auth";
 import { hashPassword, verifyPassword } from "../auth/password.js";
-import { deleteMemberSessions, deleteOtherSessions } from "../auth/sessions.js";
+import { deleteOtherSessions, deleteUserSessions } from "../auth/sessions.js";
 import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { recordEvent, type Actor } from "./audit.js";
-import { toDbDate } from "./dates.js";
 import { leaveGroups } from "./groups.js";
 
-// Used by the backend commands until there are screens for managing logins.
+// Accounts: creating them, their passwords, roles and member links. Used by
+// the team and climber routes and by the backend commands.
 
-export type NewLoginMember = {
+export type NewUser = {
   name: string;
   surname: string;
-  birthday?: string | undefined;
   email: string;
 };
+
+const USER_NOT_FOUND = "User not found";
 
 const validPassword = (password: string): string => {
   const result = newPassword.safeParse(password);
@@ -34,84 +34,121 @@ const validPassword = (password: string): string => {
   return result.data;
 };
 
-// Gives an existing member a role that can log in and a password. Trainers
-// and admins do not train in groups, so the member leaves theirs. today is
-// YYYY-MM-DD at the gym.
-export const createLoginForMember = async (
+const findActiveUser = async (tx: Prisma.TransactionClient, actor: Actor, userId: number) => {
+  const user = await tx.user.findUnique({
+    where: { id: userId, orgId: actor.orgId, deletedAt: null },
+    select: { id: true, role: true, memberId: true },
+  });
+  if (!user) {
+    throw new AppError("NOT_FOUND", 404, USER_NOT_FOUND);
+  }
+  return user;
+};
+
+// Members who join the team stop training in groups. today is YYYY-MM-DD at the gym.
+const leaveGroupsIfStaff = async (
+  tx: Prisma.TransactionClient,
+  role: UserRole,
+  memberId: number | null,
+  today: string,
+): Promise<void> => {
+  if (isStaffRole(role) && memberId !== null) {
+    await leaveGroups(tx, memberId, today);
+  }
+};
+
+// An account for an existing member, who logs in with the member's email.
+// Returns the user's id. today is YYYY-MM-DD at the gym.
+export const createUserForMember = async (
   db: Db,
   actor: Actor,
   memberId: number,
-  role: LoginRole,
+  role: UserRole,
   password: string,
   today: string,
-): Promise<void> => {
+): Promise<number> => {
   const passwordHash = await hashPassword(validPassword(password));
-  await db.$transaction(async (tx) => {
+  return db.$transaction(async (tx) => {
     const member = await tx.member.findUnique({
       where: { id: memberId, orgId: actor.orgId, deletedAt: null },
-      select: { email: true, role: true },
+      select: { name: true, surname: true, email: true, user: { select: { id: true } } },
     });
     if (!member) {
       throw new AppError("NOT_FOUND", 404, "Member not found");
     }
+    if (member.user) {
+      throw new AppError("CONFLICT", 409, "The member already has an account");
+    }
     if (!member.email) {
       throw new AppError("VALIDATION_ERROR", 400, "The member has no email, which is needed to log in");
     }
-    await tx.member.update({ where: { id: memberId }, data: { role } });
-    await leaveGroups(tx, memberId, today);
-    await tx.login.upsert({ where: { memberId }, create: { memberId, passwordHash }, update: { passwordHash } });
-    await recordEvent(tx, actor, {
-      action: "login_created",
-      memberId,
-      changes: { role: { from: member.role, to: role }, password: { changed: true } },
+    const user = await tx.user.create({
+      data: {
+        orgId: actor.orgId,
+        memberId,
+        name: member.name,
+        surname: member.surname,
+        // Login looks emails up lowercase; older member rows may not be.
+        email: member.email.toLowerCase(),
+        role,
+        login: { create: { passwordHash } },
+      },
+      select: { id: true },
     });
+    await leaveGroupsIfStaff(tx, role, memberId, today);
+    await recordEvent(tx, actor, {
+      action: "user_created",
+      userId: user.id,
+      memberId,
+      changes: { role: { from: null, to: role }, password: { changed: true } },
+    });
+    return user.id;
   });
 };
 
-// Creates the member and their login in the actor's org in one go; used for
-// the first admin.
-export const createMemberWithLogin = async (
+// An account for someone who is not a club member, such as the first admin.
+// Returns the user's id.
+export const createUser = async (
   db: Db,
   actor: Actor,
-  input: NewLoginMember,
-  role: LoginRole,
+  input: NewUser,
+  role: UserRole,
   password: string,
 ): Promise<number> => {
   const passwordHash = await hashPassword(validPassword(password));
   return db.$transaction(async (tx) => {
-    const member = await tx.member.create({
+    const user = await tx.user.create({
       data: {
         orgId: actor.orgId,
         name: personName.parse(input.name),
         surname: personName.parse(input.surname),
-        birthday: input.birthday ? toDbDate(input.birthday) : null,
         email: emailSchema.parse(input.email),
         role,
         login: { create: { passwordHash } },
       },
       select: { id: true },
     });
-    await recordEvent(tx, actor, { action: "member_created", memberId: member.id });
     await recordEvent(tx, actor, {
-      action: "login_created",
-      memberId: member.id,
+      action: "user_created",
+      userId: user.id,
       changes: { role: { from: null, to: role }, password: { changed: true } },
     });
-    return member.id;
+    return user.id;
   });
 };
 
 // A new password ends every session, so a leaked password stops working everywhere.
-export const setLoginPassword = async (db: Db, actor: Actor, memberId: number, password: string): Promise<void> => {
+export const setUserPassword = async (db: Db, actor: Actor, userId: number, password: string): Promise<void> => {
   const passwordHash = await hashPassword(validPassword(password));
   await db.$transaction(async (tx) => {
-    await tx.login.update({ where: { memberId, member: { orgId: actor.orgId } }, data: { passwordHash } });
-    await deleteMemberSessions(tx, memberId);
-    await recordEvent(tx, actor, { action: "login_password_set", memberId, changes: { password: { changed: true } } });
+    await findActiveUser(tx, actor, userId);
+    await tx.login.upsert({ where: { userId }, create: { userId, passwordHash }, update: { passwordHash } });
+    await deleteUserSessions(tx, userId);
+    await recordEvent(tx, actor, { action: "user_password_set", userId, changes: { password: { changed: true } } });
   });
 };
 
-// The logged-in member changes their own password. Their other sessions end;
+// The logged-in user changes their own password. Their other sessions end;
 // the one behind keepToken stays, so they stay logged in where they are.
 // A wrong current password is a 400, not a 401: the apps treat a 401 as
 // logged out.
@@ -121,13 +158,13 @@ export const changeOwnPassword = async (
   keepToken: string,
   body: ChangePasswordBody,
 ): Promise<void> => {
-  const { memberId } = actor;
-  // Only a logged-in member has a password of their own; system actors do not.
-  if (memberId === null) {
+  const { userId } = actor;
+  // Only a logged-in user has a password of their own; system actors do not.
+  if (userId === null) {
     throw new AppError("UNAUTHORIZED", 401, "Log in first");
   }
   const login = await db.login.findFirst({
-    where: { memberId, member: { orgId: actor.orgId } },
+    where: { userId, user: { orgId: actor.orgId } },
     select: { passwordHash: true },
   });
   if (!login || !(await verifyPassword(body.currentPassword, login.passwordHash))) {
@@ -135,70 +172,86 @@ export const changeOwnPassword = async (
   }
   const passwordHash = await hashPassword(validPassword(body.newPassword));
   await db.$transaction(async (tx) => {
-    await tx.login.update({ where: { memberId }, data: { passwordHash } });
-    await deleteOtherSessions(tx, memberId, keepToken);
-    await recordEvent(tx, actor, {
-      action: "login_password_set",
-      memberId,
-      changes: { password: { changed: true } },
-    });
+    await tx.login.update({ where: { userId }, data: { passwordHash } });
+    await deleteOtherSessions(tx, userId, keepToken);
+    await recordEvent(tx, actor, { action: "user_password_set", userId, changes: { password: { changed: true } } });
   });
 };
 
-// Moving someone to a role that cannot log in also ends their sessions.
-// A group's owner must stay a trainer, so a trainer who owns groups keeps the role.
-// Only children and members train in groups, so anyone else leaves theirs.
-// today is YYYY-MM-DD at the gym.
-const changeMemberRole = async (
+// A group's owner must stay a trainer.
+const refuseIfOwnsGroups = async (tx: Prisma.TransactionClient, userId: number): Promise<void> => {
+  if ((await tx.group.count({ where: { ownerId: userId, deletedAt: null } })) > 0) {
+    throw new AppError("CONFLICT", 409, "The user owns groups; give them to another trainer first");
+  }
+};
+
+// The team does not train in groups, so a linked member who joins it leaves
+// theirs. today is YYYY-MM-DD at the gym.
+const changeUserRole = async (
   tx: Prisma.TransactionClient,
   actor: Actor,
-  memberId: number,
-  role: MemberRole,
+  userId: number,
+  role: UserRole,
   today: string,
 ): Promise<void> => {
-  const member = await tx.member.findUnique({
-    where: { id: memberId, orgId: actor.orgId, deletedAt: null },
-    select: { role: true },
-  });
-  if (!member) {
-    throw new AppError("NOT_FOUND", 404, "Member not found");
+  const user = await findActiveUser(tx, actor, userId);
+  if (role !== GROUP_OWNER_ROLE) {
+    await refuseIfOwnsGroups(tx, userId);
   }
-  if (role !== GROUP_OWNER_ROLE && (await tx.group.count({ where: { ownerId: memberId, deletedAt: null } })) > 0) {
-    throw new AppError("CONFLICT", 409, "The member owns groups; give them to another trainer first");
-  }
-  await tx.member.update({ where: { id: memberId }, data: { role } });
-  if (!isGroupMemberRole(role)) {
-    await leaveGroups(tx, memberId, today);
-  }
-  if (!isLoginRole(role)) {
-    await deleteMemberSessions(tx, memberId);
-  }
-  if (member.role !== role) {
-    await recordEvent(
-      tx,
-      actor,
-      { action: "member_role_changed", memberId, changes: { role: { from: member.role, to: role } } },
-    );
+  await tx.user.update({ where: { id: userId }, data: { role } });
+  await leaveGroupsIfStaff(tx, role, user.memberId, today);
+  if (user.role !== role) {
+    await recordEvent(tx, actor, { action: "user_role_changed", userId, changes: { role: { from: user.role, to: role } } });
   }
 };
 
-export const setMemberRole = async (
+export const setUserRole = async (db: Db, actor: Actor, userId: number, role: UserRole, today: string): Promise<void> => {
+  await db.$transaction((tx) => changeUserRole(tx, actor, userId, role, today));
+};
+
+// The user can no longer log in, and their email is free for a new account.
+// Their logs and history stay.
+export const archiveUser = async (db: Db, actor: Actor, userId: number, now: Date): Promise<void> => {
+  await db.$transaction(async (tx) => {
+    await findActiveUser(tx, actor, userId);
+    await refuseIfOwnsGroups(tx, userId);
+    await tx.user.update({ where: { id: userId }, data: { deletedAt: now } });
+    await deleteUserSessions(tx, userId);
+    await recordEvent(tx, actor, { action: "user_archived", userId });
+  });
+};
+
+// Links the user to a club member, or unlinks them with null. A member has at
+// most one user.
+export const linkUserMember = async (
   db: Db,
   actor: Actor,
-  memberId: number,
-  role: MemberRole,
-  today: string,
+  userId: number,
+  memberId: number | null,
 ): Promise<void> => {
-  await db.$transaction((tx) => changeMemberRole(tx, actor, memberId, role, today));
-};
-
-// The role of someone who no longer logs in: an adult member.
-const FORMER_TEAM_ROLE: MemberRole = "member";
-
-// Takes the login away: the member stays, without a password or sessions.
-export const removeLogin = async (db: Db, actor: Actor, memberId: number, today: string): Promise<void> => {
   await db.$transaction(async (tx) => {
-    await changeMemberRole(tx, actor, memberId, FORMER_TEAM_ROLE, today);
-    await tx.login.deleteMany({ where: { memberId } });
+    const user = await findActiveUser(tx, actor, userId);
+    if (user.memberId === memberId) {
+      return;
+    }
+    if (memberId !== null) {
+      const member = await tx.member.findUnique({
+        where: { id: memberId, orgId: actor.orgId, deletedAt: null },
+        select: { user: { select: { id: true } } },
+      });
+      if (!member) {
+        throw new AppError("NOT_FOUND", 404, "Member not found");
+      }
+      if (member.user) {
+        throw new AppError("CONFLICT", 409, "The member already has an account");
+      }
+    }
+    await tx.user.update({ where: { id: userId }, data: { memberId } });
+    await recordEvent(tx, actor, {
+      action: memberId === null ? "user_member_unlinked" : "user_member_linked",
+      userId,
+      memberId: memberId ?? user.memberId ?? undefined,
+      changes: { member: { from: user.memberId, to: memberId } },
+    });
   });
 };

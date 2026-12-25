@@ -1,8 +1,10 @@
 import { randomInt } from "node:crypto";
 import { email, MAX_NAME_LENGTH, personName } from "@repo/shared";
 import { z } from "zod";
+import type { JoinCodeResponse } from "@repo/shared";
 import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
+import { recordEvent, type Actor } from "./audit.js";
 
 // Letters and digits that cannot be mistaken for each other when typed.
 const JOIN_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -30,3 +32,16 @@ export const createOrg = async (db: Db, input: CreateOrgInput): Promise<number> 
   const org = await db.org.create({ data: { ...parsed.data, joinCode: newJoinCode() }, select: { id: true } });
   return org.id;
 };
+
+export const getJoinCode = async (db: Db, orgId: number): Promise<JoinCodeResponse> => {
+  const org = await db.org.findUniqueOrThrow({ where: { id: orgId }, select: { joinCode: true } });
+  return { joinCode: org.joinCode };
+};
+
+// The old signup link stops working; accounts made with it stay.
+export const resetJoinCode = async (db: Db, actor: Actor): Promise<JoinCodeResponse> =>
+  db.$transaction(async (tx) => {
+    const org = await tx.org.update({ where: { id: actor.orgId }, data: { joinCode: newJoinCode() }, select: { joinCode: true } });
+    await recordEvent(tx, actor, { action: "org_join_code_reset" });
+    return { joinCode: org.joinCode };
+  });

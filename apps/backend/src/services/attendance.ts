@@ -1,5 +1,5 @@
 import {
-  isGroupMemberRole,
+  canTrainInGroups,
   type GroupAttendanceResponse,
   type Month,
   type MonthMemberSubscription,
@@ -403,13 +403,13 @@ export const addMonthMember = async (
     await requireGroup(tx, actor.orgId, groupDbId);
     const member = await tx.member.findUnique({
       where: { id: memberDbId, orgId: actor.orgId, deletedAt: null },
-      select: { role: true },
+      select: { user: { select: { role: true } } },
     });
     if (!member) {
       throw memberNotFound();
     }
-    if (!isGroupMemberRole(member.role)) {
-      throw new AppError("VALIDATION_ERROR", 400, "Only children and members can be added to a month");
+    if (!canTrainInGroups(member)) {
+      throw new AppError("VALIDATION_ERROR", 400, "The team does not train in groups");
     }
     if ((await countMonthSessions(tx, groupDbId, target.month)) === 0) {
       throw new AppError("VALIDATION_ERROR", 400, "The month has no sessions");

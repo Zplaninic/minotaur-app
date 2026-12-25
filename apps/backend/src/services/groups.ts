@@ -1,6 +1,6 @@
 import {
   GROUP_OWNER_ROLE,
-  isGroupMemberRole,
+  canTrainInGroups,
   weekday,
   type CreateGroupBody,
   type GroupResponse,
@@ -70,7 +70,7 @@ const requireTrainer = async (tx: Prisma.TransactionClient, orgId: number, owner
   if (id === undefined) {
     throw ownerNotFound();
   }
-  const owner = await tx.member.findUnique({ where: { id, orgId, deletedAt: null }, select: { role: true } });
+  const owner = await tx.user.findUnique({ where: { id, orgId, deletedAt: null }, select: { role: true } });
   if (!owner) {
     throw ownerNotFound();
   }
@@ -238,13 +238,13 @@ export const addGroupMember = async (
     }
     const member = await tx.member.findUnique({
       where: { id: memberDbId, orgId, deletedAt: null },
-      select: { role: true },
+      select: { user: { select: { role: true } } },
     });
     if (!member) {
       throw memberNotFound();
     }
-    if (!isGroupMemberRole(member.role)) {
-      throw new AppError("VALIDATION_ERROR", 400, "Only children and members can be added to a group");
+    if (!canTrainInGroups(member)) {
+      throw new AppError("VALIDATION_ERROR", 400, "The team does not train in groups");
     }
 
     if (await joinGroup(tx, groupDbId, memberDbId, today)) {

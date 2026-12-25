@@ -1,6 +1,5 @@
 import {
   ADULT_AGE,
-  DEFAULT_MEMBER_ROLE,
   type ImportMemberRow,
   type ImportMembersBody,
   type ImportMembersResponse,
@@ -128,7 +127,6 @@ const createImportedMember = async (
       name: row.name,
       surname: row.surname,
       birthday: row.birthday ? toDbDate(row.birthday) : null,
-      role: DEFAULT_MEMBER_ROLE,
     },
     select: { id: true },
   });

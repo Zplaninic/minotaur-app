@@ -1,10 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createGuardian, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { createClubMember, createGuardian, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
-import { AppError } from "../errors.js";
 import { addTrainingSession, getGroupAttendance, markAttendance } from "./attendance.js";
 import { systemActor, type Actor } from "./audit.js";
-import { addGroupMember, archiveGroup, createGroup, listGroupMembers } from "./groups.js";
+import { addGroupMember, createGroup, listGroupMembers } from "./groups.js";
 import { ageOn, archiveMember, createMember, getMember, listMembers, updateMember } from "./members.js";
 
 const now = new Date("2026-11-15T12:00:00.000Z");
@@ -253,7 +252,7 @@ describe("updateMember", () => {
     });
   });
 
-  it("refuses an OIB or login email another member has", async () => {
+  it("refuses an OIB another member has", async () => {
     await createMember(prisma, actor, adult({ taxNumber: "12345678901" }), today);
     const other = await createMember(prisma, actor, adult({ name: "Ana" }), today);
     await expect(
@@ -261,19 +260,12 @@ describe("updateMember", () => {
     ).rejects.toMatchObject({
       code: "P2002",
     });
-
-    await createLoginMember(prisma, orgId, "trainer", "trainer@example.com");
-    const { memberId } = await createLoginMember(prisma, orgId, "admin", "admin@example.com");
-    await expect(
-      updateMember(prisma, actor, String(memberId), { ...edit, email: "trainer@example.com" }, today),
-    ).rejects.toMatchObject({ code: "P2002" });
   });
 
-  it("keeps the email of a member who logs in", async () => {
-    const { memberId } = await createLoginMember(prisma, orgId, "trainer");
-    await expect(updateMember(prisma, actor, String(memberId), edit, today)).rejects.toMatchObject({
-      code: "VALIDATION_ERROR",
-    });
+  it("changes a linked member's email without changing the email they log in with", async () => {
+    const { memberId, userId, email } = await createLoginMember(prisma, orgId, "trainer");
+    await updateMember(prisma, actor, String(memberId), { ...edit, email: "new@example.com" }, today);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } })).toEqual({ email });
   });
 
   it("refuses a birthday in the future", async () => {
@@ -310,7 +302,7 @@ describe("archiveMember", () => {
   const TODAY = "2026-11-16";
 
   const groupWithChild = async () => {
-    const trainerId = String((await createLoginMember(prisma, orgId, "trainer")).memberId);
+    const trainerId = String((await createLoginMember(prisma, orgId, "trainer")).userId);
     const groupId = (
       await createGroup(prisma, actor, {
         ownerId: trainerId,
@@ -322,7 +314,7 @@ describe("archiveMember", () => {
         maxMembers: null,
       })
     ).id;
-    const childId = String((await createLoginMember(prisma, orgId, "child")).memberId);
+    const childId = String((await createClubMember(prisma, orgId)).memberId);
     await addGroupMember(prisma, actor, groupId, childId, TODAY);
     return { trainerId, groupId, childId };
   };
@@ -346,34 +338,13 @@ describe("archiveMember", () => {
     expect((await getGroupAttendance(prisma, actor.orgId, groupId, "2026-12")).members).toEqual([]);
   });
 
-  it("removes the login and every session", async () => {
-    const { memberId } = await createLoginMember(prisma, orgId, "admin");
-    await prisma.session.create({ data: { id: "hash", memberId, expiresAt: now } });
+  it("leaves a linked account alone", async () => {
+    const { memberId, userId } = await createLoginMember(prisma, orgId, "climber");
 
     await archiveMember(prisma, actor, String(memberId), now, TODAY);
 
-    expect(await prisma.login.count({ where: { memberId } })).toBe(0);
-    expect(await prisma.session.count({ where: { memberId } })).toBe(0);
-  });
-
-  it("refuses the owner of an active group and changes nothing", async () => {
-    const { trainerId, groupId } = await groupWithChild();
-    await expect(
-      archiveMember(prisma, actor, trainerId, now, TODAY),
-    ).rejects.toMatchObject({ code: "CONFLICT" });
-    expect((await getMember(prisma, actor.orgId, trainerId)).id).toBe(trainerId);
-
-    await archiveGroup(prisma, actor, groupId, now);
-    await archiveMember(prisma, actor, trainerId, now, TODAY);
-    await expect(getMember(prisma, actor.orgId, trainerId)).rejects.toBeInstanceOf(AppError);
-  });
-
-  it("refuses to archive the member who asks", async () => {
-    const { memberId } = await createLoginMember(prisma, orgId, "admin");
-    await expect(archiveMember(prisma, { orgId: actor.orgId, memberId }, String(memberId), now, TODAY)).rejects.toMatchObject({
-      code: "FORBIDDEN",
-    });
-    expect((await getMember(prisma, actor.orgId, String(memberId))).id).toBe(String(memberId));
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: userId } })).toMatchObject({ memberId, deletedAt: null });
+    expect(await prisma.login.count({ where: { userId } })).toBe(1);
   });
 
   it("frees the tax number of an archived member", async () => {

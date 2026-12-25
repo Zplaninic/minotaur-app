@@ -34,7 +34,7 @@ import {
   unstripRoute,
   updateRoute,
 } from "../services/routes.js";
-import { actorOf, orgIdOf } from "./actor.js";
+import { abilityOf, actorOf, orgIdOf } from "./actor.js";
 import { guardedErrorResponses } from "./responses.js";
 
 const unreadablePhoto = (): AppError =>
@@ -195,7 +195,11 @@ export const routeRoutes: FastifyPluginAsync = async (app) => {
       onRequest: app.requireAbility("read", "RouteLog"),
       schema: { params: routeParams, response: { 200: listRouteLogsResponse, ...guardedErrorResponses(404) } },
     },
-    async (request) => listRouteLogs(app.db, orgIdOf(request), request.params.id),
+    async (request) => {
+      const actor = actorOf(request);
+      const onlyOwn = !abilityOf(request).can("read", "OthersRouteLogs");
+      return listRouteLogs(app.db, actor.orgId, request.params.id, onlyOwn ? actor.userId : null);
+    },
   );
 
   routes.post(

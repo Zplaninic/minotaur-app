@@ -21,8 +21,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await resetDb(app.db);
   const orgId = await createOrg(app.db);
-  admin = await authHeaders(app.db, (await createLoginMember(app.db, orgId, "admin")).memberId);
-  trainer = await authHeaders(app.db, (await createLoginMember(app.db, orgId, "trainer")).memberId);
+  admin = await authHeaders(app.db, (await createLoginMember(app.db, orgId, "admin")).userId);
+  trainer = await authHeaders(app.db, (await createLoginMember(app.db, orgId, "trainer")).userId);
 });
 
 afterAll(async () => {

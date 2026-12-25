@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createGuardian, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { createClubMember, createGuardian, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
 import { systemActor, type Actor } from "./audit.js";
 import {
@@ -12,7 +12,7 @@ import {
   removeGroupMember,
   updateGroup,
 } from "./groups.js";
-import { setMemberRole } from "./logins.js";
+import { setUserRole } from "./users.js";
 
 const TODAY = "2026-11-16";
 
@@ -24,7 +24,7 @@ beforeEach(async () => {
   await resetDb(prisma);
   orgId = await createOrg(prisma);
   actor = systemActor(Number(orgId));
-  trainerId = String((await createLoginMember(prisma, orgId, "trainer")).memberId);
+  trainerId = String((await createLoginMember(prisma, orgId, "trainer")).userId);
 });
 
 afterAll(async () => {
@@ -74,12 +74,19 @@ describe("createGroup", () => {
     expect(created.days).toEqual(["monday", "friday"]);
   });
 
-  it.each(["admin", "member", "child"] as const)("rejects a %s as owner", async (role) => {
-    const { memberId } = await createLoginMember(prisma, orgId, role);
-    await expect(createGroup(prisma, actor, group({ ownerId: String(memberId) }))).rejects.toMatchObject({
+  it.each(["admin", "climber"] as const)("rejects a %s as owner", async (role) => {
+    const { userId } = await createLoginMember(prisma, orgId, role);
+    await expect(createGroup(prisma, actor, group({ ownerId: String(userId) }))).rejects.toMatchObject({
       code: "VALIDATION_ERROR",
     });
     expect(await prisma.group.count()).toBe(0);
+  });
+
+  it("rejects a club member's id as owner", async () => {
+    const { memberId } = await createClubMember(prisma, orgId);
+    await expect(createGroup(prisma, actor, group({ ownerId: String(memberId) }))).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
   });
 
   it("rejects an unknown owner", async () => {
@@ -95,7 +102,7 @@ describe("createGroup", () => {
 describe("updateGroup", () => {
   it("replaces the trainer, days, times and age range", async () => {
     const created = await createGroup(prisma, actor, group({ ageFrom: 7, ageTo: 10 }));
-    const other = String((await createLoginMember(prisma, orgId, "trainer", "other@example.com")).memberId);
+    const other = String((await createLoginMember(prisma, orgId, "trainer", "other@example.com")).userId);
     const updated = await updateGroup(
       prisma,
       actor,
@@ -116,25 +123,25 @@ describe("updateGroup", () => {
 
   it("keeps the group's members", async () => {
     const created = await createGroup(prisma, actor, group());
-    await addGroupMember(prisma, actor, created.id, await addedMember("child", "Ana", "Horvat"), TODAY);
+    await addGroupMember(prisma, actor, created.id, await addedMember("none", "Ana", "Horvat"), TODAY);
     expect((await updateGroup(prisma, actor, created.id, group({ ageFrom: 7 }))).memberCount).toBe(1);
   });
 
   it("allows a member limit below the current member count", async () => {
     const created = await createGroup(prisma, actor, group());
-    await addGroupMember(prisma, actor, created.id, await addedMember("child", "Ana", "Horvat"), TODAY);
-    await addGroupMember(prisma, actor, created.id, await addedMember("child", "Iva", "Juric"), TODAY);
+    await addGroupMember(prisma, actor, created.id, await addedMember("none", "Ana", "Horvat"), TODAY);
+    await addGroupMember(prisma, actor, created.id, await addedMember("none", "Iva", "Juric"), TODAY);
     const updated = await updateGroup(prisma, actor, created.id, group({ maxMembers: 1 }));
     expect(updated).toMatchObject({ maxMembers: 1, memberCount: 2 });
-    await addGroupMember(prisma, actor, created.id, await addedMember("member", "Marko", "Babic"), TODAY);
+    await addGroupMember(prisma, actor, created.id, await addedMember("climber", "Marko", "Babic"), TODAY);
     expect((await getGroup(prisma, actor.orgId, created.id)).memberCount).toBe(3);
   });
 
   it("rejects an owner who is not a trainer", async () => {
     const created = await createGroup(prisma, actor, group());
-    const { memberId } = await createLoginMember(prisma, orgId, "admin", "admin@example.com");
+    const { userId } = await createLoginMember(prisma, orgId, "admin", "admin@example.com");
     await expect(
-      updateGroup(prisma, actor, created.id, group({ ownerId: String(memberId) })),
+      updateGroup(prisma, actor, created.id, group({ ownerId: String(userId) })),
     ).rejects.toMatchObject({
       code: "VALIDATION_ERROR",
     });
@@ -153,10 +160,10 @@ describe("updateGroup", () => {
 describe("listGroups", () => {
   it("returns groups sorted by owner, then start time", async () => {
     const other = await createLoginMember(prisma, orgId, "trainer", "anna@example.com");
-    await prisma.member.update({ where: { id: other.memberId }, data: { surname: "Anić" } });
+    await prisma.user.update({ where: { id: other.userId }, data: { surname: "Anić" } });
     await createGroup(prisma, actor, group({ from: "19:00", to: "20:00" }));
     await createGroup(prisma, actor, group({ from: "08:00", to: "09:00" }));
-    await createGroup(prisma, actor, group({ ownerId: String(other.memberId) }));
+    await createGroup(prisma, actor, group({ ownerId: String(other.userId) }));
 
     const { items } = await listGroups(prisma, actor.orgId);
     expect(items.map((item) => `${item.owner.surname} ${item.from}`)).toEqual([
@@ -176,30 +183,32 @@ describe("a trainer who owns groups", () => {
 
   it("cannot be moved to another role", async () => {
     await createGroup(prisma, actor, group());
-    await expect(
-      setMemberRole(prisma, actor, Number(trainerId), "member", TODAY),
-    ).rejects.toMatchObject({ code: "CONFLICT" });
-    expect((await prisma.member.findUniqueOrThrow({ where: { id: Number(trainerId) } })).role).toBe("trainer");
+    await expect(setUserRole(prisma, actor, Number(trainerId), "climber", TODAY)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: Number(trainerId) } })).role).toBe("trainer");
   });
 });
 
 describe("a trainer without groups", () => {
   it("can be moved to another role", async () => {
-    await setMemberRole(prisma, actor, Number(trainerId), "member", TODAY);
-    expect((await prisma.member.findUniqueOrThrow({ where: { id: Number(trainerId) } })).role).toBe("member");
+    await setUserRole(prisma, actor, Number(trainerId), "climber", TODAY);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: Number(trainerId) } })).role).toBe("climber");
   });
 });
 
-const addedMember = async (role: "child" | "member", name: string, surname: string): Promise<string> => {
-  const { memberId } = await createLoginMember(prisma, orgId, role, `${name}.${surname}@example.com`);
-  await prisma.member.update({ where: { id: memberId }, data: { name, surname } });
+// A club member, with a climber account or none.
+const addedMember = async (account: "none" | "climber", name: string, surname: string): Promise<string> => {
+  const email = `${name}.${surname}@example.com`;
+  const { memberId } = account === "none" ? await createClubMember(prisma, orgId, email) : await createLoginMember(prisma, orgId, "climber", email);
+  await prisma.member.update({ where: { id: memberId }, data: { name, surname, birthday: new Date("1990-01-01T00:00:00.000Z") } });
   return String(memberId);
 };
 
 describe("getGroup", () => {
   it("returns the group with its member count", async () => {
     const created = await createGroup(prisma, actor, group());
-    await addGroupMember(prisma, actor, created.id, await addedMember("child", "Ana", "Horvat"), TODAY);
+    await addGroupMember(prisma, actor, created.id, await addedMember("none", "Ana", "Horvat"), TODAY);
     expect(await getGroup(prisma, actor.orgId, created.id)).toMatchObject({ id: created.id, memberCount: 1 });
   });
 
@@ -210,9 +219,9 @@ describe("getGroup", () => {
 });
 
 describe("addGroupMember", () => {
-  it.each(["child", "member"] as const)("adds a %s", async (role) => {
+  it.each(["none", "climber"] as const)("adds a member with account %s", async (account) => {
     const created = await createGroup(prisma, actor, group());
-    const memberId = await addedMember(role, "Ana", "Horvat");
+    const memberId = await addedMember(account, "Ana", "Horvat");
     await addGroupMember(prisma, actor, created.id, memberId, TODAY);
     expect((await listGroupMembers(prisma, actor.orgId, created.id)).items).toEqual([
       {
@@ -228,9 +237,17 @@ describe("addGroupMember", () => {
     ]);
   });
 
+  it.each(["trainer", "admin"] as const)("refuses a member who is a %s", async (role) => {
+    const created = await createGroup(prisma, actor, group());
+    const { memberId } = await createLoginMember(prisma, orgId, role, `${role}2@example.com`);
+    await expect(addGroupMember(prisma, actor, created.id, String(memberId), TODAY)).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+  });
+
   it("lists a member's guardians", async () => {
     const created = await createGroup(prisma, actor, group());
-    const memberId = await addedMember("child", "Ana", "Horvat");
+    const memberId = await addedMember("none", "Ana", "Horvat");
     const guardianId = await createGuardian(prisma, orgId);
     await prisma.memberGuardian.create({ data: { memberId: Number(memberId), guardianId: Number(guardianId) } });
     await addGroupMember(prisma, actor, created.id, memberId, TODAY);
@@ -241,7 +258,7 @@ describe("addGroupMember", () => {
 
   it("changes nothing when the member is already in the group", async () => {
     const created = await createGroup(prisma, actor, group());
-    const memberId = await addedMember("child", "Ana", "Horvat");
+    const memberId = await addedMember("none", "Ana", "Horvat");
     await addGroupMember(prisma, actor, created.id, memberId, TODAY);
     await addGroupMember(prisma, actor, created.id, memberId, TODAY);
     expect(await prisma.groupMember.count()).toBe(1);
@@ -250,7 +267,7 @@ describe("addGroupMember", () => {
   it("lets a member be in several groups", async () => {
     const first = await createGroup(prisma, actor, group());
     const second = await createGroup(prisma, actor, group({ from: "19:00", to: "20:00" }));
-    const memberId = await addedMember("child", "Ana", "Horvat");
+    const memberId = await addedMember("none", "Ana", "Horvat");
     await addGroupMember(prisma, actor, first.id, memberId, TODAY);
     await addGroupMember(prisma, actor, second.id, memberId, TODAY);
     expect(await prisma.groupMember.count({ where: { memberId: Number(memberId) } })).toBe(2);
@@ -267,7 +284,7 @@ describe("addGroupMember", () => {
 
   it("rejects an unknown group or member", async () => {
     const created = await createGroup(prisma, actor, group());
-    const memberId = await addedMember("child", "Ana", "Horvat");
+    const memberId = await addedMember("none", "Ana", "Horvat");
     await expect(
       addGroupMember(prisma, actor, "999999", memberId, TODAY),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -284,7 +301,7 @@ describe("listGroupMembers", () => {
   it("returns the members sorted by name, then surname", async () => {
     const created = await createGroup(prisma, actor, group());
     for (const [name, surname] of [["Marko", "Novak"], ["Ana", "Novak"], ["Ana", "Horvat"]] as const) {
-      await addGroupMember(prisma, actor, created.id, await addedMember("child", name, surname), TODAY);
+      await addGroupMember(prisma, actor, created.id, await addedMember("none", name, surname), TODAY);
     }
     const { items } = await listGroupMembers(prisma, actor.orgId, created.id);
     expect(items.map((item) => `${item.name} ${item.surname}`)).toEqual(["Ana Horvat", "Ana Novak", "Marko Novak"]);
@@ -299,7 +316,7 @@ describe("removeGroupMember", () => {
   it("removes the member from that group only", async () => {
     const first = await createGroup(prisma, actor, group());
     const second = await createGroup(prisma, actor, group({ from: "19:00", to: "20:00" }));
-    const memberId = await addedMember("child", "Ana", "Horvat");
+    const memberId = await addedMember("none", "Ana", "Horvat");
     await addGroupMember(prisma, actor, first.id, memberId, TODAY);
     await addGroupMember(prisma, actor, second.id, memberId, TODAY);
 
@@ -323,7 +340,7 @@ describe("removeGroupMember", () => {
 describe("a member in a group", () => {
   it("leaves the group when deleted", async () => {
     const created = await createGroup(prisma, actor, group());
-    const memberId = await addedMember("child", "Ana", "Horvat");
+    const memberId = await addedMember("none", "Ana", "Horvat");
     await addGroupMember(prisma, actor, created.id, memberId, TODAY);
     await prisma.member.delete({ where: { id: Number(memberId) } });
     expect((await getGroup(prisma, actor.orgId, created.id)).memberCount).toBe(0);

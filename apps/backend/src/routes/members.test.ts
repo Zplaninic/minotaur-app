@@ -7,7 +7,7 @@ import {
 } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createLoginMember, createOrg, loggedInAs, resetDb } from "../../test/db.js";
+import { createClubMember, createLoginMember, createOrg, loggedInAs, resetDb } from "../../test/db.js";
 import { buildServer } from "../server.js";
 import {
   addTrainingSession,
@@ -43,10 +43,10 @@ const body = () => ({ name: "Marko", surname: "Babić", birthday: "1990-05-01" }
 const post = (payload: object, as = headers) => app.inject({ method: "POST", url: "/members", payload, headers: as });
 
 describe("POST /members", () => {
-  it("creates a member with the default role child", async () => {
+  it("creates a member", async () => {
     const response = await post(body());
     expect(response.statusCode).toBe(201);
-    expect(memberResponse.parse(response.json())).toMatchObject({ name: "Marko", role: "child", guardians: [] });
+    expect(memberResponse.parse(response.json())).toMatchObject({ name: "Marko", guardians: [], user: null });
   });
 
   it("creates a member without a birthday", async () => {
@@ -56,10 +56,10 @@ describe("POST /members", () => {
     expect(memberResponse.parse(response.json()).birthday).toBeNull();
   });
 
-  it("ignores a role sent in the body", async () => {
-    const response = await post({ ...body(), role: "admin" });
+  it("creates the member without an account, whatever the body says", async () => {
+    const response = await post({ ...body(), role: "admin", user: { id: "1", role: "admin" } });
     expect(response.statusCode).toBe(201);
-    expect(memberResponse.parse(response.json()).role).toBe("child");
+    expect(memberResponse.parse(response.json()).user).toBeNull();
   });
 
   it("works for a trainer too", async () => {
@@ -199,13 +199,6 @@ describe("DELETE /members/:id", () => {
     const created = memberResponse.parse((await post(body())).json());
     expect((await archive(created.id)).statusCode).toBe(204);
     expect((await app.inject({ method: "GET", url: `/members/${created.id}`, headers })).statusCode).toBe(404);
-  });
-
-  it("answers FORBIDDEN to someone deleting themselves", async () => {
-    const me = await app.inject({ method: "GET", url: "/me", headers });
-    const response = await archive(me.json().memberId);
-    expect(response.statusCode).toBe(403);
-    expect(errorResponse.parse(response.json()).code).toBe("FORBIDDEN");
   });
 
   it("answers NOT_FOUND for an id that is not a number", async () => {
@@ -352,7 +345,7 @@ describe("GET /members/:id/history", () => {
     const actor = systemActor(Number(orgId));
     const owner = await createLoginMember(app.db, orgId, "trainer", "owner@example.com");
     const group = await createGroup(app.db, actor, {
-      ownerId: String(owner.memberId),
+      ownerId: String(owner.userId),
       days: ["monday"],
       from: "18:00",
       to: "19:00",
@@ -375,7 +368,7 @@ describe("GET /members/:id/history", () => {
     expect(response.statusCode).toBe(200);
     const historyGroup = {
       id: group.id,
-      owner: { id: String(owner.memberId), name: "Test", surname: "trainer" },
+      owner: { id: String(owner.userId), name: "Test", surname: "trainer" },
       days: ["monday"],
       from: "18:00",
       to: "19:00",
@@ -410,7 +403,7 @@ describe("GET /members/:id/history", () => {
 
   it("answers NOT_FOUND for an unknown member or one of another club", async () => {
     const otherOrg = await createOrg(app.db, "Other club");
-    const other = await createLoginMember(app.db, otherOrg, "child", "other@example.com");
+    const other = await createClubMember(app.db, otherOrg, "other@example.com");
     for (const id of ["999999", "abc", String(other.memberId)]) {
       const response = await history(id);
       expect(response.statusCode).toBe(404);

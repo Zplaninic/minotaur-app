@@ -25,12 +25,21 @@ export const runCommand = async (
 };
 
 // The system acting in a member's org. Commands name a member by id, from any org.
-export const systemActorFor = async (db: Db, memberId: number): Promise<Actor> => {
+export const systemActorForMember = async (db: Db, memberId: number): Promise<Actor> => {
   const member = await db.member.findUnique({ where: { id: memberId }, select: { orgId: true } });
   if (!member) {
     throw new AppError("NOT_FOUND", 404, "Member not found");
   }
   return systemActor(member.orgId);
+};
+
+// The system acting in a user's org.
+export const systemActorForUser = async (db: Db, userId: number): Promise<Actor> => {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { orgId: true } });
+  if (!user) {
+    throw new AppError("NOT_FOUND", 404, "User not found");
+  }
+  return systemActor(user.orgId);
 };
 
 export const required = (values: Options, name: string): string => {

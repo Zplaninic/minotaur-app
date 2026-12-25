@@ -12,10 +12,9 @@
     "test": "vitest run",
     "prisma": "prisma",
     "org:create": "tsx --env-file=.env src/cli/orgCreate.ts",
-    "login:create": "tsx --env-file=.env src/cli/loginCreate.ts",
-    "login:set-password": "tsx --env-file=.env src/cli/loginSetPassword.ts",
-    "member:set-role": "tsx --env-file=.env src/cli/memberSetRole.ts",
-    "users:migrate": "tsx --env-file=.env src/cli/usersMigrate.ts",
+    "user:create": "tsx --env-file=.env src/cli/userCreate.ts",
+    "user:set-password": "tsx --env-file=.env src/cli/userSetPassword.ts",
+    "user:set-role": "tsx --env-file=.env src/cli/userSetRole.ts",
     "db:seed": "tsx --env-file=.env src/cli/seed.ts",
     "postinstall": "prisma generate"
   },

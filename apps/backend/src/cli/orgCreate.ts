@@ -17,6 +17,6 @@ await runCommand(
       email: required(values, "email"),
     });
     return `Created org ${orgId}. Add its first admin with:
-pnpm --filter @repo/backend login:create --org-id ${orgId} --name <name> --surname <surname> --email <email> --role admin`;
+pnpm --filter @repo/backend user:create --org-id ${orgId} --name <name> --surname <surname> --email <email> --role admin`;
   },
 );

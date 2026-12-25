@@ -27,22 +27,22 @@ describe("passwords", () => {
 });
 
 describe("sessions", () => {
-  let memberId: number;
+  let userId: number;
 
   beforeEach(async () => {
     await resetDb(prisma);
-    ({ memberId } = await createLoginMember(prisma, await createOrg(prisma), "admin"));
+    ({ userId } = await createLoginMember(prisma, await createOrg(prisma), "admin"));
   });
 
   it("stores only a hash of the token", async () => {
-    const { token } = await createSession(prisma, memberId, new Date());
+    const { token } = await createSession(prisma, userId, new Date());
     const stored = await prisma.session.findFirstOrThrow();
     expect(stored.id).not.toBe(token);
   });
 
   it("extends a session that is used close to its end", async () => {
     const start = new Date("2026-01-01T00:00:00.000Z");
-    const { token, expiresAt } = await createSession(prisma, memberId, start);
+    const { token, expiresAt } = await createSession(prisma, userId, start);
 
     const early = await validateSession(prisma, token, new Date(start.getTime() + 1000));
     expect(early?.renewed).toBe(false);

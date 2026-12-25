@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
 import { createMonthSessions, getGroupAttendance, markAttendance, setMonthSubscription } from "./attendance.js";
 import { systemActor, type Actor } from "./audit.js";
@@ -20,8 +20,8 @@ beforeEach(async () => {
   await resetDb(prisma);
   orgId = await createOrg(prisma);
   actor = systemActor(Number(orgId));
-  adminId = String((await createLoginMember(prisma, orgId, "admin")).memberId);
-  trainerId = String((await createLoginMember(prisma, orgId, "trainer")).memberId);
+  adminId = String((await createLoginMember(prisma, orgId, "admin")).userId);
+  trainerId = String((await createLoginMember(prisma, orgId, "trainer")).userId);
 });
 
 afterAll(async () => {
@@ -29,7 +29,7 @@ afterAll(async () => {
 });
 
 const child = async (surname: string): Promise<string> => {
-  const id = String((await createLoginMember(prisma, orgId, "child", `${surname}@example.com`)).memberId);
+  const id = String((await createClubMember(prisma, orgId, `${surname}@example.com`)).memberId);
   await prisma.member.update({ where: { id: Number(id) }, data: { surname } });
   return id;
 };
@@ -91,7 +91,7 @@ describe("getDashboard", () => {
         "2026-11-30",
       );
     }
-    await archiveMember(prisma, { orgId: actor.orgId, memberId: Number(adminId) }, mia, new Date(), TODAY);
+    await archiveMember(prisma, { orgId: actor.orgId, userId: Number(adminId) }, mia, new Date(), TODAY);
 
     expect(await getDashboard(prisma, actor.orgId, TODAY)).toEqual({
       today: TODAY,

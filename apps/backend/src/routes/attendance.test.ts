@@ -7,7 +7,7 @@ import {
 } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { authHeaders, createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { config } from "../config.js";
 import { buildServer } from "../server.js";
 import { systemActor } from "../services/audit.js";
@@ -39,10 +39,10 @@ beforeEach(async () => {
   await resetDb(app.db);
   orgId = await createOrg(app.db);
   const trainerMember = await createLoginMember(app.db, orgId, "trainer");
-  trainer = await authHeaders(app.db, trainerMember.memberId);
+  trainer = await authHeaders(app.db, trainerMember.userId);
   groupId = (
     await createGroup(app.db, systemActor(Number(orgId)), {
-      ownerId: String(trainerMember.memberId),
+      ownerId: String(trainerMember.userId),
       days: ["monday", "wednesday"],
       from: "18:00",
       to: "19:00",
@@ -51,7 +51,7 @@ beforeEach(async () => {
       maxMembers: null,
     })
   ).id;
-  childId = String((await createLoginMember(app.db, orgId, "child")).memberId);
+  childId = String((await createClubMember(app.db, orgId)).memberId);
   await addGroupMember(app.db, systemActor(Number(orgId)), groupId, childId, today);
 });
 
@@ -182,7 +182,7 @@ describe("PUT and DELETE /groups/:id/months/:month/members/:memberId", () => {
 
   it("adds a member who is not in the group, and to the group when asked", async () => {
     await addSession(firstOfThisMonth);
-    const visitorId = String((await createLoginMember(app.db, orgId, "child", "visitor@example.com")).memberId);
+    const visitorId = String((await createClubMember(app.db, orgId, "visitor@example.com")).memberId);
     const url = `/groups/${groupId}/months/${thisMonth}/members/${visitorId}`;
 
     const response = await app.inject({ method: "PUT", url, payload: { joinGroup: true }, headers: trainer });

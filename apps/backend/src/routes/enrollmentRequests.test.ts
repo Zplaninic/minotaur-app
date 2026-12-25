@@ -19,12 +19,12 @@ beforeEach(async () => {
   orgId = await createOrg(app.db);
   const adminMember = await createLoginMember(app.db, orgId, "admin");
   const trainerMember = await createLoginMember(app.db, orgId, "trainer");
-  admin = await authHeaders(app.db, adminMember.memberId);
-  trainer = await authHeaders(app.db, trainerMember.memberId);
+  admin = await authHeaders(app.db, adminMember.userId);
+  trainer = await authHeaders(app.db, trainerMember.userId);
   const group = await app.db.group.create({
     data: {
       orgId: Number(orgId),
-      ownerId: trainerMember.memberId,
+      ownerId: trainerMember.userId,
       days: ["monday"],
       from: new Date("1970-01-01T17:00:00.000Z"),
       to: new Date("1970-01-01T18:00:00.000Z"),

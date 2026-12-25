@@ -7,13 +7,14 @@ import {
 } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { authHeaders, createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { buildServer } from "../server.js";
 
 let app: FastifyInstance;
 let admin: { authorization: string };
 let trainer: { authorization: string };
 let trainerId: string;
+let trainerMemberId: string;
 let childId: string;
 
 beforeAll(async () => {
@@ -25,10 +26,11 @@ beforeEach(async () => {
   const orgId = await createOrg(app.db);
   const adminMember = await createLoginMember(app.db, orgId, "admin");
   const trainerMember = await createLoginMember(app.db, orgId, "trainer");
-  admin = await authHeaders(app.db, adminMember.memberId);
-  trainer = await authHeaders(app.db, trainerMember.memberId);
-  trainerId = String(trainerMember.memberId);
-  childId = String((await createLoginMember(app.db, orgId, "child")).memberId);
+  admin = await authHeaders(app.db, adminMember.userId);
+  trainer = await authHeaders(app.db, trainerMember.userId);
+  trainerId = String(trainerMember.userId);
+  trainerMemberId = String(trainerMember.memberId);
+  childId = String((await createClubMember(app.db, orgId)).memberId);
 });
 
 afterAll(async () => {
@@ -222,13 +224,6 @@ describe("DELETE /groups/:id", () => {
   it("answers UNAUTHORIZED without a session", async () => {
     expect((await app.inject({ method: "DELETE", url: "/groups/1" })).statusCode).toBe(401);
   });
-
-  it("refuses to archive the owner of an active group", async () => {
-    await createdGroupId();
-    const response = await app.inject({ method: "DELETE", url: `/members/${trainerId}`, headers: admin });
-    expect(response.statusCode).toBe(409);
-    expect(errorResponse.parse(response.json()).code).toBe("CONFLICT");
-  });
 });
 
 describe("PUT /groups/:id/members/:memberId", () => {
@@ -240,12 +235,12 @@ describe("PUT /groups/:id/members/:memberId", () => {
     const list = await app.inject({ method: "GET", url: `/groups/${groupId}/members`, headers: trainer });
     expect(list.statusCode).toBe(200);
     expect(listGroupMembersResponse.parse(list.json()).items).toMatchObject([
-      { id: childId, name: "Test", surname: "child", birthday: "1990-01-01", guardians: [] },
+      { id: childId, name: "Test", surname: "Member", birthday: "2014-01-01", guardians: [] },
     ]);
   });
 
   it("rejects a member who is a trainer", async () => {
-    const response = await groupMember("PUT", await createdGroupId(), trainerId);
+    const response = await groupMember("PUT", await createdGroupId(), trainerMemberId);
     expect(response.statusCode).toBe(400);
     expect(errorResponse.parse(response.json()).code).toBe("VALIDATION_ERROR");
   });
@@ -304,18 +299,12 @@ describe("GET /groups/:id/members", () => {
   });
 });
 
-describe("GET /members?role=", () => {
-  it("lists only members with that role", async () => {
-    const response = await app.inject({ method: "GET", url: "/members?role=trainer", headers: admin });
-    expect(response.statusCode).toBe(200);
-    const list = listMembersResponse.parse(response.json());
-    expect(list.total).toBe(1);
-    expect(list.items.map((member) => member.id)).toEqual([trainerId]);
-  });
-
-  it("rejects an unknown role", async () => {
-    const response = await app.inject({ method: "GET", url: "/members?role=boss", headers: admin });
-    expect(response.statusCode).toBe(400);
-    expect(errorResponse.parse(response.json()).code).toBe("VALIDATION_ERROR");
+describe("GET /members", () => {
+  it("shows the account of a member who has one", async () => {
+    const response = await app.inject({ method: "GET", url: "/members?page=1&pageSize=50", headers: admin });
+    const items = listMembersResponse.parse(response.json()).items;
+    expect(items.find((member) => member.id === trainerMemberId)?.user).toEqual({ id: trainerId, role: "trainer" });
+    expect(items.find((member) => member.id === childId)?.user).toBeNull();
   });
 });
+

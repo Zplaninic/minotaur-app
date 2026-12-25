@@ -12,7 +12,7 @@ import { toMeResponse } from "../services/auth.js";
 
 export type AuthContext = {
   me: MeResponse;
-  // The member and their org as database ids: every service call is scoped by it.
+  // The user and their org as database ids: every service call is scoped by it.
   actor: Actor;
   ability: AppAbility;
   token: string;
@@ -24,7 +24,7 @@ declare module "fastify" {
     auth: AuthContext | null;
   }
   interface FastifyInstance {
-    // onRequest hook for routes about the logged-in member: 401 without a valid session.
+    // onRequest hook for routes about the logged-in user: 401 without a valid session.
     requireSession: onRequestAsyncHookHandler;
     // onRequest hook for every other route: 401 without a session, 403 without the ability.
     // onRequest runs before the body is parsed and validated, so a logged-out
@@ -78,11 +78,11 @@ const authenticate = async (request: FastifyRequest, reply: FastifyReply): Promi
     reply.setCookie(SESSION_COOKIE, found.token, sessionCookieOptions(session.expiresAt));
   }
 
-  const me = toMeResponse(session.member);
+  const me = toMeResponse(session.user);
   const auth: AuthContext = {
     me,
-    actor: { orgId: session.member.org.id, memberId: session.member.id },
-    ability: defineAbilityFor({ memberId: me.memberId, role: me.role }),
+    actor: { orgId: session.user.org.id, userId: session.user.id },
+    ability: defineAbilityFor({ userId: me.userId, role: me.role }),
     token: found.token,
     transport: found.transport,
   };

@@ -12,7 +12,7 @@ import {
 } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { authHeaders, createLoginMember, createOrg, createUser, resetDb } from "../../test/db.js";
 import { fakeJpeg } from "../../test/jpeg.js";
 import { multipartFile } from "../../test/multipart.js";
 import { config } from "../config.js";
@@ -22,6 +22,8 @@ let app: FastifyInstance;
 let trainer: { authorization: string };
 let admin: { authorization: string };
 let trainerId: string;
+let climber: { authorization: string };
+let climberId: string;
 
 beforeAll(async () => {
   app = await buildServer();
@@ -32,9 +34,12 @@ beforeEach(async () => {
   await rm(join(config.UPLOAD_DIR, "routes"), { recursive: true, force: true });
   const orgId = await createOrg(app.db);
   const trainerMember = await createLoginMember(app.db, orgId, "trainer");
-  trainer = await authHeaders(app.db, trainerMember.memberId);
-  trainerId = String(trainerMember.memberId);
-  admin = await authHeaders(app.db, (await createLoginMember(app.db, orgId, "admin")).memberId);
+  trainer = await authHeaders(app.db, trainerMember.userId);
+  trainerId = String(trainerMember.userId);
+  admin = await authHeaders(app.db, (await createLoginMember(app.db, orgId, "admin")).userId);
+  const climberUser = await createUser(app.db, orgId, "climber");
+  climber = await authHeaders(app.db, climberUser.userId);
+  climberId = String(climberUser.userId);
 });
 
 afterAll(async () => {
@@ -216,7 +221,7 @@ describe("route logs", () => {
     });
     expect(logged.statusCode).toBe(201);
     const log = routeLogResponse.parse(logged.json());
-    expect(log).toMatchObject({ status: "flash", member: { id: trainerId } });
+    expect(log).toMatchObject({ status: "flash", user: { id: trainerId } });
 
     const detail = await app.inject({ method: "GET", url: `/routes/${id}`, headers: trainer });
     expect(routeDetailResponse.parse(detail.json()).myBestStatus).toBe("flash");
@@ -239,4 +244,51 @@ describe("route logs", () => {
     });
     expectError(response, 400, "VALIDATION_ERROR");
   });
+});
+
+describe("a climber", () => {
+  const logAs = (id: string, headers: { authorization: string }, status = "sent") =>
+    app.inject({ method: "POST", url: `/routes/${id}/logs`, payload: { status, climbedOn: "2026-12-18" }, headers });
+
+  it("browses the routes, setters and hold colors", async () => {
+    const id = await createRoute();
+    expect(listRoutesResponse.parse((await app.inject({ method: "GET", url: "/routes", headers: climber })).json()).items).toHaveLength(1);
+    expect(routeDetailResponse.parse((await app.inject({ method: "GET", url: `/routes/${id}`, headers: climber })).json()).id).toBe(id);
+    expect(listRouteSettersResponse.parse((await app.inject({ method: "GET", url: "/routes/setters", headers: climber })).json()).items).toHaveLength(2);
+    expect((await app.inject({ method: "GET", url: "/hold-colors", headers: climber })).statusCode).toBe(200);
+  });
+
+  it("logs their own climbs and sees only those", async () => {
+    const id = await createRoute();
+    expect((await logAs(id, trainer)).statusCode).toBe(201);
+    const mine = await logAs(id, climber, "flash");
+    expect(mine.statusCode).toBe(201);
+    expect(routeLogResponse.parse(mine.json()).user.id).toBe(climberId);
+
+    const logs = await app.inject({ method: "GET", url: `/routes/${id}/logs`, headers: climber });
+    expect(listRouteLogsResponse.parse(logs.json()).items.map((log) => log.user.id)).toEqual([climberId]);
+    const all = await app.inject({ method: "GET", url: `/routes/${id}/logs`, headers: trainer });
+    expect(listRouteLogsResponse.parse(all.json()).items).toHaveLength(2);
+
+    const detail = await app.inject({ method: "GET", url: `/routes/${id}`, headers: climber });
+    expect(routeDetailResponse.parse(detail.json())).toMatchObject({ myBestStatus: "flash", sendCount: 2 });
+  });
+
+  it("cannot set or change routes", async () => {
+    const id = await createRoute();
+    expectError(await app.inject({ method: "POST", url: "/routes", payload: routeBody(), headers: climber }), 403, "FORBIDDEN");
+    expectError(await app.inject({ method: "PUT", url: `/routes/${id}`, payload: routeBody(), headers: climber }), 403, "FORBIDDEN");
+    expectError(
+      await app.inject({ method: "POST", url: "/hold-colors", payload: { name: "Red", hex: "#ff0000" }, headers: climber }),
+      403,
+      "FORBIDDEN",
+    );
+  });
+
+  it.each(["/members", "/groups", "/guardians", "/subscriptions", "/dashboard", "/team", "/climbers", "/org/join-code", "/audit-events", "/enrollment-requests"])(
+    "is refused %s",
+    async (url) => {
+      expectError(await app.inject({ method: "GET", url, headers: climber }), 403, "FORBIDDEN");
+    },
+  );
 });

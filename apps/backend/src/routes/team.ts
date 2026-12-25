@@ -1,7 +1,7 @@
 import {
   addTeamMemberBody,
   listTeamResponse,
-  setTeamMemberPasswordBody,
+  setUserPasswordBody,
   teamMemberParams,
   teamMemberResponse,
   updateTeamMemberBody,
@@ -23,7 +23,7 @@ import { guardedErrorResponses } from "./responses.js";
 
 const todayAtGym = (): string => isoDateIn(new Date(), config.GYM_TIME_ZONE);
 
-// The members who can log in. Admins only.
+// The users who run the club in the app. Admins only.
 export const teamRoutes: FastifyPluginAsync = async (app) => {
   const routes = app.withTypeProvider<ZodTypeProvider>();
 
@@ -70,7 +70,7 @@ export const teamRoutes: FastifyPluginAsync = async (app) => {
       onRequest: app.requireAbility("update", "Team"),
       schema: {
         params: teamMemberParams,
-        body: setTeamMemberPasswordBody,
+        body: setUserPasswordBody,
         response: { 204: z.undefined(), ...guardedErrorResponses(400, 404) },
       },
     },

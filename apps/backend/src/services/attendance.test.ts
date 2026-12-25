@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
 import {
   addMonthMember,
@@ -30,7 +30,7 @@ beforeEach(async () => {
   await resetDb(prisma);
   orgId = await createOrg(prisma);
   actor = systemActor(Number(orgId));
-  const trainerId = String((await createLoginMember(prisma, orgId, "trainer")).memberId);
+  const trainerId = String((await createLoginMember(prisma, orgId, "trainer")).userId);
   groupId = (
     await createGroup(prisma, actor, {
       ownerId: trainerId,
@@ -42,7 +42,7 @@ beforeEach(async () => {
       maxMembers: null,
     })
   ).id;
-  childId = String((await createLoginMember(prisma, orgId, "child")).memberId);
+  childId = String((await createClubMember(prisma, orgId)).memberId);
   await addGroupMember(prisma, actor, groupId, childId, TODAY);
 });
 
@@ -113,7 +113,7 @@ describe("getGroupAttendance", () => {
       {
         id: childId,
         name: "Test",
-        surname: "child",
+        surname: "Member",
         attendedSessionIds: [second],
         subscription: null,
         paid: false,
@@ -149,7 +149,7 @@ describe("deleteTrainingSession", () => {
 
   it("answers NOT_FOUND for a session of another group", async () => {
     const sessionId = await sessionOn("2026-11-02");
-    const trainerId = String((await createLoginMember(prisma, orgId, "trainer", "other@example.com")).memberId);
+    const trainerId = String((await createLoginMember(prisma, orgId, "trainer", "other@example.com")).userId);
     const other = await createGroup(prisma, actor, {
       ownerId: trainerId,
       days: ["friday"],
@@ -190,7 +190,7 @@ describe("markAttendance and unmarkAttendance", () => {
 
   it("rejects a member who is not in the group", async () => {
     const sessionId = await sessionOn("2026-11-02");
-    const outsider = String((await createLoginMember(prisma, orgId, "child", "outsider@example.com")).memberId);
+    const outsider = String((await createClubMember(prisma, orgId, "outsider@example.com")).memberId);
     await expect(
       markAttendance(prisma, actor, { groupId, sessionId, memberId: outsider }, TODAY),
     ).rejects.toMatchObject({
@@ -220,7 +220,7 @@ describe("month rosters", () => {
     (await getGroupAttendance(prisma, actor.orgId, groupId, month)).members.map((member) => member.id);
 
   const newChild = async (email: string) =>
-    String((await createLoginMember(prisma, orgId, "child", email)).memberId);
+    String((await createClubMember(prisma, orgId, email)).memberId);
 
   it("copies the group's members when the month gets its first session", async () => {
     await createMonthSessions(prisma, actor, groupId, "2026-10", "2026-10-01");
@@ -309,7 +309,7 @@ describe("month rosters", () => {
     expect((await listGroupMembers(prisma, actor.orgId, groupId)).items.map((member) => member.id)).toContain(newcomer);
   });
 
-  it("only adds children and members", async () => {
+  it("refuses a member who is on the team", async () => {
     await createMonthSessions(prisma, actor, groupId, "2026-11", TODAY);
     const trainer = String((await createLoginMember(prisma, orgId, "trainer", "t2@example.com")).memberId);
     const add = (memberId: string) => addMonthMember(
@@ -478,7 +478,7 @@ describe("one subscription and payment per member per month", () => {
   let otherGroupId: string;
 
   beforeEach(async () => {
-    const trainerId = String((await createLoginMember(prisma, orgId, "trainer", "other@example.com")).memberId);
+    const trainerId = String((await createLoginMember(prisma, orgId, "trainer", "other@example.com")).userId);
     otherGroupId = (
       await createGroup(prisma, actor, {
         ownerId: trainerId,

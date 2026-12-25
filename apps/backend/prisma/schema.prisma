@@ -4,16 +4,6 @@ generator client {
   previewFeatures = ["partialIndexes"]
 }
 
-// Mirrors memberRole in @repo/shared.
-enum MemberRole {
-  child
-  member
-  trainer
-  admin
-
-  @@map("member_role")
-}
-
 // Mirrors userRole in @repo/shared.
 enum UserRole {
   climber
@@ -98,7 +88,7 @@ model Org {
   contactName        String
   email              String
   // Put in the signup link the gym shares as a QR code.
-  joinCode           String?             @unique
+  joinCode           String              @unique
   createdAt          DateTime            @default(now()) @db.Timestamptz
   updatedAt          DateTime            @updatedAt @db.Timestamptz
   users              User[]
@@ -137,7 +127,6 @@ model Member {
   name             String
   surname          String
   birthday         DateTime?          @db.Date
-  role             MemberRole         @default(child)
   // Shows the "New" badge in groups and on attendance. Set when the member
   // comes in through an enrollment request; trainers and admins clear it.
   isNew            Boolean            @default(false)
@@ -150,24 +139,14 @@ model Member {
   deletedAt        DateTime?          @db.Timestamptz
   org              Org                @relation(fields: [orgId], references: [id], onDelete: Restrict)
   guardians        MemberGuardian[]
-  login            Login?
-  sessions         Session[]
-  ownedGroups      Group[]
   enrollments      EnrollmentChild[]
   groupMemberships GroupMember[]
   attendance       Attendance[]
   monthMemberships GroupMonthMember[]
   months           MemberMonth[]
-  auditActions     AuditEvent[]       @relation("AuditActor")
   auditEvents      AuditEvent[]       @relation("AuditMember")
-  setRoutes        Route[]
-  routeLogs        RouteLog[]
   user             User?
 
-  // Active people who can log in never share an email. The roles listed here must
-  // match LOGIN_ROLES in @repo/shared/auth. Written the way Postgres stores
-  // the condition, so Prisma does not see a difference and recreate it.
-  @@unique([email], map: "member_login_email_key", where: raw("((role = ANY (ARRAY['trainer'::member_role, 'admin'::member_role])) AND (\"deletedAt\" IS NULL))"))
   // An OIB is unique within an org. An archived member's OIB is free again,
   // so the same person can come back.
   @@unique([orgId, taxNumber], map: "member_orgId_taxNumber_key", where: raw("(\"deletedAt\" IS NULL)"))
@@ -196,7 +175,7 @@ model User {
   ownedGroups  Group[]
   setRoutes    Route[]
   routeLogs    RouteLog[]
-  auditActions AuditEvent[] @relation("AuditActorUser")
+  auditActions AuditEvent[] @relation("AuditActor")
   auditEvents  AuditEvent[] @relation("AuditUser")
 
   // Login looks users up by email alone, so active users never share one.
@@ -205,15 +184,13 @@ model User {
   @@map("user")
 }
 
-// A member's password. Login uses the member's email; there is none here.
+// A user's password. Login uses the user's email; there is none here.
 model Login {
-  memberId     Int      @id
-  userId       Int?     @unique
+  userId       Int      @id
   passwordHash String
   createdAt    DateTime @default(now()) @db.Timestamptz
   updatedAt    DateTime @updatedAt @db.Timestamptz
-  member       Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("login")
 }
@@ -221,14 +198,11 @@ model Login {
 // id is the SHA-256 hash of the session token; the token itself is never stored.
 model Session {
   id        String   @id
-  memberId  Int
-  userId    Int?
+  userId    Int
   expiresAt DateTime @db.Timestamptz
   createdAt DateTime @default(now()) @db.Timestamptz
-  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([memberId])
   @@index([userId])
   @@map("session")
 }
@@ -245,14 +219,13 @@ model MemberGuardian {
   @@map("member_guardian")
 }
 
-// A training group. The owner is a member with the trainer role; the service
-// checks that, the database only knows the member exists.
+// A training group. The owner is a user with the trainer role; the service
+// checks that, the database only knows the user exists.
 model Group {
   id           Int                @id @default(autoincrement())
   // The owner's org; the service keeps the two the same.
   orgId        Int
   ownerId      Int
-  ownerUserId  Int?
   days         Weekday[]
   // Wall-clock times at the gym, without a date or a time zone.
   from         DateTime           @db.Time(0)
@@ -267,8 +240,7 @@ model Group {
   // Set when the group is archived. Archived groups are hidden but kept for history.
   deletedAt    DateTime?          @db.Timestamptz
   org          Org                @relation(fields: [orgId], references: [id], onDelete: Restrict)
-  owner        Member             @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  ownerUser    User?              @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  owner        User               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   members      GroupMember[]
   sessions     TrainingSession[]
   monthMembers GroupMonthMember[]
@@ -277,7 +249,6 @@ model Group {
 
   @@index([orgId])
   @@index([ownerId])
-  @@index([ownerUserId])
   @@map("group")
 }
 
@@ -392,7 +363,6 @@ model AuditEvent {
   action              AuditAction
   // Null for the system (backend commands).
   actorId             Int?
-  actorUserId         Int?
   // The user the event is about, for account events.
   userId              Int?
   memberId            Int?
@@ -408,8 +378,7 @@ model AuditEvent {
   changes             Json?
   createdAt           DateTime           @default(now()) @db.Timestamptz
   org                 Org                @relation(fields: [orgId], references: [id], onDelete: Restrict)
-  actor               Member?            @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
-  actorUser           User?              @relation("AuditActorUser", fields: [actorUserId], references: [id], onDelete: SetNull)
+  actor               User?              @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
   user                User?              @relation("AuditUser", fields: [userId], references: [id], onDelete: SetNull)
   member              Member?            @relation("AuditMember", fields: [memberId], references: [id], onDelete: SetNull)
   group               Group?             @relation(fields: [groupId], references: [id], onDelete: SetNull)
@@ -420,7 +389,6 @@ model AuditEvent {
   @@index([orgId])
   @@index([createdAt])
   @@index([actorId])
-  @@index([actorUserId])
   @@index([userId])
   @@index([memberId])
   @@index([groupId])
@@ -539,37 +507,34 @@ model HoldColor {
   @@map("hold_color")
 }
 
-// A route or boulder on the wall. The setter is a member who can log in; the
+// A route or boulder on the wall. The setter is a trainer or admin user; the
 // service checks that. Hold color and setter are in the route's org.
 model Route {
-  id           Int         @id @default(autoincrement())
-  orgId        Int
-  name         String?
-  grade        FrenchGrade
+  id          Int         @id @default(autoincrement())
+  orgId       Int
+  name        String?
+  grade       FrenchGrade
   // Null for routes without a single hold color, e.g. on a spray wall.
-  holdColorId  Int?
-  setterId     Int
-  setterUserId Int?
-  setOn        DateTime    @db.Date
+  holdColorId Int?
+  setterId    Int
+  setOn       DateTime    @db.Date
   // Set when the route is taken down. Stripped routes keep their logs.
-  strippedAt   DateTime?   @db.Timestamptz
+  strippedAt  DateTime?   @db.Timestamptz
   // File name of the photo in UPLOAD_DIR/routes; a new name for every photo.
-  photoFile    String?
-  photoWidth   Int?
-  photoHeight  Int?
-  createdAt    DateTime    @default(now()) @db.Timestamptz
-  updatedAt    DateTime    @updatedAt @db.Timestamptz
-  org          Org         @relation(fields: [orgId], references: [id], onDelete: Restrict)
-  holdColor    HoldColor?  @relation(fields: [holdColorId], references: [id], onDelete: Restrict)
-  setter       Member      @relation(fields: [setterId], references: [id], onDelete: Restrict)
-  setterUser   User?       @relation(fields: [setterUserId], references: [id], onDelete: Restrict)
-  holds        RouteHold[]
-  logs         RouteLog[]
+  photoFile   String?
+  photoWidth  Int?
+  photoHeight Int?
+  createdAt   DateTime    @default(now()) @db.Timestamptz
+  updatedAt   DateTime    @updatedAt @db.Timestamptz
+  org         Org         @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  holdColor   HoldColor?  @relation(fields: [holdColorId], references: [id], onDelete: Restrict)
+  setter      User        @relation(fields: [setterId], references: [id], onDelete: Restrict)
+  holds       RouteHold[]
+  logs        RouteLog[]
 
   @@index([orgId])
   @@index([holdColorId])
   @@index([setterId])
-  @@index([setterUserId])
   @@map("route")
 }
 
@@ -591,21 +556,18 @@ model RouteHold {
   @@map("route_hold")
 }
 
-// One ascent or attempt of a route by a member, logged by that member.
+// One ascent or attempt of a route by a user, logged by that user.
 model RouteLog {
   id        Int          @id @default(autoincrement())
   routeId   Int
-  memberId  Int
-  userId    Int?
+  userId    Int
   status    AscentStatus
   climbedOn DateTime     @db.Date
   createdAt DateTime     @default(now()) @db.Timestamptz
   route     Route        @relation(fields: [routeId], references: [id], onDelete: Cascade)
-  member    Member       @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  user      User?        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([routeId])
-  @@index([memberId])
   @@index([userId])
   @@map("route_log")
 }

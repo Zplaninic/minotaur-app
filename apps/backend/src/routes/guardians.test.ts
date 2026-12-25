@@ -1,7 +1,7 @@
 import { errorResponse, listGuardiansResponse } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createGuardian, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { authHeaders, createClubMember, createGuardian, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { buildServer } from "../server.js";
 
 let app: FastifyInstance;
@@ -21,9 +21,9 @@ afterAll(async () => {
 describe("GET /guardians", () => {
   it("lists the guardians of active members, sorted by name", async () => {
     const orgId = await createOrg(app.db);
-    const { memberId } = await createLoginMember(app.db, orgId, "admin");
-    const headers = await authHeaders(app.db, memberId);
-    const archived = await createLoginMember(app.db, orgId, "child");
+    const { memberId, userId } = await createLoginMember(app.db, orgId, "admin");
+    const headers = await authHeaders(app.db, userId);
+    const archived = await createClubMember(app.db, orgId);
     await app.db.member.update({ where: { id: archived.memberId }, data: { deletedAt: new Date() } });
     const link = (guardianId: string, toMemberId: number) =>
       app.db.memberGuardian.create({ data: { memberId: toMemberId, guardianId: Number(guardianId) } });
