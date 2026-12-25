@@ -30,6 +30,8 @@ export const errorCode = z.enum([
   "INTERNAL_ERROR",
   // Signup with a join code that is not in use, or an email that already has an account.
   "SIGNUP_REFUSED",
+  // A member edit whose email another account already logs in with.
+  "EMAIL_TAKEN",
 ]);
 export type ErrorCode = z.infer<typeof errorCode>;
 
