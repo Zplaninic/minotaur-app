@@ -565,6 +565,10 @@ model RouteLog {
   userId    Int
   status    AscentStatus
   climbedOn DateTime     @db.Date
+  // The climber's grade for the route; only on a flash or send.
+  grade     FrenchGrade?
+  // 1 to 5 stars.
+  rating    Int?         @db.SmallInt
   createdAt DateTime     @default(now()) @db.Timestamptz
   route     Route        @relation(fields: [routeId], references: [id], onDelete: Cascade)
   user      User         @relation(fields: [userId], references: [id], onDelete: Restrict)
