@@ -1,7 +1,16 @@
-import { FRENCH_GRADES, routeSort, type FrenchGrade, type RouteSort } from "@repo/shared";
+import {
+  FRENCH_GRADES,
+  myStatusFilter,
+  routeSort,
+  type FrenchGrade,
+  type MyStatusFilter,
+  type RouteSort,
+} from "@repo/shared";
 import { useHoldColors } from "../../api/holdColors";
+import { useRouteSetters } from "../../api/routes";
 import { SelectField } from "../../components/SelectField";
-import { routeSortKey, useMessages } from "../../lib/messages";
+import { formatPersonName } from "../../lib/format";
+import { ascentStatusKey, routeSortKey, useMessages } from "../../lib/messages";
 import styles from "./RouteFilters.module.css";
 import type { RouteListSearch } from "./routeListSearch";
 
@@ -12,11 +21,13 @@ type RouteFiltersProps = {
 
 const isGrade = (value: string): value is FrenchGrade => FRENCH_GRADES.some((grade) => grade === value);
 const isSort = (value: string): value is RouteSort => routeSort.options.some((sort) => sort === value);
+const isMyStatus = (value: string): value is MyStatusFilter => myStatusFilter.options.some((status) => status === value);
 const gradeIndex = (grade: FrenchGrade): number => FRENCH_GRADES.indexOf(grade);
 
 export const RouteFilters = ({ search, onChange }: RouteFiltersProps) => {
   const { t } = useMessages();
   const holdColors = useHoldColors();
+  const setters = useRouteSetters();
   const update = (changes: Partial<RouteListSearch>) => onChange({ ...search, ...changes });
   const gradeOptions = FRENCH_GRADES.map((grade) => ({ value: grade, label: grade }));
 
@@ -88,6 +99,25 @@ export const RouteFilters = ({ search, onChange }: RouteFiltersProps) => {
           value={search.holdColorId ?? ""}
           onChange={(holdColorId) => update({ holdColorId: holdColorId === "" ? undefined : holdColorId })}
           options={(holdColors.data?.items ?? []).map((color) => ({ value: color.id, label: color.name }))}
+        />
+        <SelectField
+          filter
+          label={t("routes.filter.setter")}
+          placeholder={t("routes.filter.allSetters")}
+          value={search.setterId ?? ""}
+          onChange={(setterId) => update({ setterId: setterId === "" ? undefined : setterId })}
+          options={(setters.data?.items ?? []).map((setter) => ({ value: setter.id, label: formatPersonName(setter) }))}
+        />
+        <SelectField
+          filter
+          label={t("routes.filter.myStatus")}
+          placeholder={t("routes.filter.anyStatus")}
+          value={search.myStatus ?? ""}
+          onChange={(myStatus) => update({ myStatus: isMyStatus(myStatus) ? myStatus : undefined })}
+          options={myStatusFilter.options.map((status) => ({
+            value: status,
+            label: status === "none" ? t("routes.filter.notLogged") : t(ascentStatusKey(status)),
+          }))}
         />
         <SelectField
           filter

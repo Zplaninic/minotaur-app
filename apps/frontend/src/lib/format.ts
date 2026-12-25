@@ -38,3 +38,7 @@ export const formatDecimal = (value: number): string =>
     maximumFractionDigits: 2,
     useGrouping: false,
   }).format(value);
+
+// An average rating with one decimal, e.g. "4.5".
+export const formatRating = (value: number): string =>
+  new Intl.NumberFormat(currentLanguage(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);

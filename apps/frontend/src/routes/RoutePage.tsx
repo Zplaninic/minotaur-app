@@ -13,11 +13,13 @@ import { RouteCommentForm } from "../features/routes/RouteCommentForm";
 import { RouteCommentList } from "../features/routes/RouteCommentList";
 import { RouteLogForm } from "../features/routes/RouteLogForm";
 import { RouteLogList } from "../features/routes/RouteLogList";
+import { RouteLogStats } from "../features/routes/RouteLogStats";
 import { RoutePhoto } from "../features/routes/RoutePhoto";
 import { RouteSetupProblems } from "../features/routes/RouteSetupProblems";
 import { routeListSearch } from "../features/routes/routeListSearch";
 import { routeTitle } from "../features/routes/routeTitle";
-import { formatCalendarDate, formatDateTime, formatPersonName } from "../lib/format";
+import { ShareRouteButton } from "../features/routes/ShareRouteButton";
+import { formatCalendarDate, formatDateTime, formatNumber, formatPersonName, formatRating } from "../lib/format";
 import { useMessages } from "../lib/messages";
 import styles from "./RoutePage.module.css";
 
@@ -61,16 +63,19 @@ export const RoutePage = () => {
               {routeTitle(route.data, t)}
               <GradeBadge grade={route.data.grade} />
             </h1>
-            {canSet ? (
-              <Link
-                to="/routes/$routeId/edit"
-                params={{ routeId }}
-                state={{ routeListSearch: listSearch }}
-                className={styles.edit}
-              >
-                {t("route.edit")}
-              </Link>
-            ) : null}
+            <div className={styles.actions}>
+              <ShareRouteButton title={routeTitle(route.data, t)} />
+              {canSet ? (
+                <Link
+                  to="/routes/$routeId/edit"
+                  params={{ routeId }}
+                  state={{ routeListSearch: listSearch }}
+                  className={styles.edit}
+                >
+                  {t("route.edit")}
+                </Link>
+              ) : null}
+            </div>
           </div>
 
           <div className={styles.layout}>
@@ -113,6 +118,28 @@ export const RoutePage = () => {
                   <dd>{route.data.holdColor?.name ?? t("route.noHoldColor")}</dd>
                 </div>
                 <div>
+                  <dt>{t("route.communityGrade")}</dt>
+                  <dd>
+                    {route.data.communityGrade === null
+                      ? t("route.noVotes")
+                      : t("route.gradeVotes", {
+                          grade: route.data.communityGrade,
+                          count: formatNumber(route.data.gradeVotes),
+                        })}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("route.averageRating")}</dt>
+                  <dd>
+                    {route.data.averageRating === null
+                      ? t("route.noRatings")
+                      : t("route.ratingValue", {
+                          rating: formatRating(route.data.averageRating),
+                          count: formatNumber(route.data.ratingCount),
+                        })}
+                  </dd>
+                </div>
+                <div>
                   <dt>{t("route.setter")}</dt>
                   <dd>{formatPersonName(route.data.setter)}</dd>
                 </div>
@@ -134,6 +161,11 @@ export const RoutePage = () => {
                   <RouteLogForm route={route.data} />
                 </section>
               ) : null}
+
+              <section className={styles.card} aria-labelledby="stats-title">
+                <h2 id="stats-title">{t("route.stats")}</h2>
+                <RouteLogStats counts={route.data.logCounts} />
+              </section>
 
               <section className={styles.card} aria-labelledby="logs-title">
                 <h2 id="logs-title">{t("routeLog.listTitle")}</h2>

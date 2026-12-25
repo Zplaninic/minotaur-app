@@ -25,6 +25,13 @@
   font-size: var(--text-3xl);
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 /* Looks like a secondary button: it opens the edit page. */
 .edit {
   display: inline-flex;

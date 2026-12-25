@@ -41,6 +41,7 @@
   background-color: var(--color-green-dark-10);
 }
 
+.detail,
 .date {
   font-size: var(--text-sm);
 }

@@ -34,8 +34,13 @@ const route: RouteDetailResponse = {
   sendCount: 0,
   setupProblems: ["noFinish"],
   myBestStatus: null,
+  communityGrade: null,
+  gradeVotes: 0,
+  averageRating: null,
+  ratingCount: 0,
   createdAt: "2026-12-17T10:00:00.000Z",
   updatedAt: "2026-12-17T10:00:00.000Z",
+  logCounts: { flash: 0, sent: 0, project: 0, attempt: 0 },
   holds: [
     { role: "start", cx: 0.4, cy: 0.9, rx: 0.03, ry: 0.02 },
     { role: "hand", cx: 0.5, cy: 0.5, rx: 0.03, ry: 0.02 },

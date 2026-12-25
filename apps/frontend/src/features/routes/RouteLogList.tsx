@@ -3,7 +3,7 @@ import { useMe } from "../../api/auth";
 import { useDeleteRouteLog, useRouteLogs } from "../../api/routes";
 import { Button } from "../../components/Button";
 import { LoadingState } from "../../components/LoadingState";
-import { formatCalendarDate, formatPersonName } from "../../lib/format";
+import { formatCalendarDate, formatNumber, formatPersonName } from "../../lib/format";
 import { ascentStatusKey, useMessages } from "../../lib/messages";
 import styles from "./RouteLogList.module.css";
 
@@ -41,6 +41,13 @@ export const RouteLogList = ({ routeId }: { routeId: string }) => {
           <li key={log.id} className={styles.item}>
             <span className={styles.who}>{formatPersonName(log.user)}</span>
             <span className={[styles.status, styles[log.status]].join(" ")}>{t(ascentStatusKey(log.status))}</span>
+            {log.grade !== null ? <span className={styles.detail}>{t("routeLog.gradeValue", { grade: log.grade })}</span> : null}
+            {log.rating !== null ? (
+              <span className={styles.detail}>
+                <span aria-hidden="true">★ </span>
+                {t("routeLog.ratingValue", { rating: formatNumber(log.rating) })}
+              </span>
+            ) : null}
             <span className={styles.date}>{formatCalendarDate(log.climbedOn)}</span>
             {log.user.id === me.data?.userId ? (
               <Button
