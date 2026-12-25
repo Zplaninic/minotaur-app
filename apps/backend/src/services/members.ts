@@ -224,7 +224,7 @@ export const getMember = async (db: Db, orgId: number, memberId: string): Promis
 
 // Replaces the editable fields. A taken OIB is a unique constraint error,
 // answered as CONFLICT. Unlinked guardians are kept. A linked account takes
-// the new name, surname and email (see syncUserFromMember).
+// the changed name, surname and email (see syncUserFromMember).
 const editableSelect = {
   name: true,
   surname: true,
@@ -281,7 +281,11 @@ export const updateMember = async (
         phone: body.phone ?? null,
       },
     });
-    await syncUserFromMember(tx, memberDbId, { name: body.name, surname: body.surname, email: body.email ?? null });
+    await syncUserFromMember(tx, memberDbId, {
+      ...(body.name === member.name ? {} : { name: body.name }),
+      ...(body.surname === member.surname ? {} : { surname: body.surname }),
+      ...((body.email ?? null) === member.email ? {} : { email: body.email ?? null }),
+    });
     await tx.memberGuardian.deleteMany({ where: { memberId: memberDbId } });
     await linkGuardians(tx, actor.orgId, memberDbId, guardians);
 

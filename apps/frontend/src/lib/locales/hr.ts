@@ -225,7 +225,7 @@ export const hr: Record<keyof typeof en, string> = {
   "memberForm.error.guardianDuplicate": "Isti skrbnik naveden je dvaput.",
   "memberForm.error.guardianRequired": "Član mlađi od {age} godina mora imati barem jednog skrbnika.",
   "memberForm.error.invalid": "Provjerite ovo polje.",
-  "memberForm.accountHint": "Ovaj član ima račun. Ime i e-pošta prenose se na račun, a prijavljuje se novom e-poštom. Ako e-pošta ostane prazna, zadržava se ona kojom se prijavljuje.",
+  "memberForm.accountHint": "Ovaj član ima račun. Promijenjeno ime ili e-pošta prenose se na račun, a tada se prijavljuje novom e-poštom. Ako uklonite e-poštu, zadržava se ona kojom se prijavljuje.",
 
   "weekday.monday": "Ponedjeljak",
   "weekday.tuesday": "Utorak",

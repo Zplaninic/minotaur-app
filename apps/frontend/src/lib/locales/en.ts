@@ -221,7 +221,7 @@ export const en = {
   "memberForm.error.guardianDuplicate": "The same guardian is listed twice.",
   "memberForm.error.guardianRequired": "A member under {age} needs at least one guardian.",
   "memberForm.error.invalid": "Check this field.",
-  "memberForm.accountHint": "This member has an account. Their name and email are copied to it, and they log in with the new email. Leaving the email empty keeps the one they log in with.",
+  "memberForm.accountHint": "This member has an account. A changed name or email is copied to it, and they then log in with the new email. Removing the email keeps the one they log in with.",
 
   "weekday.monday": "Monday",
   "weekday.tuesday": "Tuesday",

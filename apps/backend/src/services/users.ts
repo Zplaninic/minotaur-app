@@ -137,25 +137,33 @@ export const createUser = async (
   });
 };
 
-// A linked member was edited: their account takes the new name, surname and
-// email, as it was the member's email that the account was made with. With
-// no email the account keeps its own, because it is their login name. An
-// email another account logs in with is refused.
+// A linked member was edited: their account takes what changed of the name,
+// surname and email. Only what changed, so editing a member's phone never
+// moves a climber off the email they signed up with. A removed email leaves
+// the account's, because it is their login name. An email another account
+// logs in with is refused.
 export const syncUserFromMember = async (
   tx: Prisma.TransactionClient,
   memberId: number,
-  details: { name: string; surname: string; email: string | null },
+  changed: { name?: string; surname?: string; email?: string | null },
 ): Promise<void> => {
   const user = await tx.user.findFirst({ where: { memberId, deletedAt: null }, select: { id: true, email: true } });
   if (!user) {
     return;
   }
   // Login looks emails up lowercase.
-  const email = details.email?.toLowerCase() ?? user.email;
+  const email = changed.email?.toLowerCase() ?? user.email;
   if (email !== user.email && (await tx.user.count({ where: { email, deletedAt: null, id: { not: user.id } } })) > 0) {
     throw new AppError("EMAIL_TAKEN", 409, "Another account already logs in with this email");
   }
-  await tx.user.update({ where: { id: user.id }, data: { name: details.name, surname: details.surname, email } });
+  await tx.user.update({
+    where: { id: user.id },
+    data: {
+      ...(changed.name === undefined ? {} : { name: changed.name }),
+      ...(changed.surname === undefined ? {} : { surname: changed.surname }),
+      email,
+    },
+  });
 };
 
 // A new password ends every session, so a leaked password stops working everywhere.

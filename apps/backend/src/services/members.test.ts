@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { TEST_PASSWORD, createClubMember, createGuardian, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { TEST_PASSWORD, createClubMember, createGuardian, createLoginMember, createOrg, createUser as createTestUser, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
 import { addTrainingSession, getGroupAttendance, markAttendance } from "./attendance.js";
 import { systemActor, type Actor } from "./audit.js";
@@ -278,6 +278,24 @@ describe("updateMember", () => {
     await expect(login(prisma, { email: "new@example.com", password: TEST_PASSWORD }, now)).resolves.toMatchObject({
       me: { userId: String(userId) },
     });
+  });
+
+  it("leaves a linked climber's own name and email alone when other fields are edited", async () => {
+    const { userId } = await createTestUser(prisma, orgId, "climber");
+    const member = await createMember(prisma, actor, adult({ email: "club@example.com" }), today);
+    await prisma.user.update({ where: { id: userId }, data: { memberId: Number(member.id) } });
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, surname: true, email: true } });
+
+    await updateMember(
+      prisma,
+      actor,
+      member.id,
+      { ...edit, email: "club@example.com", phone: "+385 91 111 2222" },
+      today,
+    );
+    expect(
+      await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, surname: true, email: true } }),
+    ).toEqual(before);
   });
 
   it("keeps the account's email when the member's email is cleared", async () => {
