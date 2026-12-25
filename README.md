@@ -145,6 +145,11 @@ pnpm --filter @repo/<package> test
 Backend tests run against the separate `minotaur_test` database and need
 Docker running.
 
+## Security
+
+What protects the app, and what to check before it goes live:
+[docs/security.md](docs/security.md).
+
 ## License
 
 The code is released under the [MIT License](LICENSE).
