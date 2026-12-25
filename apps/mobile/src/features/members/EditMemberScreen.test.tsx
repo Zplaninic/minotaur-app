@@ -135,6 +135,16 @@ describe("EditMemberScreen", () => {
     expect(screen.getByRole("button", { name: t("common.retry") })).toBeOnTheScreen();
   });
 
+  it("offers a trainer no delete button, only saving", async () => {
+    const base = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (path, schema, init) =>
+      path === "/me" ? { ...admin, role: "trainer" } : base?.(path, schema, init),
+    );
+    await renderScreen();
+    expect(await screen.findByRole("button", { name: t("memberForm.saveChanges") })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: t("memberForm.delete") })).toBeNull();
+  });
+
   it("offers no delete button on the logged-in member's own form", async () => {
     const base = fetchMock.getMockImplementation();
     fetchMock.mockImplementation(async (path, schema, init) =>

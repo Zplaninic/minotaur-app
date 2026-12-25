@@ -223,6 +223,21 @@ describe("DELETE /members/:id", () => {
   it("answers UNAUTHORIZED without a session", async () => {
     expect((await app.inject({ method: "DELETE", url: "/members/1" })).statusCode).toBe(401);
   });
+
+  it("refuses a trainer, who can still edit the member", async () => {
+    const created = memberResponse.parse((await post(body())).json());
+    const trainer = await loggedInAs(app.db, orgId, "trainer");
+    const response = await app.inject({ method: "DELETE", url: `/members/${created.id}`, headers: trainer });
+    expect(response.statusCode).toBe(403);
+    expect(errorResponse.parse(response.json()).code).toBe("FORBIDDEN");
+    const edit = await app.inject({
+      method: "PUT",
+      url: `/members/${created.id}`,
+      payload: { name: "Mario", surname: "Babić", birthday: "1990-05-01" },
+      headers: trainer,
+    });
+    expect(edit.statusCode).toBe(200);
+  });
 });
 
 describe("PUT /members/:id/new", () => {

@@ -254,7 +254,7 @@ describe("MembersPage", () => {
     expect(downloadMock).not.toHaveBeenCalled();
   });
 
-  it("offers a trainer no export", async () => {
+  it("offers a trainer no export and no delete, but lets them edit", async () => {
     fetchMock.mockImplementationOnce(async () => ({
       userId: "9",
       name: "Petra",
@@ -266,6 +266,8 @@ describe("MembersPage", () => {
     renderPage();
     await screen.findByRole("rowheader", { name: "Ana Horvat" });
     expect(screen.queryByRole("button", { name: t("export.csv") })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("members.editLabel", { name: "Ana Horvat" }) })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("members.deleteLabel", { name: "Ana Horvat" }) })).not.toBeInTheDocument();
   });
 
   it("searches by name, surname or email and starts again from the first page", async () => {
