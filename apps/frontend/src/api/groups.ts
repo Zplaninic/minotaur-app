@@ -1,8 +1,9 @@
-import type { CreateGroupBody } from "@repo/shared";
+import type { CreateGroupBody, GroupResponse, ListGroupsResponse } from "@repo/shared";
 import {
   addGroupMember,
   archiveGroup,
   createGroup,
+  groupKeys,
   groupQueries,
   keysToInvalidateAfterArchiveGroup,
   keysToInvalidateAfterCreateGroup,
@@ -13,10 +14,18 @@ import {
 } from "@repo/shared/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
+import { findCached } from "./findCached";
 
 export const useGroups = () => useQuery(groupQueries.list(api));
 
-export const useGroup = (groupId: string) => useQuery(groupQueries.detail(api, groupId));
+// Opened from the list, the group shows at once with what the list knows.
+export const useGroup = (groupId: string) => {
+  const queryClient = useQueryClient();
+  return useQuery({
+    ...groupQueries.detail(api, groupId),
+    placeholderData: () => findCached<ListGroupsResponse, GroupResponse>(queryClient, groupKeys.list(), groupId),
+  });
+};
 
 export const useGroupMembers = (groupId: string) => useQuery(groupQueries.members(api, groupId));
 

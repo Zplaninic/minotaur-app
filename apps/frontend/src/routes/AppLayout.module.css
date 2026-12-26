@@ -5,6 +5,8 @@
   background-color: var(--color-beige-10);
   box-shadow: var(--shadow-raised);
   color: var(--color-green-dark);
+  /* Stays put while the page below cross-fades. */
+  view-transition-name: header;
 }
 
 .bar {

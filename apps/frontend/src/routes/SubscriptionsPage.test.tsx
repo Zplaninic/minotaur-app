@@ -107,7 +107,7 @@ beforeEach(() => {
 const renderPage = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RouterProvider router={createAppRouter(createMemoryHistory({ initialEntries: ["/subscriptions"] }))} />
+      <RouterProvider router={createAppRouter({ history: createMemoryHistory({ initialEntries: ["/subscriptions"] }) })} />
     </QueryClientProvider>,
   );
 

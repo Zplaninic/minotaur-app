@@ -79,6 +79,51 @@ main h1:not(:has(img))::after {
   }
 }
 
+/* Taps answer at once: no double-tap zoom delay, no gray flash. */
+a,
+button,
+label,
+select {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Painted by index.html before the code has loaded; Splash takes over. */
+.boot {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.boot img {
+  width: calc(var(--space-16) * 2);
+  height: calc(var(--space-16) * 2);
+}
+
+/* One page fades into the next. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duration-fast);
+}
+
+/* The header is the same on both pages, so it does not fade. */
+::view-transition-old(header) {
+  display: none;
+}
+
+::view-transition-new(header) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 /* Movement is decoration here, so it stops when the system asks for less. */
 @media (prefers-reduced-motion: reduce) {
   *,

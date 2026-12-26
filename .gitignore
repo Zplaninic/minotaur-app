@@ -17,8 +17,9 @@ apps/mobile/android/
 
 .DS_Store
 
-# Private notes: plans stay local
+# Private notes: plans and docs stay local
 *-plan.md
+/docs/
 
 # Uploaded files (route photos) in development
 apps/backend/uploads/

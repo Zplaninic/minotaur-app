@@ -1,4 +1,11 @@
-import { frenchGrade, myStatusFilter, routeSort } from "@repo/shared";
+import {
+  frenchGrade,
+  myStatusFilter,
+  routeSort,
+  type ListRouteSettersQuery,
+  type ListRoutesQuery,
+} from "@repo/shared";
+import { newRoutesFrom } from "@repo/shared/client";
 import { z } from "zod";
 
 // The router reads a hand-typed ?gradeFrom=4 or ?setterId=7 as a number.
@@ -27,3 +34,19 @@ declare module "@tanstack/react-router" {
     routeListSearch?: RouteListSearch;
   }
 }
+
+// The list request behind the address.
+export const routeListQuery = (search: RouteListSearch, today: string): ListRoutesQuery => ({
+  ...(search.gradeFrom ? { gradeFrom: search.gradeFrom } : {}),
+  ...(search.gradeTo ? { gradeTo: search.gradeTo } : {}),
+  ...(search.setterId ? { setterId: search.setterId } : {}),
+  ...(search.myStatus ? { myStatus: search.myStatus } : {}),
+  ...(search.newOnly ? { setFrom: newRoutesFrom(today) } : {}),
+  ...(search.stripped ? { stripped: true } : {}),
+  ...(search.sort ? { sort: search.sort } : {}),
+});
+
+// The setters offered as a filter: those with a route in the list shown.
+export const routeSettersQuery = (search: RouteListSearch): ListRouteSettersQuery => ({
+  withRoutes: search.stripped ? "stripped" : "onWall",
+});

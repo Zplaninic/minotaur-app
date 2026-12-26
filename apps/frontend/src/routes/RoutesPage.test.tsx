@@ -92,7 +92,7 @@ beforeEach(() => {
 const renderPage = (entry = "/routes") =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RouterProvider router={createAppRouter(createMemoryHistory({ initialEntries: [entry] }))} />
+      <RouterProvider router={createAppRouter({ history: createMemoryHistory({ initialEntries: [entry] }) })} />
     </QueryClientProvider>,
   );
 
@@ -249,7 +249,7 @@ describe("RoutesPage", () => {
     const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes" && call?.method === "POST") ?? [];
     expect(JSON.parse(String(init?.body))).toEqual({ name: null, grade: "7a", setterId: "9", setOn: expect.any(String) });
     expect(await screen.findByRole("link", { name: t("routeEdit.back") })).toBeInTheDocument();
-    expect(screen.getByText(t("routeEdit.noPhoto"))).toBeInTheDocument();
+    expect(await screen.findByText(t("routeEdit.noPhoto"))).toBeInTheDocument();
   });
 
   it("shows field errors and sends nothing for an empty form", async () => {

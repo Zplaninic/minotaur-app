@@ -25,7 +25,7 @@ export const GradeBandsManager = () => {
   };
 
   return (
-    <section className={styles.section} aria-labelledby="route-setup-title">
+    <section className={styles.section} aria-labelledby="grade-colors-title">
       <p>{t("routeSetup.intro")}</p>
       {bands.isPending ? <LoadingState label={t("routeSetup.bandsLoading")} /> : null}
       {bands.isError ? (

@@ -1,4 +1,5 @@
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, Outlet, useLocation } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { useAbility } from "../api/auth";
 import { useMessages } from "../lib/messages";
 import styles from "./SettingsPage.module.css";
@@ -7,6 +8,17 @@ import styles from "./SettingsPage.module.css";
 export const SettingsPage = () => {
   const { t } = useMessages();
   const ability = useAbility();
+  const path = useLocation({ select: (location) => location.pathname });
+  const sections = useRef<HTMLElement>(null);
+
+  // On a phone the sections scroll sideways: keep the open one in view.
+  useEffect(() => {
+    const nav = sections.current;
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && current) {
+      nav.scrollLeft += current.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - current.offsetWidth) / 2;
+    }
+  }, [path]);
 
   if (!ability.can("read", "Team")) {
     return <p role="alert">{t("auth.noAccess")}</p>;
@@ -16,7 +28,7 @@ export const SettingsPage = () => {
     <div className={styles.page}>
       <h1>{t("settings.title")}</h1>
       <div className={styles.layout}>
-        <nav className={styles.sections} aria-label={t("settings.sections")}>
+        <nav ref={sections} className={styles.sections} aria-label={t("settings.sections")}>
           <Link to="/settings/team" className={styles.section} activeProps={{ "aria-current": "page" }}>
             {t("settings.team")}
           </Link>
@@ -28,6 +40,11 @@ export const SettingsPage = () => {
           {ability.can("read", "Org") ? (
             <Link to="/settings/signup" className={styles.section} activeProps={{ "aria-current": "page" }}>
               {t("settings.signup")}
+            </Link>
+          ) : null}
+          {ability.can("update", "GradeBand") ? (
+            <Link to="/settings/grade-colors" className={styles.section} activeProps={{ "aria-current": "page" }}>
+              {t("settings.gradeColors")}
             </Link>
           ) : null}
           {ability.can("read", "AuditEvent") ? (

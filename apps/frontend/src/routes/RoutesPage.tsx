@@ -27,14 +27,14 @@ export const RoutesPage = () => {
         <h1>{t("routes.title")}</h1>
         <div className={styles.actions}>
           {ability.can("update", "GradeBand") ? (
-            <Link to="/routes/setup" className={styles.setup}>
+            <Link to="/settings/grade-colors" className={styles.setup}>
               {t("routes.setup")}
             </Link>
           ) : null}
           {ability.can("create", "Route") ? <Button onClick={() => setAdding(true)}>{t("routes.add")}</Button> : null}
         </div>
       </div>
-      <RouteFilters search={search} onChange={(next) => void navigate({ to: "/routes", search: next, replace: true })} />
+      <RouteFilters search={search} onChange={(next) => void navigate({ to: "/routes", search: next, replace: true, resetScroll: false })} />
       <RouteList search={search} />
       <Dialog open={adding} onClose={close} title={t("routeForm.title")}>
         <RouteForm

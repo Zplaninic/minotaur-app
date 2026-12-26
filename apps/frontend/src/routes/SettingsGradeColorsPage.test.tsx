@@ -46,10 +46,10 @@ beforeEach(() => {
   });
 });
 
-const renderPage = () =>
+const renderPage = (router = createAppRouter({ history: createMemoryHistory({ initialEntries: ["/settings/grade-colors"] }) })) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RouterProvider router={createAppRouter(createMemoryHistory({ initialEntries: ["/routes/setup"] }))} />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
 
@@ -63,7 +63,7 @@ const fillForm = (band: { name: string; gradeFrom: string; gradeTo: string }) =>
 const postedBands = () =>
   fetchMock.mock.calls.filter(([path, , init]) => path === "/grade-bands" && init?.method === "POST");
 
-describe("RouteSetupPage", () => {
+describe("SettingsGradeColorsPage", () => {
   it("lists the grade colors with their ranges and adds one", async () => {
     renderPage();
     const item = (await screen.findByRole("button", { name: t("routeSetup.editBandLabel", { name: "Blue" }) })).closest("li");
@@ -85,6 +85,13 @@ describe("RouteSetupPage", () => {
     fillForm({ name: "Yellow", gradeFrom: "6c", gradeTo: "6b+" });
     expect(await screen.findByText(t("gradeBandForm.error.gradeTo"))).toBeInTheDocument();
     expect(postedBands()).toHaveLength(0);
+  });
+
+  it("is a settings section and opens from its old address", async () => {
+    const router = createAppRouter({ history: createMemoryHistory({ initialEntries: ["/routes/setup"] }) });
+    renderPage(router);
+    expect(await screen.findByRole("link", { name: t("settings.gradeColors") })).toHaveAttribute("aria-current", "page");
+    expect(router.state.location.pathname).toBe("/settings/grade-colors");
   });
 
   it("tells a trainer only admins set up grade colors", async () => {

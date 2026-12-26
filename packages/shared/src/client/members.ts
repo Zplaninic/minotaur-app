@@ -15,7 +15,8 @@ import { guardianKeys } from "./guardians.js";
 
 export const memberKeys = {
   all: ["members"] as const,
-  list: (query: MembersPageQuery) => [...memberKeys.all, "list", query] as const,
+  lists: () => [...memberKeys.all, "list"] as const,
+  list: (query: MembersPageQuery) => [...memberKeys.lists(), query] as const,
   pages: (pageSize: number, unpaid = false, search = "") =>
     [...memberKeys.all, "pages", pageSize, unpaid, search.trim()] as const,
   everyone: () => [...memberKeys.all, "everyone"] as const,

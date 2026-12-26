@@ -1,38 +1,43 @@
 import {
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   redirect,
   type RouterHistory,
 } from "@tanstack/react-router";
 import { month } from "@repo/shared";
-import { routeListSearch } from "../features/routes/routeListSearch";
+import { toIsoDate } from "@repo/shared/client";
+import type { QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { AccountPage } from "./AccountPage";
-import { ActivityPage } from "./ActivityPage";
+import {
+  prefetchAttendance,
+  prefetchEnrollments,
+  prefetchGroup,
+  prefetchGroups,
+  prefetchHome,
+  prefetchMe,
+  prefetchMember,
+  prefetchMembers,
+  prefetchRoute,
+  prefetchRouteEdit,
+  prefetchRoutes,
+  prefetchSubscriptions,
+  prefetchTeam,
+} from "../api/prefetch";
 import { AppLayout } from "./AppLayout";
-import { AttendancePage } from "./AttendancePage";
-import { EnrollmentsPage } from "./EnrollmentsPage";
-import { GroupPage } from "./GroupPage";
-import { GroupsPage } from "./GroupsPage";
-import { HomePage } from "./HomePage";
-import { LoginPage } from "./LoginPage";
-import { MemberPage } from "./MemberPage";
-import { MembersPage } from "./MembersPage";
 import { NotFoundPage } from "./NotFoundPage";
-import { RouteEditPage } from "./RouteEditPage";
-import { RoutePage } from "./RoutePage";
-import { RouteSetupPage } from "./RouteSetupPage";
-import { RoutesPage } from "./RoutesPage";
-import { SettingsPage } from "./SettingsPage";
-import { SettingsClimbersPage } from "./SettingsClimbersPage";
-import { SettingsSignupPage } from "./SettingsSignupPage";
-import { SettingsTeamPage } from "./SettingsTeamPage";
-import { SignupPage } from "./SignupPage";
-import { SubscriptionsPage } from "./SubscriptionsPage";
+import { routeListQuery, routeListSearch, routeSettersQuery } from "../features/routes/routeListSearch";
 
-const rootRoute = createRootRoute({
+type RouterContext = {
+  // Where the loaders put the data they fetch ahead; without one they do nothing.
+  queryClient: QueryClient | undefined;
+};
+
+const today = () => toIsoDate(new Date());
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: Outlet,
   notFoundComponent: NotFoundPage,
 });
@@ -41,7 +46,7 @@ const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
   validateSearch: z.object({ redirect: z.string().optional() }),
-  component: LoginPage,
+  component: lazyRouteComponent(() => import("./LoginPage"), "LoginPage"),
 });
 
 // A climber's own account, from the gym's signup link: /signup?code=...
@@ -49,44 +54,75 @@ const signupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/signup",
   validateSearch: z.object({ code: z.string().optional().catch(undefined) }),
-  component: SignupPage,
+  component: lazyRouteComponent(() => import("./SignupPage"), "SignupPage"),
 });
 
 // Pathless layout: every page below needs a login.
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "app",
+  // The login check starts next to the page's code instead of after it.
+  loader: ({ context }) => {
+    if (context.queryClient) {
+      prefetchMe(context.queryClient);
+    }
+  },
   component: AppLayout,
 });
 
 const homeRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/",
-  component: HomePage,
+  loader: ({ context }) => {
+    if (context.queryClient) {
+      prefetchHome(context.queryClient);
+    }
+  },
+  component: lazyRouteComponent(() => import("./HomePage"), "HomePage"),
 });
 
 const membersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/members",
-  component: MembersPage,
+  loader: ({ context }) => {
+    if (context.queryClient) {
+      prefetchMembers(context.queryClient);
+    }
+  },
+  component: lazyRouteComponent(() => import("./MembersPage"), "MembersPage"),
 });
 
 const memberRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/members/$memberId",
-  component: MemberPage,
+  loader: ({ context, params }) => {
+    if (context.queryClient) {
+      prefetchMember(context.queryClient, params.memberId);
+    }
+  },
+  component: lazyRouteComponent(() => import("./MemberPage"), "MemberPage"),
 });
 
 const groupsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/groups",
-  component: GroupsPage,
+  loader: ({ context }) => {
+    if (context.queryClient) {
+      prefetchGroups(context.queryClient);
+    }
+  },
+  component: lazyRouteComponent(() => import("./GroupsPage"), "GroupsPage"),
 });
 
 const groupRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/groups/$groupId",
-  component: GroupPage,
+  loader: ({ context, params }) => {
+    if (context.queryClient) {
+      prefetchGroup(context.queryClient, params.groupId);
+    }
+  },
+  component: lazyRouteComponent(() => import("./GroupPage"), "GroupPage"),
 });
 
 // Climbing routes and boulders on the gym's walls.
@@ -94,37 +130,66 @@ const climbingRoutesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/routes",
   validateSearch: routeListSearch,
-  component: RoutesPage,
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) => {
+    if (context.queryClient) {
+      prefetchRoutes(context.queryClient, routeListQuery(deps, today()), routeSettersQuery(deps));
+    }
+  },
+  component: lazyRouteComponent(() => import("./RoutesPage"), "RoutesPage"),
 });
 
+// The old address of the grade colors, for bookmarks.
 const climbingRouteSetupRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/routes/setup",
-  component: RouteSetupPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/grade-colors", replace: true });
+  },
 });
 
 const climbingRouteRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/routes/$routeId",
-  component: RoutePage,
+  loader: ({ context, params }) => {
+    if (context.queryClient) {
+      prefetchRoute(context.queryClient, params.routeId);
+    }
+  },
+  component: lazyRouteComponent(() => import("./RoutePage"), "RoutePage"),
 });
 
 const climbingRouteEditRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/routes/$routeId/edit",
-  component: RouteEditPage,
+  loader: ({ context, params }) => {
+    if (context.queryClient) {
+      prefetchRouteEdit(context.queryClient, params.routeId);
+    }
+  },
+  component: lazyRouteComponent(() => import("./RouteEditPage"), "RouteEditPage"),
 });
 
 const subscriptionsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/subscriptions",
-  component: SubscriptionsPage,
+  loader: ({ context }) => {
+    if (context.queryClient) {
+      prefetchSubscriptions(context.queryClient, today().slice(0, 7));
+    }
+  },
+  component: lazyRouteComponent(() => import("./SubscriptionsPage"), "SubscriptionsPage"),
 });
 
 const enrollmentsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/enrollments",
-  component: EnrollmentsPage,
+  loader: ({ context }) => {
+    if (context.queryClient) {
+      prefetchEnrollments(context.queryClient);
+    }
+  },
+  component: lazyRouteComponent(() => import("./EnrollmentsPage"), "EnrollmentsPage"),
 });
 
 // A missing or malformed month means the current one.
@@ -132,21 +197,27 @@ const attendanceRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/groups/$groupId/attendance",
   validateSearch: z.object({ month: month.optional().catch(undefined) }),
-  component: AttendancePage,
+  loaderDeps: ({ search }) => ({ month: search.month }),
+  loader: ({ context, params, deps }) => {
+    if (context.queryClient) {
+      prefetchAttendance(context.queryClient, params.groupId, deps.month ?? today().slice(0, 7));
+    }
+  },
+  component: lazyRouteComponent(() => import("./AttendancePage"), "AttendancePage"),
 });
 
 // The logged-in user's own account, for every role.
 const accountRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/account",
-  component: AccountPage,
+  component: lazyRouteComponent(() => import("./AccountPage"), "AccountPage"),
 });
 
 // Admin settings, one child route per section.
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/settings",
-  component: SettingsPage,
+  component: lazyRouteComponent(() => import("./SettingsPage"), "SettingsPage"),
 });
 
 const settingsIndexRoute = createRoute({
@@ -160,25 +231,36 @@ const settingsIndexRoute = createRoute({
 const settingsTeamRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "team",
-  component: SettingsTeamPage,
+  loader: ({ context }) => {
+    if (context.queryClient) {
+      prefetchTeam(context.queryClient);
+    }
+  },
+  component: lazyRouteComponent(() => import("./SettingsTeamPage"), "SettingsTeamPage"),
 });
 
 const settingsClimbersRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "climbers",
-  component: SettingsClimbersPage,
+  component: lazyRouteComponent(() => import("./SettingsClimbersPage"), "SettingsClimbersPage"),
 });
 
 const settingsActivityRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "activity",
-  component: ActivityPage,
+  component: lazyRouteComponent(() => import("./ActivityPage"), "ActivityPage"),
 });
 
 const settingsSignupRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "signup",
-  component: SettingsSignupPage,
+  component: lazyRouteComponent(() => import("./SettingsSignupPage"), "SettingsSignupPage"),
+});
+
+const settingsGradeColorsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "grade-colors",
+  component: lazyRouteComponent(() => import("./SettingsGradeColorsPage"), "SettingsGradeColorsPage"),
 });
 
 const routeTree = rootRoute.addChildren([
@@ -198,17 +280,29 @@ const routeTree = rootRoute.addChildren([
     subscriptionsRoute,
     enrollmentsRoute,
     accountRoute,
-    settingsRoute.addChildren([settingsIndexRoute, settingsTeamRoute, settingsClimbersRoute, settingsSignupRoute, settingsActivityRoute]),
+    settingsRoute.addChildren([settingsIndexRoute, settingsTeamRoute, settingsClimbersRoute, settingsSignupRoute, settingsGradeColorsRoute, settingsActivityRoute]),
   ]),
 ]);
 
-export const createAppRouter = (history?: RouterHistory) =>
-  createRouter({ routeTree, ...(history ? { history } : {}) });
+type AppRouterOptions = { history?: RouterHistory; queryClient?: QueryClient };
 
-export const router = createAppRouter();
+export const createAppRouter = ({ history, queryClient }: AppRouterOptions = {}) =>
+  createRouter({
+    routeTree,
+    context: { queryClient },
+    // Pointing at a link, or touching it, already loads its page.
+    defaultPreload: "intent",
+    // The query cache decides what is still fresh, so loaders always run.
+    defaultPreloadStaleTime: 0,
+    // A new page starts at the top; going back returns to where the list was.
+    scrollRestoration: true,
+    // Pages cross-fade. Changing a filter or a month stays on the page.
+    defaultViewTransition: { types: ({ pathChanged }) => (pathChanged ? ["page"] : false) },
+    ...(history ? { history } : {}),
+  });
 
 declare module "@tanstack/react-router" {
   interface Register {
-    router: typeof router;
+    router: ReturnType<typeof createAppRouter>;
   }
 }

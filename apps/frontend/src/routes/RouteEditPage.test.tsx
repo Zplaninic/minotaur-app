@@ -86,7 +86,7 @@ beforeEach(() => {
 const renderPage = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RouterProvider router={createAppRouter(createMemoryHistory({ initialEntries: ["/routes/1/edit"] }))} />
+      <RouterProvider router={createAppRouter({ history: createMemoryHistory({ initialEntries: ["/routes/1/edit"] }) })} />
     </QueryClientProvider>,
   );
 
@@ -308,6 +308,33 @@ describe("RouteEditPage", () => {
     const saved = JSON.parse(String(holdSaves()[0]?.[2]?.body)).holds as { cx: number }[];
     expect(saved[1]?.cx).toBeCloseTo(0.6);
     expect(saved[2]?.cx).toBeCloseTo(0.15);
+  });
+
+  it("on a phone keeps every control in one bar, the hold's buttons waiting for a hold", async () => {
+    document.documentElement.style.setProperty("--breakpoint-narrow", "48rem");
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      renderPage();
+      const roles = await screen.findByRole("group", { name: t("holdEditor.noneSelectedShort") });
+      expect(screen.getByRole("group", { name: t("holdEditor.zoom") })).toBeInTheDocument();
+      const bar = within(roles.parentElement as HTMLElement);
+      for (const name of ["smaller", "bigger", "remove", "undo", "done"] as const) {
+        expect(bar.getByRole("button", { name: t(`holdEditor.${name}`) })).toBeInTheDocument();
+      }
+      const start = bar.getByRole("button", { name: t("holdRole.start") });
+      const bigger = bar.getByRole("button", { name: t("holdEditor.bigger") });
+      expect(start).toBeDisabled();
+      expect(bigger).toBeDisabled();
+      fireEvent.focus(screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) }));
+      expect(start).toBeEnabled();
+      const hold = screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) });
+      const before = Number(hold.getAttribute("rx"));
+      fireEvent.click(bigger);
+      expect(Number(hold.getAttribute("rx"))).toBeGreaterThan(before);
+    } finally {
+      document.documentElement.style.removeProperty("--breakpoint-narrow");
+      vi.unstubAllGlobals();
+    }
   });
 
   it("makes the chosen hold bigger and smaller with buttons", async () => {

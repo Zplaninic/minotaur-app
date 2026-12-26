@@ -15,6 +15,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey 
 import { api } from "./client";
 
 // Keeps the current page on screen while the next one loads.
+export const ENROLLMENTS_PAGE_SIZE = 20;
+
 export const useEnrollmentRequests = (query: EnrollmentRequestsPageQuery) =>
   useQuery({ ...enrollmentRequestQueries.list(api, query), placeholderData: keepPreviousData });
 

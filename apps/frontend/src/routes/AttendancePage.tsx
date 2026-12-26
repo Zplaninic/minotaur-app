@@ -66,7 +66,7 @@ export const AttendancePage = () => {
   const goTo = (target: Month, targetPick: SessionPick) => {
     setPick(targetPick);
     if (target !== month) {
-      void navigate({ search: { month: target } });
+      void navigate({ search: { month: target }, resetScroll: false });
     }
   };
 
@@ -145,6 +145,7 @@ export const AttendancePage = () => {
               to="/groups/$groupId/attendance"
               params={{ groupId }}
               search={{ month: shiftMonth(month, -1) }}
+              resetScroll={false}
               className={navStyles.arrow}
               aria-label={t("attendance.previousMonth")}
             >
@@ -163,6 +164,7 @@ export const AttendancePage = () => {
             to="/groups/$groupId/attendance"
             params={{ groupId }}
             search={{ month: shiftMonth(month, 1) }}
+            resetScroll={false}
             className={navStyles.arrow}
             aria-label={t("attendance.nextMonth")}
           >

@@ -1,4 +1,4 @@
-import type { CreateMemberBody, GroupResponse, ImportMembersBody, MemberResponse, UpdateMemberBody } from "@repo/shared";
+import type { CreateMemberBody, GroupResponse, ImportMembersBody, ListMembersResponse, MemberResponse, UpdateMemberBody } from "@repo/shared";
 import {
   archiveMember,
   setMemberNew,
@@ -12,6 +12,7 @@ import {
   keysToInvalidateAfterImportMembers,
   keysToInvalidateAfterUpdateMember,
   memberHistoryQueries,
+  memberKeys,
   memberQueries,
   updateMember,
   type MembersFilter,
@@ -19,14 +20,22 @@ import {
 } from "@repo/shared/client";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
+import { findCached } from "./findCached";
 
 export const useMembers = (query: MembersPageQuery) =>
   useQuery({ ...memberQueries.list(api, query), placeholderData: keepPreviousData });
 
 type QueryToggle = { enabled?: boolean };
 
-export const useMember = (memberId: string, options: QueryToggle = {}) =>
-  useQuery({ ...memberQueries.detail(api, memberId), ...options });
+// Opened from the list, the member shows at once with what the list knows.
+export const useMember = (memberId: string, options: QueryToggle = {}) => {
+  const queryClient = useQueryClient();
+  return useQuery({
+    ...memberQueries.detail(api, memberId),
+    placeholderData: () => findCached<ListMembersResponse, MemberResponse>(queryClient, memberKeys.lists(), memberId),
+    ...options,
+  });
+};
 
 // The member's groups and months: subscription, payment, attendance, comment.
 export const useMemberHistory = (memberId: string, options: QueryToggle = {}) =>
