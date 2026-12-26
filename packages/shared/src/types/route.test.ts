@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createHoldColorBody } from "./holdColor.js";
+import { communityGrade, FRENCH_GRADES, gradesBetween } from "./grade.js";
 import {
   createRouteCommentBody,
   MAX_ROUTE_COMMENT_LENGTH,
   canLogFlash,
   climbDateBounds,
-  communityGrade,
   createRouteBody,
   createRouteLogBody,
-  FRENCH_GRADES,
-  gradesBetween,
   holdsProblems,
   listRoutesQuery,
   routeHold,
@@ -53,8 +50,8 @@ describe("createRouteBody", () => {
     expect(createRouteBody.parse({ ...route, name: "  " }).name).toBeNull();
   });
 
-  it("defaults to no name and no hold color", () => {
-    expect(createRouteBody.parse(route)).toMatchObject({ name: null, holdColorId: null });
+  it("defaults to no name", () => {
+    expect(createRouteBody.parse(route)).toMatchObject({ name: null });
   });
 
   it.each([
@@ -133,16 +130,6 @@ describe("listRoutesQuery", () => {
   });
 });
 
-describe("createHoldColorBody", () => {
-  it("stores the color in lowercase", () => {
-    expect(createHoldColorBody.parse({ name: "Yellow", hex: "#FFD400" }).hex).toBe("#ffd400");
-  });
-
-  it("rejects a color that is not #rrggbb", () => {
-    expect(createHoldColorBody.safeParse({ name: "Yellow", hex: "yellow" }).success).toBe(false);
-  });
-});
-
 describe("communityGrade", () => {
   it("is null without grades", () => {
     expect(communityGrade([])).toBeNull();
@@ -157,11 +144,11 @@ describe("communityGrade", () => {
 
 describe("createRouteLogBody", () => {
   it("accepts a grade and a rating on a send", () => {
-    expect(createRouteLogBody.safeParse({ status: "sent", climbedOn: "2026-12-01", grade: "6a", rating: 4 }).success).toBe(true);
+    expect(createRouteLogBody.safeParse({ status: "redpoint", climbedOn: "2026-12-01", grade: "6a", rating: 4 }).success).toBe(true);
   });
 
   it("accepts a rating without a send", () => {
-    expect(createRouteLogBody.safeParse({ status: "project", climbedOn: "2026-12-01", rating: 2 }).success).toBe(true);
+    expect(createRouteLogBody.safeParse({ status: "attempt", climbedOn: "2026-12-01", rating: 2 }).success).toBe(true);
   });
 
   it("rejects a grade without a send", () => {
@@ -170,7 +157,7 @@ describe("createRouteLogBody", () => {
   });
 
   it("rejects a rating outside 1 to 5", () => {
-    expect(createRouteLogBody.safeParse({ status: "sent", climbedOn: "2026-12-01", rating: 6 }).success).toBe(false);
-    expect(createRouteLogBody.safeParse({ status: "sent", climbedOn: "2026-12-01", rating: 2.5 }).success).toBe(false);
+    expect(createRouteLogBody.safeParse({ status: "redpoint", climbedOn: "2026-12-01", rating: 6 }).success).toBe(false);
+    expect(createRouteLogBody.safeParse({ status: "redpoint", climbedOn: "2026-12-01", rating: 2.5 }).success).toBe(false);
   });
 });

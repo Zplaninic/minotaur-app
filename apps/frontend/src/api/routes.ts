@@ -1,4 +1,12 @@
-import type { CreateRouteBody, CreateRouteCommentBody, CreateRouteLogBody, ListRoutesQuery, RouteHold } from "@repo/shared";
+import type {
+  CreateRouteBody,
+  CreateRouteCommentBody,
+  CreateRouteLogBody,
+  ListRouteSettersQuery,
+  ListRoutesQuery,
+  RouteHold,
+  UpdateRouteLogBody,
+} from "@repo/shared";
 import {
   createRoute,
   createRouteComment,
@@ -12,6 +20,7 @@ import {
   stripRoute,
   unstripRoute,
   updateRoute,
+  updateRouteLog,
   uploadRoutePhoto,
 } from "@repo/shared/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +35,8 @@ export const useRouteLogs = (routeId: string) => useQuery(routeQueries.logs(api,
 
 export const useRouteComments = (routeId: string) => useQuery(routeQueries.comments(api, routeId));
 
-export const useRouteSetters = () => useQuery(routeQueries.setters(api));
+// Without a query: the whole team, who can set routes.
+export const useRouteSetters = (query?: ListRouteSettersQuery) => useQuery(routeQueries.setters(api, query));
 
 // The photo's full address, for an <img> or SVG <image>. The browser sends the
 // session cookie with it, as with every API call.
@@ -61,6 +71,9 @@ export const useUploadRoutePhoto = (routeId: string) =>
 
 export const useLogAscent = (routeId: string) =>
   useRouteChange((body: CreateRouteLogBody) => createRouteLog(api, routeId, body));
+
+export const useUpdateRouteLog = (routeId: string) =>
+  useRouteChange(({ logId, body }: { logId: string; body: UpdateRouteLogBody }) => updateRouteLog(api, routeId, logId, body));
 
 export const useDeleteRouteLog = (routeId: string) => useRouteChange((logId: string) => deleteRouteLog(api, routeId, logId));
 

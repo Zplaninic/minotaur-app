@@ -1,11 +1,9 @@
 import { createRouteBody, type CreateRouteBody, type RouteResponse } from "../types/route.js";
 
-// Form state for the route form. Ids are "" when nothing is chosen; a blank
-// hold color means the route has none.
+// Form state for the route form. Ids are "" when nothing is chosen.
 export type RouteDraft = {
   name: string;
   grade: string;
-  holdColorId: string;
   setterId: string;
   setOn: string;
 };
@@ -22,7 +20,6 @@ export type RouteDraftValidation = { ok: true; body: CreateRouteBody } | { ok: f
 export const emptyRouteDraft = (setterId: string, today: string): RouteDraft => ({
   name: "",
   grade: "",
-  holdColorId: "",
   setterId,
   setOn: today,
 });
@@ -30,7 +27,6 @@ export const emptyRouteDraft = (setterId: string, today: string): RouteDraft => 
 export const routeToDraft = (route: RouteResponse): RouteDraft => ({
   name: route.name ?? "",
   grade: route.grade,
-  holdColorId: route.holdColor?.id ?? "",
   setterId: route.setter.id,
   setOn: route.setOn,
 });
@@ -44,10 +40,7 @@ const fieldErrors: Partial<Record<string, RouteFieldError>> = {
 
 // A route is set on today at the latest.
 export const validateRouteDraft = (draft: RouteDraft, today: string): RouteDraftValidation => {
-  const result = createRouteBody.safeParse({
-    ...draft,
-    holdColorId: draft.holdColorId === "" ? null : draft.holdColorId,
-  });
+  const result = createRouteBody.safeParse(draft);
   if (result.success) {
     return result.data.setOn > today ? { ok: false, errors: { setOn: "setOnFuture" } } : { ok: true, body: result.data };
   }

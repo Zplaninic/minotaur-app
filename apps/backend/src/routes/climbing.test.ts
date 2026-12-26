@@ -2,7 +2,8 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   errorResponse,
-  holdColorResponse,
+  gradeBandResponse,
+  listGradeBandsResponse,
   listRouteCommentsResponse,
   listRouteLogsResponse,
   listRouteSettersResponse,
@@ -65,37 +66,65 @@ const uploadPhoto = (routeId: string, content: Buffer, contentType = "image/jpeg
   return app.inject({ method: "PUT", url: `/routes/${routeId}/photo`, payload, headers: { ...trainer, ...headers } });
 };
 
-describe("hold colors", () => {
-  it("adds a color in lowercase", async () => {
-    const response = await app.inject({
-      method: "POST",
-      url: "/hold-colors",
-      payload: { name: "Yellow", hex: "#FFD400" },
-      headers: trainer,
-    });
+const red = { name: "Red", hex: "#E53935", gradeFrom: "3", gradeTo: "4+" };
+const blue = { name: "Blue", hex: "#1e88e5", gradeFrom: "6a", gradeTo: "6b" };
+const addBand = (payload: object, headers = admin) =>
+  app.inject({ method: "POST", url: "/grade-bands", payload, headers });
+
+describe("grade bands", () => {
+  it("adds a band in lowercase and lists the bands easiest first", async () => {
+    await addBand(blue);
+    const response = await addBand(red);
     expect(response.statusCode).toBe(201);
-    expect(holdColorResponse.parse(response.json())).toMatchObject({ name: "Yellow", hex: "#ffd400" });
+    expect(gradeBandResponse.parse(response.json())).toMatchObject({ name: "Red", hex: "#e53935", gradeFrom: "3", gradeTo: "4+" });
+    const list = await app.inject({ method: "GET", url: "/grade-bands", headers: admin });
+    expect(listGradeBandsResponse.parse(list.json()).items.map((band) => band.name)).toEqual(["Red", "Blue"]);
   });
 
-  it("rejects a color that is not #rrggbb", async () => {
-    const response = await app.inject({
-      method: "POST",
-      url: "/hold-colors",
-      payload: { name: "Yellow", hex: "yellow" },
-      headers: trainer,
-    });
-    expectError(response, 400, "VALIDATION_ERROR");
+  it("rejects a color that is not #rrggbb and a range that ends below its start", async () => {
+    expectError(await addBand({ ...red, hex: "red" }), 400, "VALIDATION_ERROR");
+    expectError(await addBand({ ...red, gradeFrom: "6a", gradeTo: "5c" }), 400, "VALIDATION_ERROR");
   });
 
   it("answers CONFLICT for a name already used", async () => {
-    const yellow = { name: "Yellow", hex: "#ffd400" };
-    await app.inject({ method: "POST", url: "/hold-colors", payload: yellow, headers: trainer });
-    const response = await app.inject({ method: "POST", url: "/hold-colors", payload: yellow, headers: trainer });
-    expectError(response, 409, "CONFLICT");
+    await addBand(red);
+    expectError(await addBand({ ...red, gradeFrom: "5a", gradeTo: "5c" }), 409, "CONFLICT");
+  });
+
+  it("answers GRADE_BAND_OVERLAP for a range that shares a grade with another band", async () => {
+    await addBand(blue);
+    expectError(await addBand({ name: "Yellow", hex: "#fdd835", gradeFrom: "6b", gradeTo: "6c" }), 409, "GRADE_BAND_OVERLAP");
+  });
+
+  it("edits a band over its own range, and deletes it", async () => {
+    const id = gradeBandResponse.parse((await addBand(blue)).json()).id;
+    const edited = await app.inject({
+      method: "PUT",
+      url: `/grade-bands/${id}`,
+      payload: { ...blue, gradeTo: "6b+" },
+      headers: admin,
+    });
+    expect(gradeBandResponse.parse(edited.json()).gradeTo).toBe("6b+");
+    expect((await app.inject({ method: "DELETE", url: `/grade-bands/${id}`, headers: admin })).statusCode).toBe(204);
+    expectError(await app.inject({ method: "DELETE", url: `/grade-bands/${id}`, headers: admin }), 404, "NOT_FOUND");
+  });
+
+  it("colors routes by the band their grade falls in", async () => {
+    await addBand(blue);
+    const inBand = await createRoute();
+    await app.inject({ method: "POST", url: "/routes", payload: { ...routeBody(), grade: "5a" }, headers: admin });
+    const { items } = listRoutesResponse.parse((await app.inject({ method: "GET", url: "/routes", headers: admin })).json());
+    expect(items.find((route) => route.id === inBand)?.gradeBand?.name).toBe("Blue");
+    expect(items.find((route) => route.grade === "5a")?.gradeBand).toBeNull();
+  });
+
+  it("lets a trainer see the bands but not change them", async () => {
+    expect((await app.inject({ method: "GET", url: "/grade-bands", headers: trainer })).statusCode).toBe(200);
+    expectError(await addBand(red, trainer), 403, "FORBIDDEN");
   });
 
   it("answers UNAUTHORIZED without a session", async () => {
-    expectError(await app.inject({ method: "GET", url: "/hold-colors" }), 401, "UNAUTHORIZED");
+    expectError(await app.inject({ method: "GET", url: "/grade-bands" }), 401, "UNAUTHORIZED");
   });
 });
 
@@ -158,6 +187,16 @@ describe("routes", () => {
   it("lists the setters", async () => {
     const response = await app.inject({ method: "GET", url: "/routes/setters", headers: trainer });
     expect(listRouteSettersResponse.parse(response.json()).items).toHaveLength(2);
+  });
+
+  it("lists only the setters of routes on the wall with withRoutes", async () => {
+    await createRoute();
+    const response = await app.inject({ method: "GET", url: "/routes/setters?withRoutes=onWall", headers: trainer });
+    expect(listRouteSettersResponse.parse(response.json()).items.map((setter) => setter.id)).toEqual([trainerId]);
+  });
+
+  it("rejects an unknown withRoutes", async () => {
+    expectError(await app.inject({ method: "GET", url: "/routes/setters?withRoutes=all", headers: trainer }), 400, "VALIDATION_ERROR");
   });
 
   it("answers UNAUTHORIZED before looking at an invalid body", async () => {
@@ -241,7 +280,7 @@ describe("route logs", () => {
     const logged = await app.inject({
       method: "POST",
       url: `/routes/${id}/logs`,
-      payload: { status: "sent", climbedOn: "2026-12-18", grade: "6c", rating: 4 },
+      payload: { status: "redpoint", climbedOn: "2026-12-18", grade: "6c", rating: 4 },
       headers: trainer,
     });
     expect(logged.statusCode).toBe(201);
@@ -253,7 +292,7 @@ describe("route logs", () => {
       gradeVotes: 1,
       averageRating: 4,
       ratingCount: 1,
-      logCounts: { flash: 0, sent: 1, project: 0, attempt: 0 },
+      logCounts: { flash: 0, redpoint: 1 },
     });
   });
 
@@ -262,7 +301,7 @@ describe("route logs", () => {
     const response = await app.inject({
       method: "POST",
       url: `/routes/${id}/logs`,
-      payload: { status: "project", climbedOn: "2026-12-18", grade: "6c" },
+      payload: { status: "attempt", climbedOn: "2026-12-18", grade: "6c" },
       headers: trainer,
     });
     expectError(response, 400, "VALIDATION_ERROR");
@@ -271,12 +310,34 @@ describe("route logs", () => {
   it("filters by the member's status and rejects an unknown one", async () => {
     const id = await createRoute();
     await createRoute();
-    await app.inject({ method: "POST", url: `/routes/${id}/logs`, payload: { status: "project", climbedOn: "2026-12-18" }, headers: trainer });
-    const projects = await app.inject({ method: "GET", url: "/routes?myStatus=project", headers: trainer });
-    expect(listRoutesResponse.parse(projects.json()).items.map((route) => route.id)).toEqual([id]);
+    await app.inject({ method: "POST", url: `/routes/${id}/logs`, payload: { status: "attempt", climbedOn: "2026-12-18" }, headers: trainer });
+    const attempts = await app.inject({ method: "GET", url: "/routes?myStatus=attempt", headers: trainer });
+    expect(listRoutesResponse.parse(attempts.json()).items.map((route) => route.id)).toEqual([id]);
+    expectError(await app.inject({ method: "GET", url: "/routes?myStatus=project", headers: trainer }), 400, "VALIDATION_ERROR");
     const fresh = await app.inject({ method: "GET", url: "/routes?myStatus=none", headers: trainer });
     expect(listRoutesResponse.parse(fresh.json()).items).toHaveLength(1);
     expectError(await app.inject({ method: "GET", url: "/routes?myStatus=done", headers: trainer }), 400, "VALIDATION_ERROR");
+  });
+
+  it("edits the member's send, and refuses a second log after it", async () => {
+    const id = await createRoute();
+    const url = `/routes/${id}/logs`;
+    const send = routeLogResponse.parse(
+      (await app.inject({ method: "POST", url, payload: { status: "redpoint", climbedOn: "2026-12-17" }, headers: trainer })).json(),
+    );
+    expectError(await app.inject({ method: "POST", url, payload: { status: "redpoint", climbedOn: "2026-12-18" }, headers: trainer }), 409, "CONFLICT");
+    const edited = await app.inject({
+      method: "PUT",
+      url: `${url}/${send.id}`,
+      payload: { status: "redpoint", climbedOn: "2026-12-18", grade: "6b", rating: 5 },
+      headers: trainer,
+    });
+    expect(routeLogResponse.parse(edited.json())).toMatchObject({ id: send.id, climbedOn: "2026-12-18", grade: "6b", rating: 5 });
+    expectError(
+      await app.inject({ method: "PUT", url: `${url}/${send.id}`, payload: { status: "attempt", climbedOn: "2026-12-18", grade: "6b" }, headers: trainer }),
+      400,
+      "VALIDATION_ERROR",
+    );
   });
 
   it("rejects an unknown status", async () => {
@@ -350,15 +411,15 @@ describe("route comments", () => {
 });
 
 describe("a climber", () => {
-  const logAs = (id: string, headers: { authorization: string }, status = "sent") =>
+  const logAs = (id: string, headers: { authorization: string }, status = "redpoint") =>
     app.inject({ method: "POST", url: `/routes/${id}/logs`, payload: { status, climbedOn: "2026-12-18" }, headers });
 
-  it("browses the routes, setters and hold colors", async () => {
+  it("browses the routes, setters and grade bands", async () => {
     const id = await createRoute();
     expect(listRoutesResponse.parse((await app.inject({ method: "GET", url: "/routes", headers: climber })).json()).items).toHaveLength(1);
     expect(routeDetailResponse.parse((await app.inject({ method: "GET", url: `/routes/${id}`, headers: climber })).json()).id).toBe(id);
     expect(listRouteSettersResponse.parse((await app.inject({ method: "GET", url: "/routes/setters", headers: climber })).json()).items).toHaveLength(2);
-    expect((await app.inject({ method: "GET", url: "/hold-colors", headers: climber })).statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: "/grade-bands", headers: climber })).statusCode).toBe(200);
   });
 
   it("logs their own climbs and sees everyone's", async () => {
@@ -381,11 +442,7 @@ describe("a climber", () => {
     const id = await createRoute();
     expectError(await app.inject({ method: "POST", url: "/routes", payload: routeBody(), headers: climber }), 403, "FORBIDDEN");
     expectError(await app.inject({ method: "PUT", url: `/routes/${id}`, payload: routeBody(), headers: climber }), 403, "FORBIDDEN");
-    expectError(
-      await app.inject({ method: "POST", url: "/hold-colors", payload: { name: "Red", hex: "#ff0000" }, headers: climber }),
-      403,
-      "FORBIDDEN",
-    );
+    expectError(await addBand(red, climber), 403, "FORBIDDEN");
   });
 
   it.each(["/members", "/groups", "/guardians", "/subscriptions", "/dashboard", "/team", "/climbers", "/org/join-code", "/audit-events", "/enrollment-requests"])(

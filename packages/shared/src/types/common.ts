@@ -32,6 +32,8 @@ export const errorCode = z.enum([
   "SIGNUP_REFUSED",
   // A member edit whose email another account already logs in with.
   "EMAIL_TAKEN",
+  // A grade band whose range shares a grade with another band of the org.
+  "GRADE_BAND_OVERLAP",
 ]);
 export type ErrorCode = z.infer<typeof errorCode>;
 

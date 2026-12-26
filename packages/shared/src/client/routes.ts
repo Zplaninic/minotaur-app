@@ -12,6 +12,7 @@ import {
   type CreateRouteBody,
   type CreateRouteCommentBody,
   type CreateRouteLogBody,
+  type ListRouteSettersQuery,
   type ListRoutesQuery,
   type RouteCommentResponse,
   type RouteDetailResponse,
@@ -19,6 +20,7 @@ import {
   type RouteLogResponse,
   type RouteResponse,
   type UpdateRouteBody,
+  type UpdateRouteLogBody,
 } from "../types/route.js";
 import type { ApiClient } from "./apiClient.js";
 
@@ -28,7 +30,7 @@ export const routeKeys = {
   detail: (routeId: string) => [...routeKeys.all, "detail", routeId] as const,
   logs: (routeId: string) => [...routeKeys.all, "logs", routeId] as const,
   comments: (routeId: string) => [...routeKeys.all, "comments", routeId] as const,
-  setters: () => [...routeKeys.all, "setters"] as const,
+  setters: (query: ListRouteSettersQuery) => [...routeKeys.all, "setters", query] as const,
 };
 
 const routePath = (routeId: string): string => `/routes/${encodeURIComponent(routeId)}`;
@@ -61,9 +63,13 @@ export const routeQueries = {
     queryKey: routeKeys.comments(routeId),
     queryFn: () => api.fetch(`${routePath(routeId)}/comments`, listRouteCommentsResponse),
   }),
-  setters: (api: ApiClient) => ({
-    queryKey: routeKeys.setters(),
-    queryFn: () => api.fetch("/routes/setters", listRouteSettersResponse),
+  setters: (api: ApiClient, query: ListRouteSettersQuery = {}) => ({
+    queryKey: routeKeys.setters(query),
+    queryFn: () =>
+      api.fetch(
+        query.withRoutes ? `/routes/setters?withRoutes=${query.withRoutes}` : "/routes/setters",
+        listRouteSettersResponse,
+      ),
   }),
 };
 
@@ -107,6 +113,14 @@ export const routePhotoPath = (routeId: string, version: string): string =>
 export const createRouteLog = (api: ApiClient, routeId: string, body: CreateRouteLogBody): Promise<RouteLogResponse> =>
   api.fetch(`${routePath(routeId)}/logs`, routeLogResponse, sendJson("POST", body));
 
+export const updateRouteLog = (
+  api: ApiClient,
+  routeId: string,
+  logId: string,
+  body: UpdateRouteLogBody,
+): Promise<RouteLogResponse> =>
+  api.fetch(`${routePath(routeId)}/logs/${encodeURIComponent(logId)}`, routeLogResponse, sendJson("PUT", body));
+
 // The server answers 204 with no body.
 export const deleteRouteLog = (api: ApiClient, routeId: string, logId: string): Promise<undefined> =>
   api.fetch(`${routePath(routeId)}/logs/${encodeURIComponent(logId)}`, z.undefined(), { method: "DELETE" });
@@ -128,6 +142,25 @@ export const keysToInvalidateAfterRouteChange = [routeKeys.all] as const;
 // Whether the logged-in member has climbed the route to the top.
 export const isRouteSent = (route: Pick<RouteResponse, "myBestStatus">): boolean =>
   route.myBestStatus !== null && isSend(route.myBestStatus);
+
+// The user's vote on a route: the grade and the rating of their newest logs
+// that have one, as the route's climbers' grade and rating count them. logs
+// come newest first, as the API lists them.
+export const myRouteVote = (
+  logs: readonly RouteLogResponse[],
+  userId: string,
+): { grade: RouteLogResponse["grade"]; rating: RouteLogResponse["rating"] } => {
+  const mine = logs.filter((log) => log.user.id === userId);
+  return {
+    grade: mine.find((log) => log.grade !== null)?.grade ?? null,
+    rating: mine.find((log) => log.rating !== null)?.rating ?? null,
+  };
+};
+
+// The user's flash or redpoint of a route, which they edit instead of logging
+// the route again; null before they send it.
+export const mySend = (logs: readonly RouteLogResponse[], userId: string): RouteLogResponse | null =>
+  logs.find((log) => log.user.id === userId && isSend(log.status)) ?? null;
 
 // The day a week before `today`, both YYYY-MM-DD: routes set from then on are new.
 export const newRoutesFrom = (today: string): string => {

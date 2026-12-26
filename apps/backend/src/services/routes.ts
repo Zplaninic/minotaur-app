@@ -1,12 +1,14 @@
 import {
   ascentStatus,
   communityGrade,
+  gradeBandFor,
   gradesBetween,
   holdsProblems,
-  isSend,
   type AscentStatus,
   type CreateRouteBody,
   type FrenchGrade,
+  type GradeBandResponse,
+  type ListRouteSettersQuery,
   type ListRouteSettersResponse,
   type ListRoutesQuery,
   type ListRoutesResponse,
@@ -24,7 +26,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import type { Actor } from "./audit.js";
 import { toDbDate, toIsoDate } from "./dates.js";
 import { fromDbGrade, toDbGrade } from "./grades.js";
-import { holdColorSelect, toHoldColorResponse } from "./holdColors.js";
+import { listGradeBands } from "./gradeBands.js";
 import { requireDbId, toApiId, toDbId } from "./ids.js";
 
 const personSelect = { id: true, name: true, surname: true } satisfies Prisma.UserSelect;
@@ -42,7 +44,6 @@ const routeSelect = (userId: number | null) =>
     photoHeight: true,
     createdAt: true,
     updatedAt: true,
-    holdColor: { select: holdColorSelect },
     setter: { select: personSelect },
     logs: { where: { userId: userId ?? -1 }, select: { status: true } },
     holds: { select: { role: true } },
@@ -66,7 +67,7 @@ const toPerson = (person: { id: number; name: string; surname: string }) => ({
 
 // What everyone's logs say about a route.
 type RouteStats = {
-  // How many users flashed or sent it.
+  // How many users flashed or redpointed it.
   sendCount: number;
   communityGrade: FrenchGrade | null;
   gradeVotes: number;
@@ -81,20 +82,22 @@ const emptyStats = (): RouteStats => ({
   gradeVotes: 0,
   averageRating: null,
   ratingCount: 0,
-  logCounts: { flash: 0, sent: 0, project: 0, attempt: 0 },
+  logCounts: { flash: 0, redpoint: 0 },
 });
 
 type StatsLog = { userId: number; status: AscentStatus; grade: FrenchGrade | null; rating: number | null };
 
-// Logs come newest first, so each user's first grade and rating are the ones that count.
+// Logs come newest first, so each user's first grade and rating are the ones
+// that count. Attempts are private: they count only towards the anonymous
+// average rating.
 const toRouteStats = (logs: readonly StatsLog[]): RouteStats => {
   const stats = emptyStats();
   const senders = new Set<number>();
   const grades = new Map<number, FrenchGrade>();
   const ratings = new Map<number, number>();
   for (const log of logs) {
-    stats.logCounts[log.status] += 1;
-    if (isSend(log.status)) {
+    if (log.status !== "attempt") {
+      stats.logCounts[log.status] += 1;
       senders.add(log.userId);
     }
     if (log.grade !== null && !grades.has(log.userId)) {
@@ -131,16 +134,18 @@ const routeStats = async (db: Db, routeIds: readonly number[]): Promise<Map<numb
   return new Map(routeIds.map((id) => [id, toRouteStats(byRoute.get(id) ?? [])]));
 };
 
-const toRouteResponse = (route: RouteRow, stats: RouteStats): RouteResponse => {
+// bands are the org's grade bands, which color the route by its grade.
+const toRouteResponse = (route: RouteRow, stats: RouteStats, bands: readonly GradeBandResponse[]): RouteResponse => {
   const photo =
     route.photoFile && route.photoWidth && route.photoHeight
       ? { version: route.photoFile, width: route.photoWidth, height: route.photoHeight }
       : null;
+  const grade = fromDbGrade(route.grade);
   return {
     id: toApiId(route.id),
     name: route.name,
-    grade: fromDbGrade(route.grade),
-    holdColor: route.holdColor ? toHoldColorResponse(route.holdColor) : null,
+    grade,
+    gradeBand: gradeBandFor(bands, grade),
     setter: toPerson(route.setter),
     setOn: toIsoDate(route.setOn),
     strippedAt: route.strippedAt?.toISOString() ?? null,
@@ -193,14 +198,12 @@ const requireSetByToday = (body: CreateRouteBody, today: string): void => {
 
 export const listRoutes = async (db: Db, actor: Actor, query: ListRoutesQuery): Promise<ListRoutesResponse> => {
   // An id that cannot exist matches no route.
-  const holdColorId = query.holdColorId === undefined ? undefined : (toDbId(query.holdColorId) ?? -1);
   const setterId = query.setterId === undefined ? undefined : (toDbId(query.setterId) ?? -1);
   const sort = query.sort ?? "newest";
   const routes = await db.route.findMany({
     where: {
       orgId: actor.orgId,
       strippedAt: query.stripped ? { not: null } : null,
-      ...(holdColorId === undefined ? {} : { holdColorId }),
       ...(setterId === undefined ? {} : { setterId }),
       ...(query.gradeFrom || query.gradeTo
         ? { grade: { in: gradesBetween(query.gradeFrom, query.gradeTo).map(toDbGrade) } }
@@ -214,7 +217,8 @@ export const listRoutes = async (db: Db, actor: Actor, query: ListRoutesQuery): 
   const mine =
     myStatus === undefined ? routes : routes.filter((route) => (bestStatus(route.logs) ?? "none") === myStatus);
   const stats = await routeStats(db, mine.map((route) => route.id));
-  const items = mine.map((route) => toRouteResponse(route, stats.get(route.id) ?? emptyStats()));
+  const { items: bands } = await listGradeBands(db, actor.orgId);
+  const items = mine.map((route) => toRouteResponse(route, stats.get(route.id) ?? emptyStats(), bands));
   return { items: sortByStats(items, sort) };
 };
 
@@ -227,39 +231,40 @@ export const getRoute = async (db: Db, actor: Actor, routeId: string): Promise<R
     throw routeNotFound();
   }
   const stats = (await routeStats(db, [route.id])).get(route.id) ?? emptyStats();
-  return { ...toRouteResponse(route, stats), holds: route.holds, logCounts: stats.logCounts };
+  const { items: bands } = await listGradeBands(db, actor.orgId);
+  return { ...toRouteResponse(route, stats, bands), holds: route.holds, logCounts: stats.logCounts };
 };
 
-// The team: they set routes.
-export const listRouteSetters = async (db: Db, orgId: number): Promise<ListRouteSettersResponse> => {
+// The team, who can set routes. With withRoutes, instead the users who set a
+// route on the wall or a stripped one: whoever the route cards name, even
+// someone who has since left the team.
+export const listRouteSetters = async (
+  db: Db,
+  orgId: number,
+  query: ListRouteSettersQuery = {},
+): Promise<ListRouteSettersResponse> => {
   const setters = await db.user.findMany({
-    where: { orgId, deletedAt: null, role: { in: [...STAFF_ROLES] } },
+    where:
+      query.withRoutes === undefined
+        ? { orgId, deletedAt: null, role: { in: [...STAFF_ROLES] } }
+        : { orgId, setRoutes: { some: { orgId, strippedAt: query.withRoutes === "stripped" ? { not: null } : null } } },
     select: personSelect,
     orderBy: [{ name: "asc" }, { surname: "asc" }, { id: "asc" }],
   });
   return { items: setters.map(toPerson) };
 };
 
-// The database ids of the route's hold color and setter, once each is
-// known to be in the org.
+// The database id of the route's setter, once it is known to be staff in the org.
 const resolveReferences = async (tx: Prisma.TransactionClient, orgId: number, body: CreateRouteBody) => {
   const setterId = requireDbId(body.setterId, "Setter not found");
-  const holdColorId = body.holdColorId === null ? null : requireDbId(body.holdColorId, "Hold color not found");
-
-  // One after another: a transaction runs one query at a time.
   const setter = await tx.user.findUnique({ where: { id: setterId, orgId, deletedAt: null }, select: { role: true } });
-  const holdColor =
-    holdColorId === null ? null : await tx.holdColor.findUnique({ where: { id: holdColorId, orgId }, select: { id: true } });
   if (!setter) {
     throw new AppError("NOT_FOUND", 404, "Setter not found");
   }
   if (!isStaffRole(setter.role)) {
     throw new AppError("VALIDATION_ERROR", 400, "The setter must be a trainer or an admin");
   }
-  if (holdColorId !== null && !holdColor) {
-    throw new AppError("NOT_FOUND", 404, "Hold color not found");
-  }
-  return { setterId, holdColorId };
+  return { setterId };
 };
 
 const toRouteData = (body: CreateRouteBody) => ({
@@ -276,7 +281,8 @@ const readRoute = async (db: Db, actor: Actor, id: number): Promise<RouteRespons
     throw routeNotFound();
   }
   const stats = await routeStats(db, [route.id]);
-  return toRouteResponse(route, stats.get(route.id) ?? emptyStats());
+  const { items: bands } = await listGradeBands(db, actor.orgId);
+  return toRouteResponse(route, stats.get(route.id) ?? emptyStats(), bands);
 };
 
 export const createRoute = async (db: Db, actor: Actor, body: CreateRouteBody, today: string): Promise<RouteResponse> => {

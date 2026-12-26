@@ -5,7 +5,7 @@ import {
   listEnrollmentRequestsResponse,
   listGroupsResponse,
   listGuardiansResponse,
-  listHoldColorsResponse,
+  listGradeBandsResponse,
   listMembersResponse,
   listRouteSettersResponse,
   listRoutesResponse,
@@ -29,7 +29,7 @@ import { systemActor, type Actor } from "../services/audit.js";
 import { isoDateIn, monthOf } from "../services/dates.js";
 import { createEnrollmentRequest } from "../services/enrollmentRequests.js";
 import { addGroupMember, createGroup } from "../services/groups.js";
-import { createHoldColor } from "../services/holdColors.js";
+import { createGradeBand } from "../services/gradeBands.js";
 import { createMember } from "../services/members.js";
 import { createRouteLog } from "../services/routeLogs.js";
 import { setRoutePhoto } from "../services/routePhotos.js";
@@ -54,7 +54,7 @@ type Club = {
   subscriptionId: string;
   requestId: string;
   requestChildId: string;
-  holdColorId: string;
+  gradeBandId: string;
   routeId: string;
   logId: string;
 };
@@ -93,12 +93,12 @@ const createClub = async (name: string, prefix: string): Promise<{ orgId: string
     parentEmail: `${prefix}-parent@example.com`,
     children: [{ name: "Tin", age: 8 }],
   });
-  // Both clubs name their color the same: hold color names are unique per org.
-  const holdColor = await createHoldColor(app.db, actor, { name: "Yellow", hex: "#ffd400" });
+  // Both clubs name their band the same: band names are unique per org.
+  const band = await createGradeBand(app.db, actor, { name: "Blue", hex: "#1e88e5", gradeFrom: "6a", gradeTo: "6b" });
   const route = await createRoute(
     app.db,
     actor,
-    { name: prefix, grade: "6b", holdColorId: holdColor.id, setterId: trainerId, setOn: today },
+    { name: prefix, grade: "6b", setterId: trainerId, setOn: today },
     today,
   );
   await setRoutePhoto(app.db, actor, config.UPLOAD_DIR, route.id, fakeJpeg(800, 600));
@@ -107,7 +107,7 @@ const createClub = async (name: string, prefix: string): Promise<{ orgId: string
     app.db,
     { orgId: actor.orgId, userId: Number(trainerId) },
     route.id,
-    { status: "sent", climbedOn: today },
+    { status: "redpoint", climbedOn: today },
     new Date(),
     config.GYM_TIME_ZONE,
   );
@@ -123,7 +123,7 @@ const createClub = async (name: string, prefix: string): Promise<{ orgId: string
       subscriptionId: subscription.id,
       requestId: request.id,
       requestChildId: request.children[0]?.id ?? "",
-      holdColorId: holdColor.id,
+      gradeBandId: band.id,
       routeId: route.id,
       logId: log.id,
     },
@@ -158,7 +158,7 @@ const expectNotFound = async (response: Awaited<ReturnType<typeof call>>) => {
 
 const groupBody = (ownerId: string) => ({ ownerId, days: ["monday"], from: "17:00", to: "18:00" });
 
-const routeBody = (club: Club) => ({ grade: "7a", holdColorId: club.holdColorId, setterId: club.trainerId, setOn: today });
+const routeBody = (club: Club) => ({ grade: "7a", setterId: club.trainerId, setOn: today });
 
 const uploadPhoto = (routeId: string) => {
   const { payload, headers } = multipartFile("photo", "photo.jpg", "image/jpeg", fakeJpeg(400, 300));
@@ -240,14 +240,15 @@ describe("lists hold only the org's own records", () => {
     expect(log.items).toEqual([]);
   });
 
-  it("hold colors, which may share a name with another org's", async () => {
-    const { items } = listHoldColorsResponse.parse((await call("GET", "/hold-colors")).json());
-    expect(items.map((color) => color.id)).toEqual([ours.holdColorId]);
+  it("grade bands, which may share a name with another org's", async () => {
+    const { items } = listGradeBandsResponse.parse((await call("GET", "/grade-bands")).json());
+    expect(items.map((band) => band.id)).toEqual([ours.gradeBandId]);
   });
 
   it("routes on the wall and stripped ones", async () => {
     const { items } = listRoutesResponse.parse((await call("GET", "/routes")).json());
     expect(items.map((route) => route.id)).toEqual([ours.routeId]);
+    expect(items[0]?.gradeBand?.id).toBe(ours.gradeBandId);
     await app.db.route.updateMany({ data: { strippedAt: new Date() } });
     const stripped = listRoutesResponse.parse((await call("GET", "/routes?stripped=true")).json());
     expect(stripped.items.map((route) => route.id)).toEqual([ours.routeId]);
@@ -324,11 +325,13 @@ describe("another org's records answer NOT_FOUND", () => {
     });
   });
 
-  it("a hold color", async () => {
-    await expectNotFound(await call("PUT", `/hold-colors/${theirs.holdColorId}`, { name: "Taken", hex: "#000000" }));
-    expect(await app.db.holdColor.findUnique({ where: { id: Number(theirs.holdColorId) } })).toMatchObject({
-      name: "Yellow",
-      hex: "#ffd400",
+  it("a grade band", async () => {
+    const band = { name: "Taken", hex: "#000000", gradeFrom: "7a", gradeTo: "7b" };
+    await expectNotFound(await call("PUT", `/grade-bands/${theirs.gradeBandId}`, band));
+    await expectNotFound(await call("DELETE", `/grade-bands/${theirs.gradeBandId}`));
+    expect(await app.db.gradeBand.findUnique({ where: { id: Number(theirs.gradeBandId) } })).toMatchObject({
+      name: "Blue",
+      hex: "#1e88e5",
     });
   });
 
@@ -355,6 +358,7 @@ describe("another org's records answer NOT_FOUND", () => {
     const url = `/routes/${theirs.routeId}/logs`;
     await expectNotFound(await call("GET", url));
     await expectNotFound(await call("POST", url, { status: "flash", climbedOn: today }));
+    await expectNotFound(await call("PUT", `${url}/${theirs.logId}`, { status: "redpoint", climbedOn: today }));
     await expectNotFound(await call("DELETE", `${url}/${theirs.logId}`));
     expect(await app.db.routeLog.count({ where: { routeId: Number(theirs.routeId) } })).toBe(1);
   });
@@ -401,12 +405,6 @@ describe("our records cannot be tied to another org's", () => {
     const child = `/enrollment-requests/${ours.requestId}/children/${ours.requestChildId}`;
     await expectNotFound(await call("PUT", `${child}/group`, { groupId: theirs.groupId }));
     await expectNotFound(await call("POST", `${child}/accept`, { surname: "Novak", groupId: theirs.groupId }));
-  });
-
-  it("a route to their hold color", async () => {
-    const body = { ...routeBody(ours), holdColorId: theirs.holdColorId };
-    await expectNotFound(await call("POST", "/routes", body));
-    await expectNotFound(await call("PUT", `/routes/${ours.routeId}`, body));
   });
 
   it("a route to their setter", async () => {

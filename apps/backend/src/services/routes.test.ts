@@ -6,9 +6,9 @@ import { fakeJpeg } from "../../test/jpeg.js";
 import { config } from "../config.js";
 import { prisma } from "../db/client.js";
 import type { Actor } from "./audit.js";
-import { createHoldColor } from "./holdColors.js";
+import { createGradeBand } from "./gradeBands.js";
 import { readRoutePhoto, setRoutePhoto } from "./routePhotos.js";
-import { createRouteLog, deleteRouteLog, listRouteLogs } from "./routeLogs.js";
+import { createRouteLog, deleteRouteLog, listRouteLogs, updateRouteLog } from "./routeLogs.js";
 import {
   createRoute,
   getRoute,
@@ -40,7 +40,6 @@ afterAll(async () => {
 const route = (overrides: Partial<Parameters<typeof createRoute>[2]> = {}) => ({
   name: null,
   grade: "6a+" as const,
-  holdColorId: null,
   setterId,
   setOn: "2026-12-10",
   ...overrides,
@@ -52,13 +51,13 @@ const NOW = new Date(`${TODAY}T12:00:00.000Z`);
 const hold = { role: "start" as const, cx: 0.5, cy: 0.8, rx: 0.03, ry: 0.02 };
 
 describe("createRoute", () => {
-  it("creates a route with its color and setter", async () => {
-    const color = await createHoldColor(prisma, actor, { name: "Yellow", hex: "#ffd400" });
-    const created = await createRoute(prisma, actor, route({ name: "Prvi korak", holdColorId: color.id }), TODAY);
+  it("creates a route with the band of its grade and its setter", async () => {
+    await createGradeBand(prisma, actor, { name: "Blue", hex: "#1e88e5", gradeFrom: "6a", gradeTo: "6b" });
+    const created = await createRoute(prisma, actor, route({ name: "Prvi korak" }), TODAY);
     expect(created).toMatchObject({
       name: "Prvi korak",
       grade: "6a+",
-      holdColor: { name: "Yellow", hex: "#ffd400" },
+      gradeBand: { name: "Blue", hex: "#1e88e5" },
       setter: { id: setterId },
       setOn: "2026-12-10",
       strippedAt: null,
@@ -76,10 +75,11 @@ describe("createRoute", () => {
     });
   });
 
-  it("does not find a hold color of another org", async () => {
+  it("has no band when only another org's band covers its grade", async () => {
     const otherOrg = await createOrg(prisma, "Other club");
-    const other = await createHoldColor(prisma, { orgId: Number(otherOrg), userId: null }, { name: "Yellow", hex: "#ffd400" });
-    await expect(createRoute(prisma, actor, route({ holdColorId: other.id }), TODAY)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const band = { name: "Blue", hex: "#1e88e5", gradeFrom: "6a", gradeTo: "6b" } as const;
+    await createGradeBand(prisma, { orgId: Number(otherOrg), userId: null }, band);
+    expect((await createRoute(prisma, actor, route(), TODAY)).gradeBand).toBeNull();
   });
 });
 
@@ -109,21 +109,21 @@ describe("listRoutes", () => {
   it("shows the member's own best status", async () => {
     const created = await createRoute(prisma, actor, route(), TODAY);
     await createRouteLog(prisma, actor, created.id, { status: "attempt", climbedOn: "2026-12-11" }, NOW, "UTC");
-    await createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn: "2026-12-12" }, NOW, "UTC");
+    await createRouteLog(prisma, actor, created.id, { status: "redpoint", climbedOn: "2026-12-12" }, NOW, "UTC");
     const other = await createLoginMember(prisma, orgId, "admin");
     const otherActor = { orgId: actor.orgId, userId: other.userId };
     await createRouteLog(prisma, otherActor, created.id, { status: "flash", climbedOn: "2026-12-12" }, NOW, "UTC");
 
-    expect((await listRoutes(prisma, actor, {})).items[0]?.myBestStatus).toBe("sent");
+    expect((await listRoutes(prisma, actor, {})).items[0]?.myBestStatus).toBe("redpoint");
   });
 
-  it("counts each member who sent the route once", async () => {
+  it("counts sends, not attempts", async () => {
     const created = await createRoute(prisma, actor, route(), TODAY);
-    await createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn: "2026-12-11" }, NOW, "UTC");
-    await createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn: "2026-12-12" }, NOW, "UTC");
+    await createRouteLog(prisma, actor, created.id, { status: "attempt", climbedOn: "2026-12-11" }, NOW, "UTC");
+    await createRouteLog(prisma, actor, created.id, { status: "redpoint", climbedOn: "2026-12-12" }, NOW, "UTC");
     const other = await createLoginMember(prisma, orgId, "admin");
     const otherActor = { orgId: actor.orgId, userId: other.userId };
-    await createRouteLog(prisma, otherActor, created.id, { status: "project", climbedOn: "2026-12-12" }, NOW, "UTC");
+    await createRouteLog(prisma, otherActor, created.id, { status: "attempt", climbedOn: "2026-12-12" }, NOW, "UTC");
 
     expect((await listRoutes(prisma, actor, {})).items[0]?.sendCount).toBe(1);
     expect((await getRoute(prisma, actor, created.id)).sendCount).toBe(1);
@@ -144,11 +144,11 @@ describe("listRoutes", () => {
     const other = await createLoginMember(prisma, orgId, "admin");
     const byOther = await createRoute(prisma, actor, route({ setterId: String(other.userId) }), TODAY);
     const sent = await createRoute(prisma, actor, route(), TODAY);
-    await createRouteLog(prisma, actor, sent.id, { status: "sent", climbedOn: "2026-12-11" }, NOW, "UTC");
+    await createRouteLog(prisma, actor, sent.id, { status: "redpoint", climbedOn: "2026-12-11" }, NOW, "UTC");
 
     const bySetter = await listRoutes(prisma, actor, { setterId: String(other.userId) });
     expect(bySetter.items.map((item) => item.id)).toEqual([byOther.id]);
-    expect((await listRoutes(prisma, actor, { myStatus: "sent" })).items.map((item) => item.id)).toEqual([sent.id]);
+    expect((await listRoutes(prisma, actor, { myStatus: "redpoint" })).items.map((item) => item.id)).toEqual([sent.id]);
     expect((await listRoutes(prisma, actor, { myStatus: "none" })).items.map((item) => item.id)).toEqual([byOther.id]);
   });
 
@@ -156,17 +156,17 @@ describe("listRoutes", () => {
     const created = await createRoute(prisma, actor, route(), TODAY);
     const other = await createLoginMember(prisma, orgId, "admin");
     const otherActor = { orgId: actor.orgId, userId: other.userId };
-    await createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn: "2026-12-11", grade: "7a", rating: 1 }, NOW, "UTC");
-    await createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn: "2026-12-12", grade: "6a", rating: 5 }, NOW, "UTC");
-    await createRouteLog(prisma, otherActor, created.id, { status: "flash", climbedOn: "2026-12-12", grade: "6b" }, NOW, "UTC");
-    await createRouteLog(prisma, otherActor, created.id, { status: "attempt", climbedOn: "2026-12-13", rating: 2 }, NOW, "UTC");
+    await createRouteLog(prisma, actor, created.id, { status: "attempt", climbedOn: "2026-12-11", rating: 1 }, NOW, "UTC");
+    await createRouteLog(prisma, actor, created.id, { status: "redpoint", climbedOn: "2026-12-12", grade: "6a", rating: 5 }, NOW, "UTC");
+    await createRouteLog(prisma, otherActor, created.id, { status: "attempt", climbedOn: "2026-12-11", rating: 2 }, NOW, "UTC");
+    await createRouteLog(prisma, otherActor, created.id, { status: "redpoint", climbedOn: "2026-12-12", grade: "6b" }, NOW, "UTC");
 
     expect(await getRoute(prisma, actor, created.id)).toMatchObject({
       communityGrade: "6a+",
       gradeVotes: 2,
       averageRating: 3.5,
       ratingCount: 2,
-      logCounts: { flash: 1, sent: 2, project: 0, attempt: 1 },
+      logCounts: { flash: 0, redpoint: 2 },
     });
   });
 
@@ -176,9 +176,9 @@ describe("listRoutes", () => {
     const oldest = await createRoute(prisma, actor, route({ setOn: "2026-12-01" }), TODAY);
     const middle = await createRoute(prisma, actor, route({ setOn: "2026-12-05" }), TODAY);
     const newest = await createRoute(prisma, actor, route({ setOn: "2026-12-10" }), TODAY);
-    await createRouteLog(prisma, actor, oldest.id, { status: "sent", climbedOn: "2026-12-11", rating: 2 }, NOW, "UTC");
-    await createRouteLog(prisma, otherActor, oldest.id, { status: "sent", climbedOn: "2026-12-11" }, NOW, "UTC");
-    await createRouteLog(prisma, actor, middle.id, { status: "sent", climbedOn: "2026-12-11", rating: 5 }, NOW, "UTC");
+    await createRouteLog(prisma, actor, oldest.id, { status: "redpoint", climbedOn: "2026-12-11", rating: 2 }, NOW, "UTC");
+    await createRouteLog(prisma, otherActor, oldest.id, { status: "redpoint", climbedOn: "2026-12-11" }, NOW, "UTC");
+    await createRouteLog(prisma, actor, middle.id, { status: "redpoint", climbedOn: "2026-12-11", rating: 5 }, NOW, "UTC");
 
     const popular = await listRoutes(prisma, actor, { sort: "popular" });
     expect(popular.items.map((item) => item.id)).toEqual([oldest.id, middle.id, newest.id]);
@@ -255,14 +255,67 @@ describe("route logs", () => {
       prisma,
       otherActor,
       created.id,
-      { status: "project", climbedOn: "2026-12-11" },
+      { status: "redpoint", climbedOn: "2026-12-11" },
       NOW,
       "UTC",
     );
 
     await expect(deleteRouteLog(prisma, actor, created.id, log.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await deleteRouteLog(prisma, otherActor, created.id, log.id);
-    expect((await listRouteLogs(prisma, actor.orgId, created.id)).items).toEqual([]);
+    expect((await listRouteLogs(prisma, actor, created.id)).items).toEqual([]);
+  });
+
+  it("shows everyone's sends but only the member's own attempts", async () => {
+    const created = await createRoute(prisma, actor, route(), TODAY);
+    const other = await createLoginMember(prisma, orgId, "admin");
+    const otherActor = { orgId: actor.orgId, userId: other.userId };
+    await createRouteLog(prisma, otherActor, created.id, { status: "attempt", climbedOn: "2026-12-11" }, NOW, "UTC");
+    await createRouteLog(prisma, otherActor, created.id, { status: "redpoint", climbedOn: "2026-12-12" }, NOW, "UTC");
+    await createRouteLog(prisma, actor, created.id, { status: "attempt", climbedOn: "2026-12-11" }, NOW, "UTC");
+
+    const { items } = await listRouteLogs(prisma, actor, created.id);
+    expect(items.map((log) => [log.user.id, log.status])).toEqual([
+      [String(other.userId), "redpoint"],
+      [setterId, "attempt"],
+    ]);
+  });
+
+  it("refuses a second log after a send, and edits the send instead", async () => {
+    const created = await createRoute(prisma, actor, route(), TODAY);
+    const send = await createRouteLog(prisma, actor, created.id, { status: "redpoint", climbedOn: "2026-12-11" }, NOW, "UTC");
+    for (const status of ["redpoint", "attempt"] as const) {
+      await expect(
+        createRouteLog(prisma, actor, created.id, { status, climbedOn: "2026-12-12" }, NOW, "UTC"),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+    }
+    const edited = await updateRouteLog(
+      prisma,
+      actor,
+      created.id,
+      send.id,
+      { status: "redpoint", climbedOn: "2026-12-12", grade: "6b", rating: 4 },
+      NOW,
+      "UTC",
+    );
+    expect(edited).toMatchObject({ id: send.id, climbedOn: "2026-12-12", grade: "6b", rating: 4 });
+  });
+
+  it("lets members edit only their own logs, and a flash only when it is their only log", async () => {
+    const created = await createRoute(prisma, actor, route(), TODAY);
+    const other = await createLoginMember(prisma, orgId, "admin");
+    const otherActor = { orgId: actor.orgId, userId: other.userId };
+    const attempt = await createRouteLog(prisma, actor, created.id, { status: "attempt", climbedOn: "2026-12-11" }, NOW, "UTC");
+    const send = await createRouteLog(prisma, actor, created.id, { status: "redpoint", climbedOn: "2026-12-12" }, NOW, "UTC");
+    const body = { status: "flash" as const, climbedOn: "2026-12-12" };
+
+    await expect(updateRouteLog(prisma, otherActor, created.id, send.id, body, NOW, "UTC")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(updateRouteLog(prisma, actor, created.id, send.id, body, NOW, "UTC")).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+    await deleteRouteLog(prisma, actor, created.id, attempt.id);
+    expect((await updateRouteLog(prisma, actor, created.id, send.id, body, NOW, "UTC")).status).toBe("flash");
   });
 
   it("allows a flash only as the member's first log", async () => {
@@ -279,7 +332,7 @@ describe("route logs", () => {
   ])("refuses a climb %s", async (_label, climbedOn) => {
     const created = await createRoute(prisma, actor, route(), TODAY);
     await expect(
-      createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn }, NOW, "UTC"),
+      createRouteLog(prisma, actor, created.id, { status: "redpoint", climbedOn }, NOW, "UTC"),
     ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
@@ -287,9 +340,9 @@ describe("route logs", () => {
     const created = await createRoute(prisma, actor, route(), TODAY);
     await stripRoute(prisma, actor, created.id, new Date("2026-12-15T10:00:00.000Z"));
     await expect(
-      createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn: "2026-12-16" }, NOW, "UTC"),
+      createRouteLog(prisma, actor, created.id, { status: "redpoint", climbedOn: "2026-12-16" }, NOW, "UTC"),
     ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
-    await createRouteLog(prisma, actor, created.id, { status: "sent", climbedOn: "2026-12-15" }, NOW, "UTC");
+    await createRouteLog(prisma, actor, created.id, { status: "redpoint", climbedOn: "2026-12-15" }, NOW, "UTC");
   });
 });
 
@@ -300,5 +353,16 @@ describe("listRouteSetters", () => {
     await createLoginMember(prisma, orgId, "admin");
     const { items } = await listRouteSetters(prisma, Number(orgId));
     expect(items.map((item) => item.surname).sort()).toEqual(["admin", "trainer"]);
+  });
+
+  it("lists only who set a route on the wall, or a stripped one", async () => {
+    const admin = await createLoginMember(prisma, orgId, "admin");
+    const stripped = await createRoute(prisma, actor, route({ setterId: String(admin.userId) }), TODAY);
+    await stripRoute(prisma, actor, stripped.id, NOW);
+    await createRoute(prisma, actor, route(), TODAY);
+    const surnames = async (withRoutes: "onWall" | "stripped") =>
+      (await listRouteSetters(prisma, Number(orgId), { withRoutes })).items.map((item) => item.surname);
+    expect(await surnames("onWall")).toEqual(["trainer"]);
+    expect(await surnames("stripped")).toEqual(["admin"]);
   });
 });

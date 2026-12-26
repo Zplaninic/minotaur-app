@@ -18,7 +18,7 @@ import type {
   EnrollmentFieldError,
   GroupAgeRangeKind,
   GroupFieldError,
-  HoldColorFieldError,
+  GradeBandFieldError,
   ImportField,
   ImportFileError,
   MemberFieldError,
@@ -118,7 +118,7 @@ export const teamFieldErrorKey = (code: TeamMemberFieldError): MessageKey => `te
 
 export const routeFieldErrorKey = (code: RouteFieldError): MessageKey => `routeForm.error.${code}` as const;
 
-export const holdColorFieldErrorKey = (code: HoldColorFieldError): MessageKey => `holdColorForm.error.${code}` as const;
+export const gradeBandFieldErrorKey = (code: GradeBandFieldError): MessageKey => `gradeBandForm.error.${code}` as const;
 
 export const holdRoleKey = (role: HoldRole): MessageKey => `holdRole.${role}` as const;
 

@@ -25,7 +25,7 @@ const krompir: RouteResponse = {
   id: "1",
   name: "Prvi korak",
   grade: "6b",
-  holdColor: { id: "4", name: "Yellow", hex: "#ffd400" },
+  gradeBand: { id: "4", name: "Yellow", hex: "#fdd835", gradeFrom: "6a", gradeTo: "6b" },
   setter: { id: "9", name: "Iva", surname: "Trainer" },
   setOn: "2026-12-17",
   strippedAt: null,
@@ -47,7 +47,7 @@ const spray: RouteResponse = {
   id: "2",
   name: null,
   grade: "7a",
-  holdColor: null,
+  gradeBand: null,
   setupProblems: ["noPhoto"],
   myBestStatus: null,
 };
@@ -58,17 +58,17 @@ beforeEach(() => {
     if (path === "/me") {
       return trainer;
     }
-    if (path === "/hold-colors") {
-      return { items: [krompir.holdColor] };
+    if (path === "/grade-bands") {
+      return { items: [krompir.gradeBand] };
     }
-    if (path === "/routes/setters") {
+    if (path === "/routes/setters" || path.startsWith("/routes/setters?")) {
       return { items: [krompir.setter] };
     }
     if (path === "/routes" && init?.method === "POST") {
       return { ...spray, id: "7" };
     }
     if (path === "/routes/2/logs" && init?.method === "POST") {
-      return { id: "11", user: krompir.setter, status: "sent", climbedOn: "2026-12-20", grade: null, rating: null, createdAt: "2026-12-20T10:00:00.000Z" };
+      return { id: "11", user: krompir.setter, status: "redpoint", climbedOn: "2026-12-20", grade: null, rating: null, createdAt: "2026-12-20T10:00:00.000Z" };
     }
     if (path.startsWith("/routes?") || path === "/routes") {
       return { items: path.includes("gradeFrom=7a") ? [spray] : [krompir, spray] };
@@ -131,23 +131,31 @@ describe("RoutesPage", () => {
     renderPage();
     const sprayTitle = t("routes.unnamed", { grade: "7a" });
     await screen.findByRole("link", { name: "Prvi korak" });
-    expect(screen.queryByRole("button", { name: t("routes.quick.sentLabel", { title: "Prvi korak" }) })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("routes.quick.redpointLabel", { title: "Prvi korak" }) })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: t("routes.quick.flashLabel", { title: sprayTitle }) })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: t("routes.quick.sentLabel", { title: sprayTitle }) }));
+    fireEvent.click(screen.getByRole("button", { name: t("routes.quick.redpointLabel", { title: sprayTitle }) }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith("/routes/2/logs", expect.anything(), expect.objectContaining({ method: "POST" })),
     );
     const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes/2/logs" && call?.method === "POST") ?? [];
-    expect(JSON.parse(String(init?.body))).toMatchObject({ status: "sent" });
+    expect(JSON.parse(String(init?.body))).toMatchObject({ status: "redpoint" });
   });
 
-  it("filters by hold color with a chip", async () => {
+  it("filters by a grade color's range with a chip, not counted as a panel filter", async () => {
     renderPage();
     await screen.findByRole("link", { name: "Prvi korak" });
-    const yellow = await screen.findByRole("button", { name: "Yellow" });
+    const yellow = await screen.findByRole("button", { name: t("routes.filter.band", { name: "Yellow", range: "6a–6b" }) });
     fireEvent.click(yellow);
-    await waitFor(() => expect(listCalls()).toContain("/routes?holdColorId=4"));
+    await waitFor(() => expect(listCalls()).toContain("/routes?gradeFrom=6a&gradeTo=6b"));
     expect(yellow).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: t("routes.filter.more") })).toBeInTheDocument();
+  });
+
+  it("offers only the setters of routes in the tab in view", async () => {
+    renderPage();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/routes/setters?withRoutes=onWall", expect.anything()));
+    fireEvent.click(screen.getByRole("button", { name: t("routes.stripped") }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/routes/setters?withRoutes=stripped", expect.anything()));
   });
 
   it("keeps the less used filters behind a button that counts them", async () => {
@@ -225,7 +233,7 @@ describe("RoutesPage", () => {
       ),
     );
     const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes" && call?.method === "POST") ?? [];
-    expect(JSON.parse(String(init?.body))).toMatchObject({ grade: "7a", setterId: "9", holdColorId: null });
+    expect(JSON.parse(String(init?.body))).toEqual({ name: null, grade: "7a", setterId: "9", setOn: expect.any(String) });
     expect(await screen.findByRole("link", { name: t("routeEdit.back") })).toBeInTheDocument();
     expect(screen.getByText(t("routeEdit.noPhoto"))).toBeInTheDocument();
   });

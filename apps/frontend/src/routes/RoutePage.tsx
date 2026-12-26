@@ -58,7 +58,7 @@ export const RoutePage = () => {
         <>
           <header className={styles.header}>
             <div className={styles.heading}>
-              <RouteTag grade={route.data.grade} holdColor={route.data.holdColor} size="lg" />
+              <RouteTag grade={route.data.grade} gradeBand={route.data.gradeBand} size="lg" />
               <div className={styles.titleBlock}>
                 <h1 className={styles.title}>{routeTitle(route.data, t)}</h1>
                 <p className={styles.meta}>

@@ -11,7 +11,7 @@ export type Subject =
   | "AuditEvent"
   | "EnrollmentRequest"
   | "Team"
-  | "HoldColor"
+  | "GradeBand"
   | "Route"
   | "RouteLog"
   | "RouteComment"
@@ -36,9 +36,9 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       can("manage", "all");
       break;
     case "trainer":
-      // Includes setting routes (hold colors, routes), logging one's own
+      // Includes setting routes, logging one's own
       // ascents and removing anyone's route comments; a user only ever
-      // deletes their own logs.
+      // edits or deletes their own logs.
       can("manage", "all");
       // Trainers see groups; only admins set them up.
       cannot(["create", "update", "delete"], "Group");
@@ -54,14 +54,17 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       cannot("manage", "Team");
       cannot("manage", "Climber");
       cannot("manage", "Org");
+      // Trainers see the grade colors; only admins set them up.
+      cannot(["create", "update", "delete"], "GradeBand");
       // Exported files take members' and guardians' data out of the app; admins only.
       cannot("export", "all");
       break;
     case "climber":
       // Browse the routes, see who climbed them, keep a log of one's own
-      // climbs, and comment.
-      can("read", ["Route", "HoldColor", "RouteLog", "RouteComment"]);
-      can(["create", "delete"], ["RouteLog", "RouteComment"]);
+      // climbs, and comment. The service lets users change only their own logs.
+      can("read", ["Route", "GradeBand", "RouteLog", "RouteComment"]);
+      can(["create", "update", "delete"], "RouteLog");
+      can(["create", "delete"], "RouteComment");
       break;
   }
 

@@ -1,15 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { useAbility } from "../api/auth";
-import { HoldColorsManager } from "../features/routes/HoldColorsManager";
+import { GradeBandsManager } from "../features/routes/GradeBandsManager";
 import { useMessages } from "../lib/messages";
 import styles from "./RouteSetupPage.module.css";
 
-// The hold colors routes are set in.
+// The grade bands that color the routes.
 export const RouteSetupPage = () => {
   const { t } = useMessages();
   const ability = useAbility();
 
-  if (!ability.can("update", "HoldColor")) {
+  if (!ability.can("update", "GradeBand")) {
     return <p role="alert">{t("auth.noAccess")}</p>;
   }
 
@@ -19,7 +19,7 @@ export const RouteSetupPage = () => {
         {t("route.back")}
       </Link>
       <h1 id="route-setup-title">{t("routeSetup.title")}</h1>
-      <HoldColorsManager />
+      <GradeBandsManager />
     </div>
   );
 };

@@ -46,7 +46,7 @@ beforeEach(() => {
     if (path === "/routes" || path.startsWith("/routes?")) {
       return { items: [] };
     }
-    if (path === "/hold-colors" || path === "/routes/setters") {
+    if (path === "/grade-bands" || path.startsWith("/routes/setters")) {
       return { items: [] };
     }
     throw new ApiError("NOT_FOUND", 404);

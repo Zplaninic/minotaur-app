@@ -5,6 +5,7 @@ import {
   createRouteLogBody,
   listRouteCommentsResponse,
   listRouteLogsResponse,
+  listRouteSettersQuery,
   listRouteSettersResponse,
   listRoutesQuery,
   listRoutesResponse,
@@ -19,6 +20,7 @@ import {
   routePhotoQuery,
   routeResponse,
   updateRouteBody,
+  updateRouteLogBody,
 } from "@repo/shared";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -28,7 +30,7 @@ import { isoDateIn } from "../services/dates.js";
 import { AppError } from "../errors.js";
 import { setRoutePhoto, readRoutePhoto } from "../services/routePhotos.js";
 import { createRouteComment, deleteRouteComment, listRouteComments } from "../services/routeComments.js";
-import { createRouteLog, deleteRouteLog, listRouteLogs } from "../services/routeLogs.js";
+import { createRouteLog, deleteRouteLog, listRouteLogs, updateRouteLog } from "../services/routeLogs.js";
 import {
   createRoute,
   getRoute,
@@ -92,9 +94,12 @@ export const routeRoutes: FastifyPluginAsync = async (app) => {
     "/setters",
     {
       onRequest: app.requireAbility("read", "Route"),
-      schema: { response: { 200: listRouteSettersResponse, ...guardedErrorResponses() } },
+      schema: {
+        querystring: listRouteSettersQuery,
+        response: { 200: listRouteSettersResponse, ...guardedErrorResponses(400) },
+      },
     },
-    async (request) => listRouteSetters(app.db, orgIdOf(request)),
+    async (request) => listRouteSetters(app.db, orgIdOf(request), request.query),
   );
 
   routes.post(
@@ -200,7 +205,7 @@ export const routeRoutes: FastifyPluginAsync = async (app) => {
       onRequest: app.requireAbility("read", "RouteLog"),
       schema: { params: routeParams, response: { 200: listRouteLogsResponse, ...guardedErrorResponses(404) } },
     },
-    async (request) => listRouteLogs(app.db, orgIdOf(request), request.params.id),
+    async (request) => listRouteLogs(app.db, actorOf(request), request.params.id),
   );
 
   routes.post(
@@ -210,11 +215,33 @@ export const routeRoutes: FastifyPluginAsync = async (app) => {
       schema: {
         params: routeParams,
         body: createRouteLogBody,
-        response: { 201: routeLogResponse, ...guardedErrorResponses(400, 404) },
+        response: { 201: routeLogResponse, ...guardedErrorResponses(400, 404, 409) },
       },
     },
     async (request, reply) =>
       reply.status(201).send(await createRouteLog(app.db, actorOf(request), request.params.id, request.body, new Date(), config.GYM_TIME_ZONE)),
+  );
+
+  routes.put(
+    "/:id/logs/:logId",
+    {
+      onRequest: app.requireAbility("update", "RouteLog"),
+      schema: {
+        params: routeLogParams,
+        body: updateRouteLogBody,
+        response: { 200: routeLogResponse, ...guardedErrorResponses(400, 404, 409) },
+      },
+    },
+    async (request) =>
+      updateRouteLog(
+        app.db,
+        actorOf(request),
+        request.params.id,
+        request.params.logId,
+        request.body,
+        new Date(),
+        config.GYM_TIME_ZONE,
+      ),
   );
 
   routes.delete(
