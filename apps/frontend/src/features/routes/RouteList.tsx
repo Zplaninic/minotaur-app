@@ -24,6 +24,11 @@ const toQuery = (search: RouteListSearch, today: string): ListRoutesQuery => ({
   ...(search.sort ? { sort: search.sort } : {}),
 });
 
+const hasFilters = (search: RouteListSearch): boolean =>
+  [search.gradeFrom, search.gradeTo, search.setterId, search.myStatus, search.newOnly, search.hideSent].some(
+    (value) => value !== undefined,
+  );
+
 export const RouteList = ({ search }: { search: RouteListSearch }) => {
   const { errorMessage, t } = useMessages();
   const today = useToday();
@@ -49,6 +54,13 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
   }
 
   const shown = search.hideSent ? routes.data.items.filter((route) => !isRouteSent(route)) : routes.data.items;
+  if (shown.length === 0 && !hasFilters(search)) {
+    return (
+      <div className={styles.state}>
+        <p>{t(search.stripped ? "routes.noneStripped" : "routes.noneOnWall")}</p>
+      </div>
+    );
+  }
   if (shown.length === 0) {
     return (
       <div className={styles.state}>

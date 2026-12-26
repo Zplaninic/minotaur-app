@@ -798,6 +798,8 @@ export const en = {
   "routes.sendCount": "Sent by {count}",
   "routes.loading": "Loading routes…",
   "routes.empty": "No routes match these filters.",
+  "routes.noneOnWall": "There are no routes on the wall.",
+  "routes.noneStripped": "No routes have been stripped yet.",
   "routes.clearAll": "Clear all filters",
   "routes.noPhoto": "No photo yet",
   "routes.meta": "{setter}, {date}",

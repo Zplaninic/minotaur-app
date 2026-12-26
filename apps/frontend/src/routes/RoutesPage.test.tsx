@@ -127,6 +127,20 @@ describe("RoutesPage", () => {
     );
   });
 
+  it("blames the filters for an empty list only when some are set", async () => {
+    const answer = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (path, schema, init) =>
+      path.startsWith("/routes?") || path === "/routes" ? { items: [] } : answer?.(path, schema, init),
+    );
+    renderPage();
+    expect(await screen.findByText(t("routes.noneOnWall"))).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: t("routes.clearAll") })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: t("routes.filter.hideSentShort") }));
+    expect(await screen.findByText(t("routes.empty"))).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: t("routes.clearAll") })).toBeInTheDocument();
+  });
+
   it("logs a send or a flash from the card, only on routes not yet sent", async () => {
     renderPage();
     const sprayTitle = t("routes.unnamed", { grade: "7a" });

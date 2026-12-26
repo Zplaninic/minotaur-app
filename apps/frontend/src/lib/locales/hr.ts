@@ -802,6 +802,8 @@ export const hr: Record<keyof typeof en, string> = {
   "routes.sendCount": "Popeli: {count}",
   "routes.loading": "Učitavanje smjerova…",
   "routes.empty": "Nijedan smjer ne odgovara ovim filtrima.",
+  "routes.noneOnWall": "Na stijeni trenutačno nema smjerova.",
+  "routes.noneStripped": "Još nema skinutih smjerova.",
   "routes.clearAll": "Očisti sve filtere",
   "routes.noPhoto": "Još nema fotografije",
   "routes.meta": "{setter}, {date}",
