@@ -68,7 +68,7 @@ const uploadPhoto = (routeId: string, content: Buffer, contentType = "image/jpeg
 
 const red = { name: "Red", hex: "#E53935", gradeFrom: "3", gradeTo: "4+" };
 const blue = { name: "Blue", hex: "#1e88e5", gradeFrom: "6a", gradeTo: "6b" };
-const addBand = (payload: object, headers = trainer) =>
+const addBand = (payload: object, headers = admin) =>
   app.inject({ method: "POST", url: "/grade-bands", payload, headers });
 
 describe("grade bands", () => {
@@ -77,7 +77,7 @@ describe("grade bands", () => {
     const response = await addBand(red);
     expect(response.statusCode).toBe(201);
     expect(gradeBandResponse.parse(response.json())).toMatchObject({ name: "Red", hex: "#e53935", gradeFrom: "3", gradeTo: "4+" });
-    const list = await app.inject({ method: "GET", url: "/grade-bands", headers: trainer });
+    const list = await app.inject({ method: "GET", url: "/grade-bands", headers: admin });
     expect(listGradeBandsResponse.parse(list.json()).items.map((band) => band.name)).toEqual(["Red", "Blue"]);
   });
 
@@ -102,20 +102,25 @@ describe("grade bands", () => {
       method: "PUT",
       url: `/grade-bands/${id}`,
       payload: { ...blue, gradeTo: "6b+" },
-      headers: trainer,
+      headers: admin,
     });
     expect(gradeBandResponse.parse(edited.json()).gradeTo).toBe("6b+");
-    expect((await app.inject({ method: "DELETE", url: `/grade-bands/${id}`, headers: trainer })).statusCode).toBe(204);
-    expectError(await app.inject({ method: "DELETE", url: `/grade-bands/${id}`, headers: trainer }), 404, "NOT_FOUND");
+    expect((await app.inject({ method: "DELETE", url: `/grade-bands/${id}`, headers: admin })).statusCode).toBe(204);
+    expectError(await app.inject({ method: "DELETE", url: `/grade-bands/${id}`, headers: admin }), 404, "NOT_FOUND");
   });
 
   it("colors routes by the band their grade falls in", async () => {
     await addBand(blue);
     const inBand = await createRoute();
-    await app.inject({ method: "POST", url: "/routes", payload: { ...routeBody(), grade: "5a" }, headers: trainer });
-    const { items } = listRoutesResponse.parse((await app.inject({ method: "GET", url: "/routes", headers: trainer })).json());
+    await app.inject({ method: "POST", url: "/routes", payload: { ...routeBody(), grade: "5a" }, headers: admin });
+    const { items } = listRoutesResponse.parse((await app.inject({ method: "GET", url: "/routes", headers: admin })).json());
     expect(items.find((route) => route.id === inBand)?.gradeBand?.name).toBe("Blue");
     expect(items.find((route) => route.grade === "5a")?.gradeBand).toBeNull();
+  });
+
+  it("lets a trainer see the bands but not change them", async () => {
+    expect((await app.inject({ method: "GET", url: "/grade-bands", headers: trainer })).statusCode).toBe(200);
+    expectError(await addBand(red, trainer), 403, "FORBIDDEN");
   });
 
   it("answers UNAUTHORIZED without a session", async () => {

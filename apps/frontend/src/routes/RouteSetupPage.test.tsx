@@ -12,22 +12,25 @@ vi.mock("../api/client", () => ({ api: { fetch: vi.fn() } }));
 
 const fetchMock = vi.mocked(api.fetch);
 
-const trainer: MeResponse = {
+const admin: MeResponse = {
   userId: "9",
   name: "Iva",
-  surname: "Trainer",
+  surname: "Admin",
   email: "iva@example.com",
-  role: "trainer",
+  role: "admin",
   org: { id: "1", name: "SPK Minotaur" },
 };
 
 const blue: GradeBandResponse = { id: "3", name: "Blue", hex: "#1e88e5", gradeFrom: "6a", gradeTo: "6b" };
 
+let me: MeResponse = admin;
+
 beforeEach(() => {
+  me = admin;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (path, _schema, init) => {
     if (path === "/me") {
-      return trainer;
+      return me;
     }
     if (path === "/grade-bands" && init?.method === "POST") {
       const body = JSON.parse(String(init.body)) as { gradeFrom: string };
@@ -82,6 +85,12 @@ describe("RouteSetupPage", () => {
     fillForm({ name: "Yellow", gradeFrom: "6c", gradeTo: "6b+" });
     expect(await screen.findByText(t("gradeBandForm.error.gradeTo"))).toBeInTheDocument();
     expect(postedBands()).toHaveLength(0);
+  });
+
+  it("tells a trainer only admins set up grade colors", async () => {
+    me = { ...admin, role: "trainer" };
+    renderPage();
+    expect(await screen.findByText(t("auth.noAccess"))).toBeInTheDocument();
   });
 
   it("explains a range that overlaps another color", async () => {
