@@ -392,6 +392,29 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
       {t("holdEditor.done")}
     </Button>
   );
+  const zoomControls = (
+    <fieldset className={styles.zoom} aria-label={t("holdEditor.zoom")}>
+      <Button
+        variant="secondary"
+        className={styles.zoomButton}
+        disabled={zoom <= MIN_ZOOM}
+        aria-label={t("holdEditor.zoomOut")}
+        onClick={() => zoomPhoto(1 / ZOOM_STEP)}
+      >
+        −
+      </Button>
+      <output>{formatPercent(zoom)}</output>
+      <Button
+        variant="secondary"
+        className={styles.zoomButton}
+        disabled={zoom >= MAX_ZOOM}
+        aria-label={t("holdEditor.zoomIn")}
+        onClick={() => zoomPhoto(ZOOM_STEP)}
+      >
+        +
+      </Button>
+    </fieldset>
+  );
   const saveError =
     status === "error" ? (
       <div role="alert" className={styles.error}>
@@ -401,12 +424,13 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
         </Button>
       </div>
     ) : null;
-  // Always shown, so the photo does not move when a hold is chosen. On a phone
-  // it sits over the photo's lower edge, and its buttons wait for a chosen hold.
+  // Always shown, so the photo does not move when a hold is chosen; its buttons
+  // wait for a chosen hold. On a phone it shares one bar with size, undo and
+  // Done.
   const holdControls = (
     <fieldset className={styles.roles} disabled={!selectedHold}>
       <legend>
-        {selectedHold ? t("holdEditor.role") : full ? t("holdEditor.full") : t("holdEditor.noneSelected")}
+        {selectedHold ? t("holdEditor.role") : full ? t("holdEditor.full") : t(narrow ? "holdEditor.noneSelectedShort" : "holdEditor.noneSelected")}
       </legend>
       {holdRole.options.map((role) => (
         <Button
@@ -418,15 +442,19 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
           {t(holdRoleKey(role))}
         </Button>
       ))}
-      <Button variant="secondary" onClick={() => scale(1 / SCALE_STEP)}>
-        {t("holdEditor.smaller")}
-      </Button>
-      <Button variant="secondary" onClick={() => scale(SCALE_STEP)}>
-        {t("holdEditor.bigger")}
-      </Button>
-      <Button variant="secondary" onClick={() => selected !== null && remove(selected)}>
-        {t("holdEditor.remove")}
-      </Button>
+      {narrow ? null : (
+        <>
+          <Button variant="secondary" onClick={() => scale(1 / SCALE_STEP)}>
+            {t("holdEditor.smaller")}
+          </Button>
+          <Button variant="secondary" onClick={() => scale(SCALE_STEP)}>
+            {t("holdEditor.bigger")}
+          </Button>
+          <Button variant="secondary" onClick={() => selected !== null && remove(selected)}>
+            {t("holdEditor.remove")}
+          </Button>
+        </>
+      )}
     </fieldset>
   );
 
@@ -445,30 +473,7 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
           {saveError}
         </div>
       )}
-      <div className={styles.photoActions}>
-        {narrow ? undoButton : null}
-        <fieldset className={styles.zoom} aria-label={t("holdEditor.zoom")}>
-          <Button
-            variant="secondary"
-            className={styles.zoomButton}
-            disabled={zoom <= MIN_ZOOM}
-            aria-label={t("holdEditor.zoomOut")}
-            onClick={() => zoomPhoto(1 / ZOOM_STEP)}
-          >
-            −
-          </Button>
-          <output>{formatPercent(zoom)}</output>
-          <Button
-            variant="secondary"
-            className={styles.zoomButton}
-            disabled={zoom >= MAX_ZOOM}
-            aria-label={t("holdEditor.zoomIn")}
-            onClick={() => zoomPhoto(ZOOM_STEP)}
-          >
-            +
-          </Button>
-        </fieldset>
-      </div>
+      <div className={styles.photoActions}>{zoomControls}</div>
 
       <div ref={frameRef} className={styles.frame} data-zoomed={zoom > MIN_ZOOM}>
         <RoutePhoto
@@ -539,11 +544,41 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
         <>
           <div className={styles.toolbar}>
             {holdControls}
+            <div className={styles.sizeRow}>
+              <Button
+                variant="secondary"
+                className={styles.iconButton}
+                disabled={!selectedHold}
+                aria-label={t("holdEditor.smaller")}
+                onClick={() => scale(1 / SCALE_STEP)}
+              >
+                −
+              </Button>
+              <Button
+                variant="secondary"
+                className={styles.iconButton}
+                disabled={!selectedHold}
+                aria-label={t("holdEditor.bigger")}
+                onClick={() => scale(SCALE_STEP)}
+              >
+                +
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={!selectedHold}
+                onClick={() => selected !== null && remove(selected)}
+              >
+                {t("holdEditor.remove")}
+              </Button>
+            </div>
+            <div className={styles.finishRow}>
+              {undoButton}
+              {doneButton}
+            </div>
             {saveStatus}
             {saveError}
           </div>
           {setupProblems}
-          {doneButton}
         </>
       ) : null}
     </div>

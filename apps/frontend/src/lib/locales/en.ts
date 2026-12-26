@@ -890,6 +890,7 @@ export const en = {
   "holdEditor.remove": "Remove",
   "holdEditor.full": "The route has the most holds it can have.",
   "holdEditor.noneSelected": "Choose a hold to change its role or size.",
+  "holdEditor.noneSelectedShort": "Choose a hold first.",
   "holdEditor.saving": "Saving…",
   "holdEditor.saved": "Saved.",
   "holdEditor.saveFailed": "Couldn't save the holds: {reason}",

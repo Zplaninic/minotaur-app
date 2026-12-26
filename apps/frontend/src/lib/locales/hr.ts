@@ -894,6 +894,7 @@ export const hr: Record<keyof typeof en, string> = {
   "holdEditor.remove": "Ukloni",
   "holdEditor.full": "Smjer ima najviše hvatišta koliko može imati.",
   "holdEditor.noneSelected": "Odaberite hvatište da mu promijenite ulogu ili veličinu.",
+  "holdEditor.noneSelectedShort": "Prvo odaberite hvatište.",
   "holdEditor.saving": "Spremanje…",
   "holdEditor.saved": "Spremljeno.",
   "holdEditor.saveFailed": "Hvatišta nisu spremljena: {reason}",
