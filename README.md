@@ -154,8 +154,7 @@ Docker running.
 
 ## Security
 
-What protects the app, and what to check before it goes live:
-[docs/security.md](docs/security.md).
+How to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## License
 
