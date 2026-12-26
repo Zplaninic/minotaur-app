@@ -70,15 +70,28 @@ const toMemberResponse = (member: MemberRow): MemberResponse => ({
   createdAt: member.createdAt.toISOString(),
 });
 
-// Every word of the search must match the name, surname or email.
-const searchWhere = (search: string | undefined): Prisma.MemberWhereInput[] =>
-  (search ?? "")
-    .split(/\s+/)
-    .filter((word) => word !== "")
-    .map((word) => {
-      const filter = { contains: word, mode: "insensitive" } as const;
-      return { OR: [{ name: filter }, { surname: filter }, { email: filter }] };
-    });
+// Lower case without accents, so "cosic" finds "Ćosić". đ is a letter of its
+// own in Unicode, not d with an accent.
+const foldText = (text: string): string =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("đ", "d");
+
+// Every word of the search must match the name, surname or email. Matched here
+// because Prisma cannot ignore accents; a club has few enough members.
+const searchWhere = async (db: Db, orgId: number, search: string | undefined): Promise<Prisma.MemberWhereInput> => {
+  const words = foldText(search ?? "").split(/\s+/).filter((word) => word !== "");
+  if (words.length === 0) {
+    return {};
+  }
+  const members = await db.member.findMany({
+    where: { orgId, deletedAt: null },
+    select: { id: true, name: true, surname: true, email: true },
+  });
+  const matches = members.filter((member) => {
+    const fields = [member.name, member.surname, member.email ?? ""].map(foldText);
+    return words.every((word) => fields.some((field) => field.includes(word)));
+  });
+  return { id: { in: matches.map((member) => member.id) } };
+};
 
 // With unpaid, only members who had a subscription in a month before the
 // current one and did not pay for it. today is YYYY-MM-DD at the gym.
@@ -92,7 +105,7 @@ export const listMembers = async (
   const where: Prisma.MemberWhereInput = {
     orgId,
     deletedAt: null,
-    AND: searchWhere(query.search),
+    ...(await searchWhere(db, orgId, query.search)),
     ...(query.unpaid
       ? {
           months: {

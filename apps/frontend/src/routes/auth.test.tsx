@@ -68,6 +68,14 @@ const fillAndSubmit = (password: string) => {
   fireEvent.click(screen.getByRole("button", { name: t("login.submit") }));
 };
 
+describe("unknown address", () => {
+  it("says the page does not exist and links to the start page", async () => {
+    renderAt("/does-not-exist");
+    expect(await screen.findByRole("heading", { name: t("notFound.title") })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: t("notFound.home") })).toHaveAttribute("href", "/");
+  });
+});
+
 describe("login", () => {
   it("sends a logged-out visitor to the login page, then back to where they wanted to go", async () => {
     const router = renderAt("/members");

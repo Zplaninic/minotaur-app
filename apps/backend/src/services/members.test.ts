@@ -137,6 +137,19 @@ describe("listMembers", () => {
     expect(await names("nobody")).toEqual([]);
     expect(await names("  ")).toEqual(["Ana", "Ivo", "Luka"]);
   });
+
+  it("ignores accents in the search and in the names", async () => {
+    await createMember(prisma, actor, adult({ name: "Dora", surname: "Ćosić" }), today);
+    await createMember(prisma, actor, adult({ name: "Đuro", surname: "Šimić" }), today);
+    await createMember(prisma, actor, adult({ name: "Iva", surname: "Cosic" }), today);
+
+    const names = async (search: string) =>
+      (await listMembers(prisma, actor.orgId, { page: 1, pageSize: 20, search }, today)).items.map((member) => member.name);
+
+    expect(await names("cosic")).toEqual(["Dora", "Iva"]);
+    expect(await names("ĆOSIĆ")).toEqual(["Dora", "Iva"]);
+    expect(await names("duro simic")).toEqual(["Đuro"]);
+  });
 });
 
 describe("updateMember", () => {

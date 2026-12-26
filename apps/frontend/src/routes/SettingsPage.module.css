@@ -1,5 +1,7 @@
 .page {
   display: grid;
+  /* May shrink below its content, so a phone page never scrolls sideways. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
 }
 
