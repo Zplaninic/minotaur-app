@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateGradeBandDraft } from "./gradeBandDraft.js";
 import { emptyRouteDraft, validateRouteDraft } from "./routeDraft.js";
-import { myRouteVote, newRoutesFrom, routePhotoPath } from "./routes.js";
+import { mySend, myRouteVote, newRoutesFrom, routePhotoPath } from "./routes.js";
 
 describe("validateRouteDraft", () => {
   it("builds the request body from a filled draft", () => {
@@ -57,7 +57,7 @@ describe("myRouteVote", () => {
   const log = (id: string, userId: string, grade: "6a" | "6b" | null, rating: number | null) => ({
     id,
     user: { id: userId, name: "Ana", surname: "Horvat" },
-    status: "sent" as const,
+    status: "redpoint" as const,
     climbedOn: "2026-12-20",
     grade,
     rating,
@@ -71,5 +71,23 @@ describe("myRouteVote", () => {
 
   it("is empty without logs of the user", () => {
     expect(myRouteVote([log("1", "1", "6b", 4)], "2")).toEqual({ grade: null, rating: null });
+  });
+});
+
+describe("mySend", () => {
+  const log = (id: string, userId: string, status: "flash" | "redpoint" | "attempt") => ({
+    id,
+    user: { id: userId, name: "Ana", surname: "Horvat" },
+    status,
+    climbedOn: "2026-12-20",
+    grade: null,
+    rating: null,
+    createdAt: "2026-12-20T10:00:00.000Z",
+  });
+
+  it("finds the user's send, not their attempts or someone else's send", () => {
+    const logs = [log("3", "1", "redpoint"), log("2", "2", "attempt"), log("1", "2", "flash")];
+    expect(mySend(logs, "2")?.id).toBe("1");
+    expect(mySend([log("2", "2", "attempt")], "2")).toBeNull();
   });
 });

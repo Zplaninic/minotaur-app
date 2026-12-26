@@ -80,12 +80,13 @@ export const routePersonResponse = z.object({
 });
 export type RoutePersonResponse = z.infer<typeof routePersonResponse>;
 
-// Mirrored by the Postgres enum ascent_status. From best to worst.
-export const ascentStatus = z.enum(["flash", "sent", "project", "attempt"]);
+// Mirrored by the Postgres enum ascent_status. From best to worst. Flash and
+// redpoint are sends, which everyone sees; attempts are private to the climber.
+export const ascentStatus = z.enum(["flash", "redpoint", "attempt"]);
 export type AscentStatus = z.infer<typeof ascentStatus>;
 
 // Whether a status means the route was climbed to the top without falling.
-export const isSend = (status: AscentStatus): boolean => status === "flash" || status === "sent";
+export const isSend = (status: AscentStatus): boolean => status === "flash" || status === "redpoint";
 
 // A flash is a send on the first try, so only a member's first log on a route
 // can be one. myBestStatus is null exactly when the member has no log yet.
@@ -113,7 +114,7 @@ export const routeResponse = z.object({
   strippedAt: z.iso.datetime().nullable(),
   photo: routePhotoResponse.nullable(),
   holdCount: z.number().int().min(0),
-  // How many members flashed or sent the route.
+  // How many members flashed or redpointed the route.
   sendCount: z.number().int().min(0),
   // Empty for a complete route. Only noPhoto while the route has no photo.
   setupProblems: z.array(routeSetupProblem),
@@ -130,12 +131,10 @@ export const routeResponse = z.object({
 });
 export type RouteResponse = z.infer<typeof routeResponse>;
 
-// How many logs of each status the route has, from everyone.
+// How many flashes and redpoints the route has: one per climber at most.
 export const routeLogCounts = z.object({
   flash: z.number().int().min(0),
-  sent: z.number().int().min(0),
-  project: z.number().int().min(0),
-  attempt: z.number().int().min(0),
+  redpoint: z.number().int().min(0),
 });
 export type RouteLogCounts = z.infer<typeof routeLogCounts>;
 
@@ -207,6 +206,10 @@ export const createRouteLogBody = z
     message: "Only a flash or a send can give a grade",
   });
 export type CreateRouteLogBody = z.infer<typeof createRouteLogBody>;
+
+// Replaces the whole log, with the same rules as logging it.
+export const updateRouteLogBody = createRouteLogBody;
+export type UpdateRouteLogBody = z.infer<typeof updateRouteLogBody>;
 
 export const routeLogResponse = z.object({
   id,

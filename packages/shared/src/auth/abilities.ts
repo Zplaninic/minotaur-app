@@ -38,7 +38,7 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
     case "trainer":
       // Includes setting routes, logging one's own
       // ascents and removing anyone's route comments; a user only ever
-      // deletes their own logs.
+      // edits or deletes their own logs.
       can("manage", "all");
       // Trainers see groups; only admins set them up.
       cannot(["create", "update", "delete"], "Group");
@@ -61,9 +61,10 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       break;
     case "climber":
       // Browse the routes, see who climbed them, keep a log of one's own
-      // climbs, and comment.
+      // climbs, and comment. The service lets users change only their own logs.
       can("read", ["Route", "GradeBand", "RouteLog", "RouteComment"]);
-      can(["create", "delete"], ["RouteLog", "RouteComment"]);
+      can(["create", "update", "delete"], "RouteLog");
+      can(["create", "delete"], "RouteComment");
       break;
   }
 

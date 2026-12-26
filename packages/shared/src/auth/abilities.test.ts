@@ -137,7 +137,7 @@ describe("defineAbilityFor", () => {
     const ability = defineAbilityFor({ userId: "1", role: "climber" });
     expect(ability.can("read", "Route")).toBe(true);
     expect(ability.can("read", "GradeBand")).toBe(true);
-    for (const action of ["read", "create", "delete"] as const) {
+    for (const action of ["read", "create", "update", "delete"] as const) {
       expect(ability.can(action, "RouteLog")).toBe(true);
     }
   });

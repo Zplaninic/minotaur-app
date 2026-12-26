@@ -20,6 +20,7 @@ import {
   type RouteLogResponse,
   type RouteResponse,
   type UpdateRouteBody,
+  type UpdateRouteLogBody,
 } from "../types/route.js";
 import type { ApiClient } from "./apiClient.js";
 
@@ -112,6 +113,14 @@ export const routePhotoPath = (routeId: string, version: string): string =>
 export const createRouteLog = (api: ApiClient, routeId: string, body: CreateRouteLogBody): Promise<RouteLogResponse> =>
   api.fetch(`${routePath(routeId)}/logs`, routeLogResponse, sendJson("POST", body));
 
+export const updateRouteLog = (
+  api: ApiClient,
+  routeId: string,
+  logId: string,
+  body: UpdateRouteLogBody,
+): Promise<RouteLogResponse> =>
+  api.fetch(`${routePath(routeId)}/logs/${encodeURIComponent(logId)}`, routeLogResponse, sendJson("PUT", body));
+
 // The server answers 204 with no body.
 export const deleteRouteLog = (api: ApiClient, routeId: string, logId: string): Promise<undefined> =>
   api.fetch(`${routePath(routeId)}/logs/${encodeURIComponent(logId)}`, z.undefined(), { method: "DELETE" });
@@ -147,6 +156,11 @@ export const myRouteVote = (
     rating: mine.find((log) => log.rating !== null)?.rating ?? null,
   };
 };
+
+// The user's flash or redpoint of a route, which they edit instead of logging
+// the route again; null before they send it.
+export const mySend = (logs: readonly RouteLogResponse[], userId: string): RouteLogResponse | null =>
+  logs.find((log) => log.user.id === userId && isSend(log.status)) ?? null;
 
 // The day a week before `today`, both YYYY-MM-DD: routes set from then on are new.
 export const newRoutesFrom = (today: string): string => {

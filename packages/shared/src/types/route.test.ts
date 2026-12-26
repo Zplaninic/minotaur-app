@@ -144,11 +144,11 @@ describe("communityGrade", () => {
 
 describe("createRouteLogBody", () => {
   it("accepts a grade and a rating on a send", () => {
-    expect(createRouteLogBody.safeParse({ status: "sent", climbedOn: "2026-12-01", grade: "6a", rating: 4 }).success).toBe(true);
+    expect(createRouteLogBody.safeParse({ status: "redpoint", climbedOn: "2026-12-01", grade: "6a", rating: 4 }).success).toBe(true);
   });
 
   it("accepts a rating without a send", () => {
-    expect(createRouteLogBody.safeParse({ status: "project", climbedOn: "2026-12-01", rating: 2 }).success).toBe(true);
+    expect(createRouteLogBody.safeParse({ status: "attempt", climbedOn: "2026-12-01", rating: 2 }).success).toBe(true);
   });
 
   it("rejects a grade without a send", () => {
@@ -157,7 +157,7 @@ describe("createRouteLogBody", () => {
   });
 
   it("rejects a rating outside 1 to 5", () => {
-    expect(createRouteLogBody.safeParse({ status: "sent", climbedOn: "2026-12-01", rating: 6 }).success).toBe(false);
-    expect(createRouteLogBody.safeParse({ status: "sent", climbedOn: "2026-12-01", rating: 2.5 }).success).toBe(false);
+    expect(createRouteLogBody.safeParse({ status: "redpoint", climbedOn: "2026-12-01", rating: 6 }).success).toBe(false);
+    expect(createRouteLogBody.safeParse({ status: "redpoint", climbedOn: "2026-12-01", rating: 2.5 }).success).toBe(false);
   });
 });
