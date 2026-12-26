@@ -85,7 +85,7 @@ beforeEach(() => {
 const renderPage = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RouterProvider router={createAppRouter(createMemoryHistory({ initialEntries: ["/activity"] }))} />
+      <RouterProvider router={createAppRouter(createMemoryHistory({ initialEntries: ["/settings/activity"] }))} />
     </QueryClientProvider>,
   );
 
@@ -164,7 +164,7 @@ describe("ActivityPage", () => {
     me = { ...admin, role: "trainer" };
     renderPage();
     expect(await screen.findByText(t("auth.noAccess"))).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: t("nav.activity") })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: t("settings.activity") })).not.toBeInTheDocument();
     expect(requested.some((path) => path.startsWith("/audit-events"))).toBe(false);
   });
 });

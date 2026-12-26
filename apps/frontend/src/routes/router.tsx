@@ -121,12 +121,6 @@ const subscriptionsRoute = createRoute({
   component: SubscriptionsPage,
 });
 
-const activityRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/activity",
-  component: ActivityPage,
-});
-
 const enrollmentsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/enrollments",
@@ -175,6 +169,12 @@ const settingsClimbersRoute = createRoute({
   component: SettingsClimbersPage,
 });
 
+const settingsActivityRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "activity",
+  component: ActivityPage,
+});
+
 const settingsSignupRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "signup",
@@ -197,9 +197,8 @@ const routeTree = rootRoute.addChildren([
     climbingRouteEditRoute,
     subscriptionsRoute,
     enrollmentsRoute,
-    activityRoute,
     accountRoute,
-    settingsRoute.addChildren([settingsIndexRoute, settingsTeamRoute, settingsClimbersRoute, settingsSignupRoute]),
+    settingsRoute.addChildren([settingsIndexRoute, settingsTeamRoute, settingsClimbersRoute, settingsSignupRoute, settingsActivityRoute]),
   ]),
 ]);
 

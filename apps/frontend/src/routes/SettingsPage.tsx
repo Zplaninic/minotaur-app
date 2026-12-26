@@ -30,6 +30,11 @@ export const SettingsPage = () => {
               {t("settings.signup")}
             </Link>
           ) : null}
+          {ability.can("read", "AuditEvent") ? (
+            <Link to="/settings/activity" className={styles.section} activeProps={{ "aria-current": "page" }}>
+              {t("settings.activity")}
+            </Link>
+          ) : null}
         </nav>
         <div className={styles.content}>
           <Outlet />

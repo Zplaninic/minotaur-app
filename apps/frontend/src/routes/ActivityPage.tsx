@@ -10,7 +10,7 @@ import {
 } from "../features/activity/ActivityFilters";
 import { ActivityTable } from "../features/activity/ActivityTable";
 import { useMessages } from "../lib/messages";
-import styles from "./ActivityPage.module.css";
+import styles from "./SettingsPage.module.css";
 
 const toFilters = (values: ActivityFilterValues): AuditEventFilters => {
   const action = auditAction.safeParse(values.action);
@@ -21,7 +21,7 @@ const toFilters = (values: ActivityFilterValues): AuditEventFilters => {
   };
 };
 
-// Who did what in the system, newest first. Admins only.
+// Who did what in the system, newest first. Admins only, a section of settings.
 export const ActivityPage = () => {
   const { t } = useMessages();
   const ability = useAbility();
@@ -32,10 +32,12 @@ export const ActivityPage = () => {
   }
 
   return (
-    <div className={styles.page}>
-      <h1>{t("activity.title")}</h1>
+    <>
+      <div className={styles.header}>
+        <h2>{t("activity.title")}</h2>
+      </div>
       <ActivityFilters values={values} onChange={setValues} />
       <ActivityTable filters={toFilters(values)} filtered={hasActivityFilters(values)} />
-    </div>
+    </>
   );
 };
