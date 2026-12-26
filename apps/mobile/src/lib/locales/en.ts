@@ -359,4 +359,5 @@ export const en = {
   "error.UNEXPECTED_RESPONSE": "The server sent an answer we did not understand. Try again in a moment.",
   "error.SIGNUP_REFUSED": "We could not create this account. The signup link may be old, or this email already has an account.",
   "error.EMAIL_TAKEN": "Another account already logs in with this email.",
+  "error.GRADE_BAND_OVERLAP": "This range shares a grade with another color. Change one of them first.",
 } as const;

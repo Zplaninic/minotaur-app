@@ -363,4 +363,5 @@ export const hr: Record<keyof typeof en, string> = {
   "error.UNEXPECTED_RESPONSE": "Poslužitelj je poslao odgovor koji ne razumijemo. Pokušajte ponovno za trenutak.",
   "error.SIGNUP_REFUSED": "Račun nije moguće izraditi. Poveznica za prijavu je možda stara ili ova e-pošta već ima račun.",
   "error.EMAIL_TAKEN": "S ovom e-poštom već se prijavljuje drugi račun.",
+  "error.GRADE_BAND_OVERLAP": "Ovaj raspon dijeli ocjenu s drugom bojom. Najprije promijenite jednu od njih.",
 };
