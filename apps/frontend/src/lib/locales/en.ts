@@ -11,7 +11,6 @@ export const en = {
   "nav.routes": "Routes",
   "nav.subscriptions": "Subscriptions",
   "nav.enrollments": "Enrollments",
-  "nav.activity": "Activity",
   "nav.settings": "Settings",
   "nav.logout": "Log out",
 
@@ -647,6 +646,7 @@ export const en = {
   "settings.team": "Team",
   "settings.climbers": "Climbers",
   "settings.signup": "Signup link",
+  "settings.activity": "Activity",
   "team.title": "Team",
   "team.intro": "Trainers and admins. They log in with their email and password. To add a climber who signed up, open Climbers.",
   "team.add": "Add person",

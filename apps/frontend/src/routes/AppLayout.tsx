@@ -73,7 +73,6 @@ export const AppLayout = () => {
     { to: "/routes", label: t("nav.routes"), show: ability.can("read", "Route") },
     { to: "/subscriptions", label: t("nav.subscriptions"), show: ability.can("read", "Subscription") },
     { to: "/enrollments", label: t("nav.enrollments"), show: ability.can("read", "EnrollmentRequest") },
-    { to: "/activity", label: t("nav.activity"), show: ability.can("read", "AuditEvent") },
     { to: "/settings", label: t("nav.settings"), show: ability.can("read", "Team") },
   ] as const;
   return (

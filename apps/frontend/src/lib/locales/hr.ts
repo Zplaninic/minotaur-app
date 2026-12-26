@@ -13,7 +13,6 @@ export const hr: Record<keyof typeof en, string> = {
   "nav.routes": "Smjerovi",
   "nav.subscriptions": "Članarine",
   "nav.enrollments": "Upisi",
-  "nav.activity": "Aktivnost",
   "nav.settings": "Postavke",
   "nav.logout": "Odjava",
 
@@ -651,6 +650,7 @@ export const hr: Record<keyof typeof en, string> = {
   "settings.team": "Tim",
   "settings.climbers": "Penjači",
   "settings.signup": "Poveznica za prijavu",
+  "settings.activity": "Aktivnost",
   "team.title": "Tim",
   "team.intro": "Treneri i administratori. Prijavljuju se svojom e-poštom i lozinkom. Penjača koji se sam prijavio dodajete u odjeljku Penjači.",
   "team.add": "Dodaj osobu",
