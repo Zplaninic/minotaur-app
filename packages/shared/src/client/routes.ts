@@ -26,7 +26,8 @@ import type { ApiClient } from "./apiClient.js";
 
 export const routeKeys = {
   all: ["routes"] as const,
-  list: (query: ListRoutesQuery) => [...routeKeys.all, "list", query] as const,
+  lists: () => [...routeKeys.all, "list"] as const,
+  list: (query: ListRoutesQuery) => [...routeKeys.lists(), query] as const,
   detail: (routeId: string) => [...routeKeys.all, "detail", routeId] as const,
   logs: (routeId: string) => [...routeKeys.all, "logs", routeId] as const,
   comments: (routeId: string) => [...routeKeys.all, "comments", routeId] as const,
