@@ -134,6 +134,20 @@ export const keysToInvalidateAfterRouteChange = [routeKeys.all] as const;
 export const isRouteSent = (route: Pick<RouteResponse, "myBestStatus">): boolean =>
   route.myBestStatus !== null && isSend(route.myBestStatus);
 
+// The user's vote on a route: the grade and the rating of their newest logs
+// that have one, as the route's climbers' grade and rating count them. logs
+// come newest first, as the API lists them.
+export const myRouteVote = (
+  logs: readonly RouteLogResponse[],
+  userId: string,
+): { grade: RouteLogResponse["grade"]; rating: RouteLogResponse["rating"] } => {
+  const mine = logs.filter((log) => log.user.id === userId);
+  return {
+    grade: mine.find((log) => log.grade !== null)?.grade ?? null,
+    rating: mine.find((log) => log.rating !== null)?.rating ?? null,
+  };
+};
+
 // The day a week before `today`, both YYYY-MM-DD: routes set from then on are new.
 export const newRoutesFrom = (today: string): string => {
   const date = new Date(`${today}T00:00:00.000Z`);

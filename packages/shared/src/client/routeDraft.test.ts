@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateGradeBandDraft } from "./gradeBandDraft.js";
 import { emptyRouteDraft, validateRouteDraft } from "./routeDraft.js";
-import { newRoutesFrom, routePhotoPath } from "./routes.js";
+import { myRouteVote, newRoutesFrom, routePhotoPath } from "./routes.js";
 
 describe("validateRouteDraft", () => {
   it("builds the request body from a filled draft", () => {
@@ -50,5 +50,26 @@ describe("newRoutesFrom", () => {
 describe("routePhotoPath", () => {
   it("carries the photo version", () => {
     expect(routePhotoPath("4", "a b")).toBe("/routes/4/photo?v=a%20b");
+  });
+});
+
+describe("myRouteVote", () => {
+  const log = (id: string, userId: string, grade: "6a" | "6b" | null, rating: number | null) => ({
+    id,
+    user: { id: userId, name: "Ana", surname: "Horvat" },
+    status: "sent" as const,
+    climbedOn: "2026-12-20",
+    grade,
+    rating,
+    createdAt: "2026-12-20T10:00:00.000Z",
+  });
+
+  it("takes the user's newest grade and newest rating, each from a log that has one", () => {
+    const logs = [log("4", "2", null, 3), log("3", "1", "6b", null), log("2", "2", "6a", 5), log("1", "2", "6b", 4)];
+    expect(myRouteVote(logs, "2")).toEqual({ grade: "6a", rating: 3 });
+  });
+
+  it("is empty without logs of the user", () => {
+    expect(myRouteVote([log("1", "1", "6b", 4)], "2")).toEqual({ grade: null, rating: null });
   });
 });
