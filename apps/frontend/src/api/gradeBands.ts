@@ -1,25 +1,33 @@
-import type { CreateHoldColorBody } from "@repo/shared";
+import type { CreateGradeBandBody } from "@repo/shared";
 import {
-  createHoldColor,
-  holdColorQueries,
-  keysToInvalidateAfterHoldColorChange,
-  updateHoldColor,
+  createGradeBand,
+  deleteGradeBand,
+  gradeBandQueries,
+  keysToInvalidateAfterGradeBandChange,
+  updateGradeBand,
 } from "@repo/shared/client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
-export const useHoldColors = () => useQuery(holdColorQueries.list(api));
+export const useGradeBands = () => useQuery(gradeBandQueries.list(api));
 
-// Adds a hold color, or replaces the one with holdColorId when one is given.
-export const useSaveHoldColor = (holdColorId?: string) => {
+const invalidate = (queryClient: QueryClient) =>
+  Promise.all(keysToInvalidateAfterGradeBandChange.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+
+// Adds a band, or replaces the one with gradeBandId when one is given.
+export const useSaveGradeBand = (gradeBandId?: string) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: CreateHoldColorBody) =>
-      holdColorId === undefined ? createHoldColor(api, body) : updateHoldColor(api, holdColorId, body),
-    onSuccess: async () => {
-      await Promise.all(
-        keysToInvalidateAfterHoldColorChange.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      );
-    },
+    mutationFn: (body: CreateGradeBandBody) =>
+      gradeBandId === undefined ? createGradeBand(api, body) : updateGradeBand(api, gradeBandId, body),
+    onSuccess: () => invalidate(queryClient),
+  });
+};
+
+export const useDeleteGradeBand = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (gradeBandId: string) => deleteGradeBand(api, gradeBandId),
+    onSuccess: () => invalidate(queryClient),
   });
 };

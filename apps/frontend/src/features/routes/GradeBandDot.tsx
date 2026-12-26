@@ -1,14 +1,14 @@
-import type { HoldColorResponse } from "@repo/shared";
-import styles from "./HoldColorDot.module.css";
+import type { GradeBandResponse } from "@repo/shared";
+import styles from "./GradeBandDot.module.css";
 
-type HoldColorDotProps = {
-  color: HoldColorResponse;
+type GradeBandDotProps = {
+  band: Pick<GradeBandResponse, "name" | "hex">;
 };
 
-// The gym's own hold color, so it comes from data, not from the design tokens.
-export const HoldColorDot = ({ color }: HoldColorDotProps) => (
+// The gym's own band color, so it comes from data, not from the design tokens.
+export const GradeBandDot = ({ band }: GradeBandDotProps) => (
   <>
-    <span className={styles.dot} style={{ backgroundColor: color.hex }} title={color.name} aria-hidden="true" />
-    <span className={styles.name}>{color.name}</span>
+    <span className={styles.dot} style={{ backgroundColor: band.hex }} title={band.name} aria-hidden="true" />
+    <span className={styles.name}>{band.name}</span>
   </>
 );

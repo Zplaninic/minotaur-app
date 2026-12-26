@@ -25,7 +25,7 @@ const krompir: RouteResponse = {
   id: "1",
   name: "Prvi korak",
   grade: "6b",
-  holdColor: { id: "4", name: "Yellow", hex: "#ffd400" },
+  gradeBand: { id: "4", name: "Yellow", hex: "#fdd835", gradeFrom: "6a", gradeTo: "6b" },
   setter: { id: "9", name: "Iva", surname: "Trainer" },
   setOn: "2026-12-17",
   strippedAt: null,
@@ -47,7 +47,7 @@ const spray: RouteResponse = {
   id: "2",
   name: null,
   grade: "7a",
-  holdColor: null,
+  gradeBand: null,
   setupProblems: ["noPhoto"],
   myBestStatus: null,
 };
@@ -58,8 +58,8 @@ beforeEach(() => {
     if (path === "/me") {
       return trainer;
     }
-    if (path === "/hold-colors") {
-      return { items: [krompir.holdColor] };
+    if (path === "/grade-bands") {
+      return { items: [krompir.gradeBand] };
     }
     if (path === "/routes/setters") {
       return { items: [krompir.setter] };
@@ -141,13 +141,14 @@ describe("RoutesPage", () => {
     expect(JSON.parse(String(init?.body))).toMatchObject({ status: "sent" });
   });
 
-  it("filters by hold color with a chip", async () => {
+  it("filters by a grade color's range with a chip, not counted as a panel filter", async () => {
     renderPage();
     await screen.findByRole("link", { name: "Prvi korak" });
-    const yellow = await screen.findByRole("button", { name: "Yellow" });
+    const yellow = await screen.findByRole("button", { name: t("routes.filter.band", { name: "Yellow", range: "6a–6b" }) });
     fireEvent.click(yellow);
-    await waitFor(() => expect(listCalls()).toContain("/routes?holdColorId=4"));
+    await waitFor(() => expect(listCalls()).toContain("/routes?gradeFrom=6a&gradeTo=6b"));
     expect(yellow).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: t("routes.filter.more") })).toBeInTheDocument();
   });
 
   it("keeps the less used filters behind a button that counts them", async () => {
@@ -225,7 +226,7 @@ describe("RoutesPage", () => {
       ),
     );
     const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes" && call?.method === "POST") ?? [];
-    expect(JSON.parse(String(init?.body))).toMatchObject({ grade: "7a", setterId: "9", holdColorId: null });
+    expect(JSON.parse(String(init?.body))).toEqual({ name: null, grade: "7a", setterId: "9", setOn: expect.any(String) });
     expect(await screen.findByRole("link", { name: t("routeEdit.back") })).toBeInTheDocument();
     expect(screen.getByText(t("routeEdit.noPhoto"))).toBeInTheDocument();
   });

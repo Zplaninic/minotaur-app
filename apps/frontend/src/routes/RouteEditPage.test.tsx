@@ -25,7 +25,7 @@ const route: RouteDetailResponse = {
   id: "1",
   name: "Prvi korak",
   grade: "6b",
-  holdColor: null,
+  gradeBand: null,
   setter: { id: "9", name: "Iva", surname: "Trainer" },
   setOn: "2026-12-17",
   strippedAt: null,
@@ -67,7 +67,7 @@ beforeEach(() => {
     if (path === "/routes/1/logs") {
       return { items: [otherLog] };
     }
-    if (path === "/hold-colors") {
+    if (path === "/grade-bands") {
       return { items: [] };
     }
     if (path === "/routes/setters") {

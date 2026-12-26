@@ -7,11 +7,12 @@ import {
   type RouteSort,
 } from "@repo/shared";
 import { useId, useState } from "react";
-import { useHoldColors } from "../../api/holdColors";
+import { useGradeBands } from "../../api/gradeBands";
 import { useRouteSetters } from "../../api/routes";
 import { SelectField } from "../../components/SelectField";
 import { formatNumber, formatPersonName } from "../../lib/format";
 import { ascentStatusKey, routeSortKey, useMessages } from "../../lib/messages";
+import { gradeRange } from "./gradeRange";
 import styles from "./RouteFilters.module.css";
 import type { RouteListSearch } from "./routeListSearch";
 
@@ -30,11 +31,17 @@ const PANEL_KEYS = ["gradeFrom", "gradeTo", "setterId", "myStatus"] as const;
 
 export const RouteFilters = ({ search, onChange }: RouteFiltersProps) => {
   const { t } = useMessages();
-  const holdColors = useHoldColors();
+  const bands = useGradeBands();
   const setters = useRouteSetters();
   const sortId = useId();
   const panelId = useId();
-  const panelCount = PANEL_KEYS.filter((key) => search[key] !== undefined).length;
+  // A band chip sets the grade range; that range then belongs to the chip, not the panel.
+  const activeBand = (bands.data?.items ?? []).find(
+    (band) => band.gradeFrom === search.gradeFrom && band.gradeTo === search.gradeTo,
+  );
+  const panelCount = PANEL_KEYS.filter(
+    (key) => search[key] !== undefined && !(activeBand && (key === "gradeFrom" || key === "gradeTo")),
+  ).length;
   // Opens by itself when the address already holds one of its filters.
   const [open, setOpen] = useState(panelCount > 0);
   const update = (changes: Partial<RouteListSearch>) => onChange({ ...search, ...changes });
@@ -107,17 +114,24 @@ export const RouteFilters = ({ search, onChange }: RouteFiltersProps) => {
 
       <fieldset className={styles.chips}>
         <legend className={styles.visuallyHidden}>{t("routes.filter.quick")}</legend>
-        {(holdColors.data?.items ?? []).map((color) => (
+        {(bands.data?.items ?? []).map((band) => (
           <button
-            key={color.id}
+            key={band.id}
             type="button"
             className={styles.chip}
-            aria-pressed={search.holdColorId === color.id}
-            onClick={() => update({ holdColorId: search.holdColorId === color.id ? undefined : color.id })}
+            aria-pressed={activeBand?.id === band.id}
+            aria-label={t("routes.filter.band", { name: band.name, range: gradeRange(band) })}
+            onClick={() =>
+              update(
+                activeBand?.id === band.id
+                  ? { gradeFrom: undefined, gradeTo: undefined }
+                  : { gradeFrom: band.gradeFrom, gradeTo: band.gradeTo },
+              )
+            }
           >
-            {/* The gym's own hold color comes from data, not from the design tokens. */}
-            <span className={styles.swatch} style={{ backgroundColor: color.hex }} aria-hidden="true" />
-            {color.name}
+            {/* The gym's own band color comes from data, not from the design tokens. */}
+            <span className={styles.swatch} style={{ backgroundColor: band.hex }} aria-hidden="true" />
+            {band.name}
           </button>
         ))}
         {toggleChip("newOnly", t("routes.filter.newOnlyShort"))}

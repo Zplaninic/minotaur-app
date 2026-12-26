@@ -2,7 +2,6 @@ import { FRENCH_GRADES, type RouteResponse } from "@repo/shared";
 import { emptyRouteDraft, routeToDraft, toErrorCode, validateRouteDraft, type RouteDraft } from "@repo/shared/client";
 import { useState, type FormEvent } from "react";
 import { useMe } from "../../api/auth";
-import { useHoldColors } from "../../api/holdColors";
 import { useRouteSetters, useSaveRoute } from "../../api/routes";
 import { Button } from "../../components/Button";
 import { LoadingState } from "../../components/LoadingState";
@@ -24,7 +23,6 @@ export const RouteForm = ({ route, onCancel, onSaved }: RouteFormProps) => {
   const { errorMessage, t } = useMessages();
   const me = useMe();
   const today = useToday();
-  const holdColors = useHoldColors();
   const setters = useRouteSetters();
   const saveRoute = useSaveRoute(route?.id);
   const [draft, setDraft] = useState<RouteDraft>(() =>
@@ -49,24 +47,18 @@ export const RouteForm = ({ route, onCancel, onSaved }: RouteFormProps) => {
     }
   };
 
-  if (holdColors.isPending || setters.isPending) {
+  if (setters.isPending) {
     return <LoadingState label={t("routeForm.loading")} />;
   }
-  if (holdColors.isError || setters.isError) {
-    const error = holdColors.error ?? setters.error;
+  if (setters.isError) {
     return (
       <div className={styles.form}>
-        <p role="alert">{errorMessage(toErrorCode(error))}</p>
+        <p role="alert">{errorMessage(toErrorCode(setters.error))}</p>
         <div className={styles.actions}>
           <Button variant="secondary" onClick={onCancel}>
             {t("common.cancel")}
           </Button>
-          <Button
-            onClick={() => {
-              void holdColors.refetch();
-              void setters.refetch();
-            }}
-          >
+          <Button onClick={() => void setters.refetch()}>
             {t("common.retry")}
           </Button>
         </div>
@@ -86,23 +78,6 @@ export const RouteForm = ({ route, onCancel, onSaved }: RouteFormProps) => {
           error={fieldError("grade")}
           required
         />
-      </div>
-      <TextField
-        label={t("routeForm.name")}
-        autoComplete="off"
-        value={draft.name}
-        onChange={(name) => update({ name })}
-        error={fieldError("name")}
-        optional
-      />
-      <div className={styles.grid}>
-        <SelectField
-          label={t("routeForm.holdColor")}
-          placeholder={t("routeForm.holdColorNone")}
-          value={draft.holdColorId}
-          onChange={(holdColorId) => update({ holdColorId })}
-          options={holdColors.data.items.map((color) => ({ value: color.id, label: color.name }))}
-        />
         <SelectField
           label={t("routeForm.setter")}
           placeholder={t("routeForm.setterPlaceholder")}
@@ -113,6 +88,14 @@ export const RouteForm = ({ route, onCancel, onSaved }: RouteFormProps) => {
           required
         />
       </div>
+      <TextField
+        label={t("routeForm.name")}
+        autoComplete="off"
+        value={draft.name}
+        onChange={(name) => update({ name })}
+        error={fieldError("name")}
+        optional
+      />
       <div className={styles.grid}>
         <TextField
           label={t("routeForm.setOn")}

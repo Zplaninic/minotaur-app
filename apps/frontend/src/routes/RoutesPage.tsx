@@ -26,7 +26,7 @@ export const RoutesPage = () => {
       <div className={styles.header}>
         <h1>{t("routes.title")}</h1>
         <div className={styles.actions}>
-          {ability.can("update", "HoldColor") ? (
+          {ability.can("update", "GradeBand") ? (
             <Link to="/routes/setup" className={styles.setup}>
               {t("routes.setup")}
             </Link>

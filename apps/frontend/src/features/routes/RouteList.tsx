@@ -17,7 +17,6 @@ import { routeTitle } from "./routeTitle";
 const toQuery = (search: RouteListSearch, today: string): ListRoutesQuery => ({
   ...(search.gradeFrom ? { gradeFrom: search.gradeFrom } : {}),
   ...(search.gradeTo ? { gradeTo: search.gradeTo } : {}),
-  ...(search.holdColorId ? { holdColorId: search.holdColorId } : {}),
   ...(search.setterId ? { setterId: search.setterId } : {}),
   ...(search.myStatus ? { myStatus: search.myStatus } : {}),
   ...(search.newOnly ? { setFrom: newRoutesFrom(today) } : {}),
@@ -87,7 +86,7 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
               <div className={styles.body}>
                 <div className={styles.titleRow}>
                   <span className={styles.tag}>
-                    <RouteTag grade={route.grade} holdColor={route.holdColor} />
+                    <RouteTag grade={route.grade} gradeBand={route.gradeBand} />
                   </span>
                   <Link
                     to="/routes/$routeId"
