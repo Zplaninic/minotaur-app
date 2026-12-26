@@ -12,6 +12,7 @@ import {
   type CreateRouteBody,
   type CreateRouteCommentBody,
   type CreateRouteLogBody,
+  type ListRouteSettersQuery,
   type ListRoutesQuery,
   type RouteCommentResponse,
   type RouteDetailResponse,
@@ -28,7 +29,7 @@ export const routeKeys = {
   detail: (routeId: string) => [...routeKeys.all, "detail", routeId] as const,
   logs: (routeId: string) => [...routeKeys.all, "logs", routeId] as const,
   comments: (routeId: string) => [...routeKeys.all, "comments", routeId] as const,
-  setters: () => [...routeKeys.all, "setters"] as const,
+  setters: (query: ListRouteSettersQuery) => [...routeKeys.all, "setters", query] as const,
 };
 
 const routePath = (routeId: string): string => `/routes/${encodeURIComponent(routeId)}`;
@@ -61,9 +62,13 @@ export const routeQueries = {
     queryKey: routeKeys.comments(routeId),
     queryFn: () => api.fetch(`${routePath(routeId)}/comments`, listRouteCommentsResponse),
   }),
-  setters: (api: ApiClient) => ({
-    queryKey: routeKeys.setters(),
-    queryFn: () => api.fetch("/routes/setters", listRouteSettersResponse),
+  setters: (api: ApiClient, query: ListRouteSettersQuery = {}) => ({
+    queryKey: routeKeys.setters(query),
+    queryFn: () =>
+      api.fetch(
+        query.withRoutes ? `/routes/setters?withRoutes=${query.withRoutes}` : "/routes/setters",
+        listRouteSettersResponse,
+      ),
   }),
 };
 

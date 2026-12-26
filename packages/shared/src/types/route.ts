@@ -180,6 +180,13 @@ export type RouteParams = z.infer<typeof routeParams>;
 export const routePhotoQuery = z.object({ v: z.string().optional() });
 export type RoutePhotoQuery = z.infer<typeof routePhotoQuery>;
 
+// Left out: the whole team, who can set routes. onWall or stripped: only the
+// users who set a route on the wall, or a stripped one, for filtering by setter.
+export const listRouteSettersQuery = z.object({
+  withRoutes: z.enum(["onWall", "stripped"]).optional(),
+});
+export type ListRouteSettersQuery = z.infer<typeof listRouteSettersQuery>;
+
 export const listRouteSettersResponse = z.object({
   items: z.array(routePersonResponse),
 });
