@@ -6,7 +6,7 @@ import { fakeJpeg } from "../../test/jpeg.js";
 import { config } from "../config.js";
 import { prisma } from "../db/client.js";
 import type { Actor } from "./audit.js";
-import { createHoldColor } from "./holdColors.js";
+import { createGradeBand } from "./gradeBands.js";
 import { readRoutePhoto, setRoutePhoto } from "./routePhotos.js";
 import { createRouteLog, deleteRouteLog, listRouteLogs } from "./routeLogs.js";
 import {
@@ -40,7 +40,6 @@ afterAll(async () => {
 const route = (overrides: Partial<Parameters<typeof createRoute>[2]> = {}) => ({
   name: null,
   grade: "6a+" as const,
-  holdColorId: null,
   setterId,
   setOn: "2026-12-10",
   ...overrides,
@@ -52,13 +51,13 @@ const NOW = new Date(`${TODAY}T12:00:00.000Z`);
 const hold = { role: "start" as const, cx: 0.5, cy: 0.8, rx: 0.03, ry: 0.02 };
 
 describe("createRoute", () => {
-  it("creates a route with its color and setter", async () => {
-    const color = await createHoldColor(prisma, actor, { name: "Yellow", hex: "#ffd400" });
-    const created = await createRoute(prisma, actor, route({ name: "Prvi korak", holdColorId: color.id }), TODAY);
+  it("creates a route with the band of its grade and its setter", async () => {
+    await createGradeBand(prisma, actor, { name: "Blue", hex: "#1e88e5", gradeFrom: "6a", gradeTo: "6b" });
+    const created = await createRoute(prisma, actor, route({ name: "Prvi korak" }), TODAY);
     expect(created).toMatchObject({
       name: "Prvi korak",
       grade: "6a+",
-      holdColor: { name: "Yellow", hex: "#ffd400" },
+      gradeBand: { name: "Blue", hex: "#1e88e5" },
       setter: { id: setterId },
       setOn: "2026-12-10",
       strippedAt: null,
@@ -76,10 +75,11 @@ describe("createRoute", () => {
     });
   });
 
-  it("does not find a hold color of another org", async () => {
+  it("has no band when only another org's band covers its grade", async () => {
     const otherOrg = await createOrg(prisma, "Other club");
-    const other = await createHoldColor(prisma, { orgId: Number(otherOrg), userId: null }, { name: "Yellow", hex: "#ffd400" });
-    await expect(createRoute(prisma, actor, route({ holdColorId: other.id }), TODAY)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const band = { name: "Blue", hex: "#1e88e5", gradeFrom: "6a", gradeTo: "6b" } as const;
+    await createGradeBand(prisma, { orgId: Number(otherOrg), userId: null }, band);
+    expect((await createRoute(prisma, actor, route(), TODAY)).gradeBand).toBeNull();
   });
 });
 

@@ -9,9 +9,9 @@ import { auditEventRoutes } from "./routes/auditEvents.js";
 import { authRoutes } from "./routes/auth.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
 import { enrollmentRequestRoutes } from "./routes/enrollmentRequests.js";
+import { gradeBandRoutes } from "./routes/gradeBands.js";
 import { groupRoutes } from "./routes/groups.js";
 import { guardianRoutes } from "./routes/guardians.js";
-import { holdColorRoutes } from "./routes/holdColors.js";
 import { memberRoutes } from "./routes/members.js";
 import { meRoutes } from "./routes/me.js";
 import { routeRoutes } from "./routes/routes.js";
@@ -53,7 +53,7 @@ export const buildServer = async (): Promise<FastifyInstance> => {
   await app.register(teamRoutes, { prefix: "/team" });
   await app.register(climberRoutes, { prefix: "/climbers" });
   await app.register(orgRoutes, { prefix: "/org" });
-  await app.register(holdColorRoutes, { prefix: "/hold-colors" });
+  await app.register(gradeBandRoutes, { prefix: "/grade-bands" });
   await app.register(routeRoutes, { prefix: "/routes" });
 
   return app;

@@ -1,43 +1,94 @@
-import type { CreateHoldColorBody, HoldColorResponse, ListHoldColorsResponse, UpdateHoldColorBody } from "@repo/shared";
+import {
+  bandsOverlap,
+  type CreateGradeBandBody,
+  type GradeBandResponse,
+  type ListGradeBandsResponse,
+  type UpdateGradeBandBody,
+} from "@repo/shared";
 import type { Db } from "../db/client.js";
+import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { Actor } from "./audit.js";
+import { fromDbGrade, toDbGrade } from "./grades.js";
 import { requireDbId, toApiId } from "./ids.js";
 
-export const holdColorSelect = { id: true, name: true, hex: true } satisfies Prisma.HoldColorSelect;
+const gradeBandSelect = { id: true, name: true, hex: true, gradeFrom: true, gradeTo: true } satisfies Prisma.GradeBandSelect;
 
-type HoldColorRow = Prisma.HoldColorGetPayload<{ select: typeof holdColorSelect }>;
+type GradeBandRow = Prisma.GradeBandGetPayload<{ select: typeof gradeBandSelect }>;
 
-export const toHoldColorResponse = (color: HoldColorRow): HoldColorResponse => ({
-  id: toApiId(color.id),
-  name: color.name,
-  hex: color.hex,
+const toGradeBandResponse = (band: GradeBandRow): GradeBandResponse => ({
+  id: toApiId(band.id),
+  name: band.name,
+  hex: band.hex,
+  gradeFrom: fromDbGrade(band.gradeFrom),
+  gradeTo: fromDbGrade(band.gradeTo),
 });
 
-export const listHoldColors = async (db: Db, orgId: number): Promise<ListHoldColorsResponse> => {
-  const colors = await db.holdColor.findMany({
+const bandNotFound = (): AppError => new AppError("NOT_FOUND", 404, "Grade band not found");
+
+// Easiest band first. Postgres sorts the grade enum from easiest to hardest.
+export const listGradeBands = async (db: Db | Prisma.TransactionClient, orgId: number): Promise<ListGradeBandsResponse> => {
+  const bands = await db.gradeBand.findMany({
     where: { orgId },
-    select: holdColorSelect,
-    orderBy: [{ name: "asc" }, { id: "asc" }],
+    select: gradeBandSelect,
+    orderBy: [{ gradeFrom: "asc" }, { id: "asc" }],
   });
-  return { items: colors.map(toHoldColorResponse) };
+  return { items: bands.map(toGradeBandResponse) };
+};
+
+const toBandData = (body: CreateGradeBandBody) => ({
+  name: body.name,
+  hex: body.hex,
+  gradeFrom: toDbGrade(body.gradeFrom),
+  gradeTo: toDbGrade(body.gradeTo),
+});
+
+// Bands of an org never share a grade, so every grade has at most one color.
+const requireNoOverlap = async (
+  tx: Prisma.TransactionClient,
+  orgId: number,
+  body: CreateGradeBandBody,
+  exceptId?: string,
+): Promise<void> => {
+  const { items } = await listGradeBands(tx, orgId);
+  const clash = items.find((band) => band.id !== exceptId && bandsOverlap(band, body));
+  if (clash) {
+    throw new AppError("GRADE_BAND_OVERLAP", 409, "The range shares a grade with another band");
+  }
 };
 
 // A name already used in the org is a unique constraint error, answered as CONFLICT.
-export const createHoldColor = async (db: Db, actor: Actor, body: CreateHoldColorBody): Promise<HoldColorResponse> =>
-  toHoldColorResponse(await db.holdColor.create({ data: { orgId: actor.orgId, ...body }, select: holdColorSelect }));
+export const createGradeBand = async (db: Db, actor: Actor, body: CreateGradeBandBody): Promise<GradeBandResponse> =>
+  db.$transaction(async (tx) => {
+    await requireNoOverlap(tx, actor.orgId, body);
+    return toGradeBandResponse(
+      await tx.gradeBand.create({ data: { orgId: actor.orgId, ...toBandData(body) }, select: gradeBandSelect }),
+    );
+  });
 
-// An unknown color is a record-not-found error, answered as NOT_FOUND.
-export const updateHoldColor = async (
+export const updateGradeBand = async (
   db: Db,
   actor: Actor,
-  holdColorId: string,
-  body: UpdateHoldColorBody,
-): Promise<HoldColorResponse> =>
-  toHoldColorResponse(
-    await db.holdColor.update({
-      where: { id: requireDbId(holdColorId, "Hold color not found"), orgId: actor.orgId },
-      data: body,
-      select: holdColorSelect,
-    }),
-  );
+  gradeBandId: string,
+  body: UpdateGradeBandBody,
+): Promise<GradeBandResponse> => {
+  const id = requireDbId(gradeBandId, "Grade band not found");
+  return db.$transaction(async (tx) => {
+    const existing = await tx.gradeBand.findUnique({ where: { id, orgId: actor.orgId }, select: { id: true } });
+    if (!existing) {
+      throw bandNotFound();
+    }
+    await requireNoOverlap(tx, actor.orgId, body, toApiId(id));
+    return toGradeBandResponse(await tx.gradeBand.update({ where: { id }, data: toBandData(body), select: gradeBandSelect }));
+  });
+};
+
+// Routes keep their grade; they only lose the band's color.
+export const deleteGradeBand = async (db: Db, actor: Actor, gradeBandId: string): Promise<void> => {
+  const { count } = await db.gradeBand.deleteMany({
+    where: { id: requireDbId(gradeBandId, "Grade band not found"), orgId: actor.orgId },
+  });
+  if (count === 0) {
+    throw bandNotFound();
+  }
+};

@@ -98,7 +98,7 @@ model Org {
   subscriptions      Subscription[]
   enrollmentRequests EnrollmentRequest[]
   auditEvents        AuditEvent[]
-  holdColors         HoldColor[]
+  gradeBands         GradeBand[]
   routes             Route[]
 
   @@map("org")
@@ -492,31 +492,32 @@ enum AscentStatus {
   @@map("ascent_status")
 }
 
-// A hold color the gym sets routes in, with the color the apps show for it.
-model HoldColor {
-  id        Int      @id @default(autoincrement())
+// A range of grades the gym marks with one color. A route takes the color of
+// the band its grade falls in. Bands of one org do not overlap; the service
+// checks that.
+model GradeBand {
+  id        Int         @id @default(autoincrement())
   orgId     Int
   name      String
   // #rrggbb, lowercase.
   hex       String
-  createdAt DateTime @default(now()) @db.Timestamptz
-  updatedAt DateTime @updatedAt @db.Timestamptz
-  org       Org      @relation(fields: [orgId], references: [id], onDelete: Restrict)
-  routes    Route[]
+  gradeFrom FrenchGrade
+  gradeTo   FrenchGrade
+  createdAt DateTime    @default(now()) @db.Timestamptz
+  updatedAt DateTime    @updatedAt @db.Timestamptz
+  org       Org         @relation(fields: [orgId], references: [id], onDelete: Restrict)
 
   @@unique([orgId, name])
-  @@map("hold_color")
+  @@map("grade_band")
 }
 
 // A route or boulder on the wall. The setter is a trainer or admin user; the
-// service checks that. Hold color and setter are in the route's org.
+// service checks that. The setter is in the route's org.
 model Route {
   id          Int            @id @default(autoincrement())
   orgId       Int
   name        String?
   grade       FrenchGrade
-  // Null for routes without a single hold color, e.g. on a spray wall.
-  holdColorId Int?
   setterId    Int
   setOn       DateTime       @db.Date
   // Set when the route is taken down. Stripped routes keep their logs.
@@ -528,14 +529,12 @@ model Route {
   createdAt   DateTime       @default(now()) @db.Timestamptz
   updatedAt   DateTime       @updatedAt @db.Timestamptz
   org         Org            @relation(fields: [orgId], references: [id], onDelete: Restrict)
-  holdColor   HoldColor?     @relation(fields: [holdColorId], references: [id], onDelete: Restrict)
   setter      User           @relation(fields: [setterId], references: [id], onDelete: Restrict)
   holds       RouteHold[]
   logs        RouteLog[]
   comments    RouteComment[]
 
   @@index([orgId])
-  @@index([holdColorId])
   @@index([setterId])
   @@map("route")
 }
