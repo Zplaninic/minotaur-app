@@ -269,6 +269,74 @@ describe("RouteEditPage", () => {
     expect(saved[2]?.cx).toBeCloseTo(0.51);
   });
 
+  it("by touch: a swipe changes nothing, a tap adds or chooses, and only the chosen hold can be dragged", async () => {
+    renderPage();
+    await screen.findByRole("button", { name: t("holdEditor.done") });
+    const hold = screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) });
+    const svg = hold.closest("svg");
+    if (!svg) {
+      throw new Error("hold editor photo missing");
+    }
+    svg.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 500 });
+    svg.setPointerCapture = vi.fn();
+    const finger = { pointerId: 1, pointerType: "touch", isPrimary: true };
+    const swipe = (from: number, to: number) => {
+      fireEvent.pointerDown(svg, { ...finger, clientX: from, clientY: 250 });
+      fireEvent.pointerMove(svg, { ...finger, clientX: to, clientY: 250 });
+      fireEvent.pointerUp(svg, { ...finger, clientX: to, clientY: 250 });
+    };
+    const third = () => screen.queryByRole("button", { name: t("holdEditor.holdLabel", { number: 3, role: t("holdRole.hand") }) });
+
+    // Across the wall, and starting on a hold that is not chosen.
+    swipe(60, 100);
+    swipe(200, 240);
+    expect(third()).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: t("holdEditor.noneSelected") })).toBeDisabled();
+    expect(screen.getByRole("button", { name: t("holdEditor.undo") })).toBeDisabled();
+
+    // Hold 2 is centered at (200, 250). A near miss still chooses it.
+    swipe(212, 212);
+    expect(hold).toHaveAttribute("aria-pressed", "true");
+    swipe(200, 240);
+
+    swipe(60, 60);
+    expect(third()).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: t("holdRole.finish") }));
+    fireEvent.click(screen.getByRole("button", { name: t("holdEditor.done") }));
+    await waitFor(() => expect(holdSaves()).toHaveLength(1));
+    const saved = JSON.parse(String(holdSaves()[0]?.[2]?.body)).holds as { cx: number }[];
+    expect(saved[1]?.cx).toBeCloseTo(0.6);
+    expect(saved[2]?.cx).toBeCloseTo(0.15);
+  });
+
+  it("makes the chosen hold bigger and smaller with buttons", async () => {
+    renderPage();
+    await screen.findByRole("button", { name: t("holdEditor.done") });
+    const hold = screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) });
+    fireEvent.focus(hold);
+    const before = Number(hold.getAttribute("rx"));
+    fireEvent.click(screen.getByRole("button", { name: t("holdEditor.bigger") }));
+    expect(Number(hold.getAttribute("rx"))).toBeGreaterThan(before);
+    fireEvent.click(screen.getByRole("button", { name: t("holdEditor.smaller") }));
+    expect(Number(hold.getAttribute("rx"))).toBeCloseTo(before);
+  });
+
+  it("opens the camera from Take photo, after confirming that the holds go", async () => {
+    renderPage();
+    await screen.findByRole("button", { name: t("holdEditor.done") });
+    const camera = document.querySelector<HTMLInputElement>('input[capture="environment"]');
+    if (!camera) {
+      throw new Error("camera input missing");
+    }
+    const open = vi.spyOn(camera, "click");
+    fireEvent.click(screen.getByRole("button", { name: t("routePhoto.take") }));
+    expect(open).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", { name: t("routePhoto.replaceTitle") });
+    fireEvent.click(within(dialog).getByRole("button", { name: t("routePhoto.take") }));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it("removes a hold with the Delete key", async () => {
     renderPage();
     await screen.findByRole("button", { name: t("holdEditor.done") });
