@@ -14,7 +14,7 @@ import { formatNumber, formatPersonName } from "../../lib/format";
 import { ascentStatusKey, routeSortKey, useMessages } from "../../lib/messages";
 import { gradeRange } from "./gradeRange";
 import styles from "./RouteFilters.module.css";
-import type { RouteListSearch } from "./routeListSearch";
+import { routeSettersQuery, type RouteListSearch } from "./routeListSearch";
 
 type RouteFiltersProps = {
   search: RouteListSearch;
@@ -33,7 +33,7 @@ export const RouteFilters = ({ search, onChange }: RouteFiltersProps) => {
   const { t } = useMessages();
   const bands = useGradeBands();
   // Only who set a route in the tab in view.
-  const setters = useRouteSetters({ withRoutes: search.stripped ? "stripped" : "onWall" });
+  const setters = useRouteSetters(routeSettersQuery(search));
   const sortId = useId();
   const panelId = useId();
   // A band chip sets the grade range; that range then belongs to the chip, not the panel.

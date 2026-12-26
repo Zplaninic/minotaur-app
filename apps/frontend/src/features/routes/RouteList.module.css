@@ -1,3 +1,13 @@
+.results {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.stale {
+  opacity: 0.6;
+  transition: opacity var(--duration-fast) ease var(--delay-loader);
+}
+
 .list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
@@ -24,6 +34,8 @@
 .media {
   grid-area: media;
   min-height: 100%;
+  /* Holds the photo's place while it loads. */
+  background-color: var(--color-green-dark-10);
 }
 
 .body {

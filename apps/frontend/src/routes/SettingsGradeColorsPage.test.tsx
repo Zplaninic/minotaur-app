@@ -46,7 +46,7 @@ beforeEach(() => {
   });
 });
 
-const renderPage = (router = createAppRouter(createMemoryHistory({ initialEntries: ["/settings/grade-colors"] }))) =>
+const renderPage = (router = createAppRouter({ history: createMemoryHistory({ initialEntries: ["/settings/grade-colors"] }) })) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RouterProvider router={router} />
@@ -88,7 +88,7 @@ describe("SettingsGradeColorsPage", () => {
   });
 
   it("is a settings section and opens from its old address", async () => {
-    const router = createAppRouter(createMemoryHistory({ initialEntries: ["/routes/setup"] }));
+    const router = createAppRouter({ history: createMemoryHistory({ initialEntries: ["/routes/setup"] }) });
     renderPage(router);
     expect(await screen.findByRole("link", { name: t("settings.gradeColors") })).toHaveAttribute("aria-current", "page");
     expect(router.state.location.pathname).toBe("/settings/grade-colors");

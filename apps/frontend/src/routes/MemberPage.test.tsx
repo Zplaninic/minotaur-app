@@ -90,7 +90,7 @@ afterEach(() => {
 const renderPage = (path = "/members/1") =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RouterProvider router={createAppRouter(createMemoryHistory({ initialEntries: [path] }))} />
+      <RouterProvider router={createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) })} />
     </QueryClientProvider>,
   );
 

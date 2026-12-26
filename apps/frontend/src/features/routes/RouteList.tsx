@@ -1,28 +1,17 @@
-import type { ListRoutesQuery } from "@repo/shared";
-import { isRouteSent, newRoutesFrom, toErrorCode } from "@repo/shared/client";
+import { isRouteSent, toErrorCode } from "@repo/shared/client";
 import { Link } from "@tanstack/react-router";
 import { useAbility } from "../../api/auth";
 import { routePhotoUrl, useRoutes } from "../../api/routes";
 import { Button } from "../../components/Button";
-import { LoadingState } from "../../components/LoadingState";
 import { formatCalendarDate, formatNumber, formatPersonName, formatRating } from "../../lib/format";
 import { ascentStatusKey, useMessages } from "../../lib/messages";
 import { useToday } from "../../lib/useToday";
 import { QuickLog } from "./QuickLog";
 import { RouteTag } from "./RouteTag";
+import { RouteListSkeleton } from "./RouteListSkeleton";
 import styles from "./RouteList.module.css";
-import type { RouteListSearch } from "./routeListSearch";
+import { routeListQuery, type RouteListSearch } from "./routeListSearch";
 import { routeTitle } from "./routeTitle";
-
-const toQuery = (search: RouteListSearch, today: string): ListRoutesQuery => ({
-  ...(search.gradeFrom ? { gradeFrom: search.gradeFrom } : {}),
-  ...(search.gradeTo ? { gradeTo: search.gradeTo } : {}),
-  ...(search.setterId ? { setterId: search.setterId } : {}),
-  ...(search.myStatus ? { myStatus: search.myStatus } : {}),
-  ...(search.newOnly ? { setFrom: newRoutesFrom(today) } : {}),
-  ...(search.stripped ? { stripped: true } : {}),
-  ...(search.sort ? { sort: search.sort } : {}),
-});
 
 const hasFilters = (search: RouteListSearch): boolean =>
   [search.gradeFrom, search.gradeTo, search.setterId, search.myStatus, search.newOnly, search.hideSent].some(
@@ -32,13 +21,13 @@ const hasFilters = (search: RouteListSearch): boolean =>
 export const RouteList = ({ search }: { search: RouteListSearch }) => {
   const { errorMessage, t } = useMessages();
   const today = useToday();
-  const routes = useRoutes(toQuery(search, today));
+  const routes = useRoutes(routeListQuery(search, today));
   const ability = useAbility();
   const canSet = ability.can("update", "Route");
   const canLog = ability.can("create", "RouteLog");
 
   if (routes.isPending) {
-    return <LoadingState label={t("routes.loading")} variant="card" />;
+    return <RouteListSkeleton label={t("routes.loading")} />;
   }
   if (routes.isError) {
     return (
@@ -73,7 +62,11 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
   }
 
   return (
-    <>
+    // While other filters load, the routes shown before stay, dimmed.
+    <div
+      className={[styles.results, routes.isPlaceholderData ? styles.stale : ""].filter(Boolean).join(" ")}
+      aria-busy={routes.isPlaceholderData || undefined}
+    >
       <p className={styles.count}>{t("routes.count", { count: formatNumber(shown.length) })}</p>
       <ul className={styles.list}>
         {shown.map((route) => {
@@ -88,6 +81,7 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
                     src={routePhotoUrl(route.id, route.photo.version)}
                     alt=""
                     loading="lazy"
+                    decoding="async"
                     width={route.photo.width}
                     height={route.photo.height}
                   />
@@ -137,6 +131,6 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
           );
         })}
       </ul>
-    </>
+    </div>
   );
 };

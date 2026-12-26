@@ -4,7 +4,10 @@ import type {
   CreateRouteLogBody,
   ListRouteSettersQuery,
   ListRoutesQuery,
+  ListRoutesResponse,
+  RouteDetailResponse,
   RouteHold,
+  RouteResponse,
   UpdateRouteLogBody,
 } from "@repo/shared";
 import {
@@ -15,6 +18,7 @@ import {
   deleteRouteLog,
   keysToInvalidateAfterRouteChange,
   replaceRouteHolds,
+  routeKeys,
   routePhotoPath,
   routeQueries,
   stripRoute,
@@ -23,13 +27,22 @@ import {
   updateRouteLog,
   uploadRoutePhoto,
 } from "@repo/shared/client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { env } from "../lib/env";
 import { api } from "./client";
+import { findCached } from "./findCached";
 
-export const useRoutes = (query: ListRoutesQuery) => useQuery(routeQueries.list(api, query));
+export const useRoutes = (query: ListRoutesQuery) =>
+  useQuery({ ...routeQueries.list(api, query), placeholderData: keepPreviousData });
 
 export const useRoute = (routeId: string) => useQuery(routeQueries.detail(api, routeId));
+
+// The route as the lists already loaded know it: everything but its holds and
+// log counts, to show while those load.
+export const useListedRoute = (routeId: string): RouteResponse | undefined => {
+  const queryClient = useQueryClient();
+  return findCached<ListRoutesResponse, RouteResponse>(queryClient, routeKeys.lists(), routeId);
+};
 
 export const useRouteLogs = (routeId: string) => useQuery(routeQueries.logs(api, routeId));
 
@@ -63,11 +76,25 @@ export const useStripRoute = (routeId: string) => useRouteChange(() => stripRout
 
 export const useUnstripRoute = (routeId: string) => useRouteChange(() => unstripRoute(api, routeId));
 
+// These answer with the whole route, so it shows at once; the lists follow.
+const useRouteDetailChange = <Input>(routeId: string, change: (input: Input) => Promise<RouteDetailResponse>) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSuccess: (route) => {
+      queryClient.setQueryData(routeKeys.detail(routeId), route);
+      for (const queryKey of keysToInvalidateAfterRouteChange) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    },
+  });
+};
+
 export const useSaveRouteHolds = (routeId: string) =>
-  useRouteChange((holds: readonly RouteHold[]) => replaceRouteHolds(api, routeId, holds));
+  useRouteDetailChange(routeId, (holds: readonly RouteHold[]) => replaceRouteHolds(api, routeId, holds));
 
 export const useUploadRoutePhoto = (routeId: string) =>
-  useRouteChange((photo: Blob) => uploadRoutePhoto(api, routeId, photo));
+  useRouteDetailChange(routeId, (photo: Blob) => uploadRoutePhoto(api, routeId, photo));
 
 export const useLogAscent = (routeId: string) =>
   useRouteChange((body: CreateRouteLogBody) => createRouteLog(api, routeId, body));

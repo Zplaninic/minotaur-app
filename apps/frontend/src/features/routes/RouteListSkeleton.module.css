@@ -1,0 +1,84 @@
+.wrapper {
+  display: block;
+  animation: appear var(--duration-fast) ease var(--delay-loader) both;
+}
+
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The same grid and card shapes as RouteList.module.css. */
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-6) var(--space-4);
+}
+
+.card {
+  display: grid;
+  grid-template-columns: calc(var(--space-16) + var(--space-8)) 1fr;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-beige-10);
+  box-shadow: var(--shadow-raised);
+}
+
+.media {
+  min-height: calc(var(--space-16) * 2);
+  background-color: var(--color-green-dark-10);
+}
+
+.body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.bar {
+  height: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+      90deg,
+      var(--color-green-dark-10) 0%,
+      var(--color-beige-10) 50%,
+      var(--color-green-dark-10) 100%
+    )
+    0 0 / 200% 100%;
+  animation: shimmer var(--duration-shimmer) ease-in-out infinite;
+}
+
+.bar:first-child {
+  width: 70%;
+}
+
+@media (min-width: 48rem) {
+  .card {
+    grid-template-columns: 1fr;
+  }
+
+  .media {
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

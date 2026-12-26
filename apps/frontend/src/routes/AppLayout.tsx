@@ -5,8 +5,9 @@ import { useAbility, useLogout, useMe } from "../api/auth";
 import { Button } from "../components/Button";
 import { Logo } from "../components/Logo";
 import { useMessages } from "../lib/messages";
+import { useWarmUp } from "../lib/useWarmUp";
 import styles from "./AppLayout.module.css";
-import { LoadingState } from "../components/LoadingState";
+import { Splash } from "../components/Splash";
 import { TopProgress } from "../components/TopProgress";
 
 // Every page except login: only for logged-in members.
@@ -38,13 +39,24 @@ export const AppLayout = () => {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
+  const links = [
+    { to: "/members", label: t("nav.members"), show: ability.can("read", "Member") },
+    { to: "/groups", label: t("nav.groups"), show: ability.can("read", "Group") },
+    { to: "/routes", label: t("nav.routes"), show: ability.can("read", "Route") },
+    { to: "/subscriptions", label: t("nav.subscriptions"), show: ability.can("read", "Subscription") },
+    { to: "/enrollments", label: t("nav.enrollments"), show: ability.can("read", "EnrollmentRequest") },
+    { to: "/settings", label: t("nav.settings"), show: ability.can("read", "Team") },
+  ] as const;
+  // Settings only redirects, so its first section is loaded instead.
+  useWarmUp(links.filter((link) => link.show).map((link) => (link.to === "/settings" ? "/settings/team" : link.to)));
+
   // Picking a link closes the menu.
   const close = () => setOpen(false);
 
   if (me.isPending) {
     return (
-      <main className={styles.main}>
-        <LoadingState label={t("auth.checking")} variant="page" />
+      <main>
+        <Splash label={t("auth.checking")} />
       </main>
     );
   }
@@ -67,14 +79,6 @@ export const AppLayout = () => {
   }
 
   const fullName = `${me.data.name} ${me.data.surname}`;
-  const links = [
-    { to: "/members", label: t("nav.members"), show: ability.can("read", "Member") },
-    { to: "/groups", label: t("nav.groups"), show: ability.can("read", "Group") },
-    { to: "/routes", label: t("nav.routes"), show: ability.can("read", "Route") },
-    { to: "/subscriptions", label: t("nav.subscriptions"), show: ability.can("read", "Subscription") },
-    { to: "/enrollments", label: t("nav.enrollments"), show: ability.can("read", "EnrollmentRequest") },
-    { to: "/settings", label: t("nav.settings"), show: ability.can("read", "Team") },
-  ] as const;
   return (
     <>
       <TopProgress />

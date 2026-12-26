@@ -34,7 +34,7 @@ export const RoutesPage = () => {
           {ability.can("create", "Route") ? <Button onClick={() => setAdding(true)}>{t("routes.add")}</Button> : null}
         </div>
       </div>
-      <RouteFilters search={search} onChange={(next) => void navigate({ to: "/routes", search: next, replace: true })} />
+      <RouteFilters search={search} onChange={(next) => void navigate({ to: "/routes", search: next, replace: true, resetScroll: false })} />
       <RouteList search={search} />
       <Dialog open={adding} onClose={close} title={t("routeForm.title")}>
         <RouteForm
