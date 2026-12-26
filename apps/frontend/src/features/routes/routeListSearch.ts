@@ -22,7 +22,6 @@ export const routeListSearch = z.object({
   myStatus: myStatusFilter.optional().catch(undefined),
   newOnly: z.literal(true).optional().catch(undefined),
   hideSent: z.literal(true).optional().catch(undefined),
-  stripped: z.literal(true).optional().catch(undefined),
   sort: routeSort.optional().catch(undefined),
 });
 export type RouteListSearch = z.infer<typeof routeListSearch>;
@@ -35,18 +34,16 @@ declare module "@tanstack/react-router" {
   }
 }
 
-// The list request behind the address.
+// The list request behind the address: only routes on the wall. Stripped ones
+// stay in the database but are not listed.
 export const routeListQuery = (search: RouteListSearch, today: string): ListRoutesQuery => ({
   ...(search.gradeFrom ? { gradeFrom: search.gradeFrom } : {}),
   ...(search.gradeTo ? { gradeTo: search.gradeTo } : {}),
   ...(search.setterId ? { setterId: search.setterId } : {}),
   ...(search.myStatus ? { myStatus: search.myStatus } : {}),
   ...(search.newOnly ? { setFrom: newRoutesFrom(today) } : {}),
-  ...(search.stripped ? { stripped: true } : {}),
   ...(search.sort ? { sort: search.sort } : {}),
 });
 
-// The setters offered as a filter: those with a route in the list shown.
-export const routeSettersQuery = (search: RouteListSearch): ListRouteSettersQuery => ({
-  withRoutes: search.stripped ? "stripped" : "onWall",
-});
+// The setters offered as a filter: those with a route on the wall.
+export const ROUTE_SETTERS_QUERY: ListRouteSettersQuery = { withRoutes: "onWall" };

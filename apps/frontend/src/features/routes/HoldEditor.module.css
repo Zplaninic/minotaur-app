@@ -84,26 +84,30 @@
   cursor: nwse-resize;
 }
 
-/* Stays in view while a tall photo scrolls under it. */
+/* Under the photo, stuck to the bottom of the screen while a tall photo scrolls
+   behind it. The first two rows are for the chosen hold: its role, then size,
+   removal and Confirm. Undo and Done, for the whole route, come last. */
 .toolbar {
   position: sticky;
-  top: var(--space-2);
+  bottom: var(--space-2);
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3) var(--space-4);
   padding: var(--space-4);
   border-radius: var(--radius-lg);
   background-color: var(--color-beige-10);
-  box-shadow: var(--shadow-raised);
+  box-shadow: var(--shadow-overlay);
 }
 
 .roles {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: none;
@@ -127,12 +131,25 @@
   background-color: var(--color-red-10);
 }
 
-.actions {
+.sizeRow,
+.finishRow {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
+  gap: var(--space-2);
+}
+
+.sizeRow {
+  flex: 1 0 100%;
+}
+
+.confirm,
+.finishRow {
+  margin-left: auto;
+}
+
+.iconButton {
+  width: var(--space-12);
+  padding: 0;
+  font-size: var(--text-lg);
 }
 
 /* Pinned to the corner, so showing it never moves the buttons or the photo. */
@@ -143,8 +160,8 @@
   font-size: var(--text-sm);
 }
 
-/* Phone: the chosen hold's buttons stick to the bottom, in rows a thumb can
-   reach. The photo leaves room for them on the screen. */
+/* Phone: every row fills the width, for the thumb. The photo leaves room for
+   the bar on the screen. */
 @media (width < 48rem) {
   .editor {
     gap: var(--space-3);
@@ -156,35 +173,31 @@
   }
 
   .toolbar {
-    top: auto;
-    bottom: var(--space-2);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     padding: var(--space-3);
-    box-shadow: var(--shadow-overlay);
-  }
-
-  .roles {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    min-width: 0;
   }
 
   .roles legend {
     font-size: var(--text-sm);
   }
 
-  /* The chosen hold's size and removal, then Undo and Done. */
+  /* The chosen hold's size, removal and Confirm, then Undo and Done. */
   .sizeRow,
   .finishRow {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 2fr)) repeat(2, minmax(0, 3fr));
     gap: var(--space-2);
   }
 
   .finishRow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-left: 0;
+  }
+
+  .confirm {
+    margin-left: 0;
   }
 
   .sizeRow button,
@@ -195,6 +208,7 @@
   }
 
   .sizeRow .iconButton {
+    width: auto;
     font-size: var(--text-lg);
   }
 

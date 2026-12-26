@@ -165,11 +165,9 @@ describe("RoutesPage", () => {
     expect(screen.getByRole("button", { name: t("routes.filter.more") })).toBeInTheDocument();
   });
 
-  it("offers only the setters of routes in the tab in view", async () => {
+  it("offers only the setters of routes on the wall", async () => {
     renderPage();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/routes/setters?withRoutes=onWall", expect.anything()));
-    fireEvent.click(screen.getByRole("button", { name: t("routes.stripped") }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/routes/setters?withRoutes=stripped", expect.anything()));
   });
 
   it("keeps the less used filters behind a button that counts them", async () => {
@@ -214,14 +212,10 @@ describe("RoutesPage", () => {
     expect(listCalls()).toContain("/routes?gradeFrom=6b&gradeTo=6b");
   });
 
-  it("switches to stripped routes with a tab", async () => {
-    renderPage();
+  it("ignores an old link to the stripped routes", async () => {
+    renderPage("/routes?stripped=true");
     await screen.findByRole("link", { name: "Prvi korak" });
-    const stripped = screen.getByRole("button", { name: t("routes.stripped") });
-    fireEvent.click(stripped);
-    await waitFor(() => expect(listCalls()).toContain("/routes?stripped=true"));
-    expect(stripped).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: t("routes.onWall") })).toHaveAttribute("aria-pressed", "false");
+    expect(listCalls().filter((path) => path.includes("stripped"))).toEqual([]);
   });
 
   it("goes back to the same filters from a route", async () => {

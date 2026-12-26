@@ -46,7 +46,7 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
   if (shown.length === 0 && !hasFilters(search)) {
     return (
       <div className={styles.state}>
-        <p>{t(search.stripped ? "routes.noneStripped" : "routes.noneOnWall")}</p>
+        <p>{t("routes.noneOnWall")}</p>
       </div>
     );
   }
@@ -54,7 +54,7 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
     return (
       <div className={styles.state}>
         <p>{t("routes.empty")}</p>
-        <Link to="/routes" search={search.stripped ? { stripped: true } : {}} className={styles.clearAll}>
+        <Link to="/routes" search={{}} className={styles.clearAll}>
           {t("routes.clearAll")}
         </Link>
       </div>

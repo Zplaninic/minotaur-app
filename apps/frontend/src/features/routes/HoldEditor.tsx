@@ -75,7 +75,7 @@ const isTouch = (event: PointerEvent): boolean => event.pointerType === "touch" 
 
 // Click the photo to add a hold, drag a hold to move it, drag its handle to
 // resize it. By touch a tap adds or chooses a hold, only the chosen hold can be
-// dragged, one finger scrolls and two fingers zoom. The chosen hold's role is set with the buttons or Enter. Changes
+// dragged, one finger scrolls and two fingers zoom. The chosen hold's role is set with the buttons or Enter. Confirm lets go of it. Changes
 // save on their own; Done saves what is left and closes the editor, once the
 // route has its start and finish holds.
 export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDone }: HoldEditorProps) => {
@@ -382,8 +382,10 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
       {t("holdEditor.undo")}
     </Button>
   );
+  // Stands back while a hold is chosen: confirming that hold comes first.
   const doneButton = (
     <Button
+      variant={selectedHold ? "secondary" : "primary"}
       pending={finishing}
       disabled={problems.length > 0}
       aria-describedby={problems.length > 0 ? "hold-editor-problems" : undefined}
@@ -424,13 +426,12 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
         </Button>
       </div>
     ) : null;
-  // Always shown, so the photo does not move when a hold is chosen; its buttons
-  // wait for a chosen hold. On a phone it shares one bar with size, undo and
-  // Done.
+  // Always shown, so the bar keeps its size when a hold is chosen; its buttons
+  // wait for a chosen hold.
   const holdControls = (
     <fieldset className={styles.roles} disabled={!selectedHold}>
       <legend>
-        {selectedHold ? t("holdEditor.role") : full ? t("holdEditor.full") : t(narrow ? "holdEditor.noneSelectedShort" : "holdEditor.noneSelected")}
+        {selectedHold ? t("holdEditor.role") : full ? t("holdEditor.full") : t("holdEditor.noneSelected")}
       </legend>
       {holdRole.options.map((role) => (
         <Button
@@ -442,37 +443,12 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
           {t(holdRoleKey(role))}
         </Button>
       ))}
-      {narrow ? null : (
-        <>
-          <Button variant="secondary" onClick={() => scale(1 / SCALE_STEP)}>
-            {t("holdEditor.smaller")}
-          </Button>
-          <Button variant="secondary" onClick={() => scale(SCALE_STEP)}>
-            {t("holdEditor.bigger")}
-          </Button>
-          <Button variant="secondary" onClick={() => selected !== null && remove(selected)}>
-            {t("holdEditor.remove")}
-          </Button>
-        </>
-      )}
     </fieldset>
   );
 
   return (
     <div className={styles.editor}>
       <p className={styles.hint}>{t(narrow ? "holdEditor.touchHint" : "holdEditor.hint")}</p>
-      {narrow ? null : (
-        <div className={styles.toolbar}>
-          {holdControls}
-          <div className={styles.actions}>
-            {saveStatus}
-            {undoButton}
-            {doneButton}
-          </div>
-          {setupProblems}
-          {saveError}
-        </div>
-      )}
       <div className={styles.photoActions}>{zoomControls}</div>
 
       <div ref={frameRef} className={styles.frame} data-zoomed={zoom > MIN_ZOOM}>
@@ -540,47 +516,48 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
           ) : null}
         </RoutePhoto>
       </div>
-      {narrow ? (
-        <>
-          <div className={styles.toolbar}>
-            {holdControls}
-            <div className={styles.sizeRow}>
-              <Button
-                variant="secondary"
-                className={styles.iconButton}
-                disabled={!selectedHold}
-                aria-label={t("holdEditor.smaller")}
-                onClick={() => scale(1 / SCALE_STEP)}
-              >
-                −
-              </Button>
-              <Button
-                variant="secondary"
-                className={styles.iconButton}
-                disabled={!selectedHold}
-                aria-label={t("holdEditor.bigger")}
-                onClick={() => scale(SCALE_STEP)}
-              >
-                +
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={!selectedHold}
-                onClick={() => selected !== null && remove(selected)}
-              >
-                {t("holdEditor.remove")}
-              </Button>
-            </div>
-            <div className={styles.finishRow}>
-              {undoButton}
-              {doneButton}
-            </div>
-            {saveStatus}
-            {saveError}
-          </div>
-          {setupProblems}
-        </>
-      ) : null}
+      <div className={styles.toolbar}>
+        {holdControls}
+        <div className={styles.sizeRow}>
+          <Button
+            variant="secondary"
+            className={styles.iconButton}
+            disabled={!selectedHold}
+            aria-label={t("holdEditor.smaller")}
+            title={t("holdEditor.smaller")}
+            onClick={() => scale(1 / SCALE_STEP)}
+          >
+            −
+          </Button>
+          <Button
+            variant="secondary"
+            className={styles.iconButton}
+            disabled={!selectedHold}
+            aria-label={t("holdEditor.bigger")}
+            title={t("holdEditor.bigger")}
+            onClick={() => scale(SCALE_STEP)}
+          >
+            +
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={!selectedHold}
+            onClick={() => selected !== null && remove(selected)}
+          >
+            {t("holdEditor.remove")}
+          </Button>
+          <Button className={styles.confirm} disabled={!selectedHold} onClick={deselect}>
+            {t("holdEditor.confirm")}
+          </Button>
+        </div>
+        <div className={styles.finishRow}>
+          {undoButton}
+          {doneButton}
+        </div>
+        {saveStatus}
+        {saveError}
+      </div>
+      {setupProblems}
     </div>
   );
 };
