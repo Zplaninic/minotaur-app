@@ -184,6 +184,16 @@ describe("routes", () => {
     expect(listRouteSettersResponse.parse(response.json()).items).toHaveLength(2);
   });
 
+  it("lists only the setters of routes on the wall with withRoutes", async () => {
+    await createRoute();
+    const response = await app.inject({ method: "GET", url: "/routes/setters?withRoutes=onWall", headers: trainer });
+    expect(listRouteSettersResponse.parse(response.json()).items.map((setter) => setter.id)).toEqual([trainerId]);
+  });
+
+  it("rejects an unknown withRoutes", async () => {
+    expectError(await app.inject({ method: "GET", url: "/routes/setters?withRoutes=all", headers: trainer }), 400, "VALIDATION_ERROR");
+  });
+
   it("answers UNAUTHORIZED before looking at an invalid body", async () => {
     expectError(await app.inject({ method: "POST", url: "/routes", payload: {} }), 401, "UNAUTHORIZED");
   });

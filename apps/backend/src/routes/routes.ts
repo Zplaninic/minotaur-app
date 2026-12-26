@@ -5,6 +5,7 @@ import {
   createRouteLogBody,
   listRouteCommentsResponse,
   listRouteLogsResponse,
+  listRouteSettersQuery,
   listRouteSettersResponse,
   listRoutesQuery,
   listRoutesResponse,
@@ -92,9 +93,12 @@ export const routeRoutes: FastifyPluginAsync = async (app) => {
     "/setters",
     {
       onRequest: app.requireAbility("read", "Route"),
-      schema: { response: { 200: listRouteSettersResponse, ...guardedErrorResponses() } },
+      schema: {
+        querystring: listRouteSettersQuery,
+        response: { 200: listRouteSettersResponse, ...guardedErrorResponses(400) },
+      },
     },
-    async (request) => listRouteSetters(app.db, orgIdOf(request)),
+    async (request) => listRouteSetters(app.db, orgIdOf(request), request.query),
   );
 
   routes.post(

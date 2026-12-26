@@ -301,4 +301,15 @@ describe("listRouteSetters", () => {
     const { items } = await listRouteSetters(prisma, Number(orgId));
     expect(items.map((item) => item.surname).sort()).toEqual(["admin", "trainer"]);
   });
+
+  it("lists only who set a route on the wall, or a stripped one", async () => {
+    const admin = await createLoginMember(prisma, orgId, "admin");
+    const stripped = await createRoute(prisma, actor, route({ setterId: String(admin.userId) }), TODAY);
+    await stripRoute(prisma, actor, stripped.id, NOW);
+    await createRoute(prisma, actor, route(), TODAY);
+    const surnames = async (withRoutes: "onWall" | "stripped") =>
+      (await listRouteSetters(prisma, Number(orgId), { withRoutes })).items.map((item) => item.surname);
+    expect(await surnames("onWall")).toEqual(["trainer"]);
+    expect(await surnames("stripped")).toEqual(["admin"]);
+  });
 });

@@ -9,6 +9,7 @@ import {
   type CreateRouteBody,
   type FrenchGrade,
   type GradeBandResponse,
+  type ListRouteSettersQuery,
   type ListRouteSettersResponse,
   type ListRoutesQuery,
   type ListRoutesResponse,
@@ -233,10 +234,19 @@ export const getRoute = async (db: Db, actor: Actor, routeId: string): Promise<R
   return { ...toRouteResponse(route, stats, bands), holds: route.holds, logCounts: stats.logCounts };
 };
 
-// The team: they set routes.
-export const listRouteSetters = async (db: Db, orgId: number): Promise<ListRouteSettersResponse> => {
+// The team, who can set routes. With withRoutes, instead the users who set a
+// route on the wall or a stripped one: whoever the route cards name, even
+// someone who has since left the team.
+export const listRouteSetters = async (
+  db: Db,
+  orgId: number,
+  query: ListRouteSettersQuery = {},
+): Promise<ListRouteSettersResponse> => {
   const setters = await db.user.findMany({
-    where: { orgId, deletedAt: null, role: { in: [...STAFF_ROLES] } },
+    where:
+      query.withRoutes === undefined
+        ? { orgId, deletedAt: null, role: { in: [...STAFF_ROLES] } }
+        : { orgId, setRoutes: { some: { orgId, strippedAt: query.withRoutes === "stripped" ? { not: null } : null } } },
     select: personSelect,
     orderBy: [{ name: "asc" }, { surname: "asc" }, { id: "asc" }],
   });
