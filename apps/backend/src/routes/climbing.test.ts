@@ -280,7 +280,7 @@ describe("route logs", () => {
     const logged = await app.inject({
       method: "POST",
       url: `/routes/${id}/logs`,
-      payload: { status: "sent", climbedOn: "2026-12-18", grade: "6c", rating: 4 },
+      payload: { status: "redpoint", climbedOn: "2026-12-18", grade: "6c", rating: 4 },
       headers: trainer,
     });
     expect(logged.statusCode).toBe(201);
@@ -292,7 +292,7 @@ describe("route logs", () => {
       gradeVotes: 1,
       averageRating: 4,
       ratingCount: 1,
-      logCounts: { flash: 0, sent: 1, project: 0, attempt: 0 },
+      logCounts: { flash: 0, redpoint: 1 },
     });
   });
 
@@ -301,7 +301,7 @@ describe("route logs", () => {
     const response = await app.inject({
       method: "POST",
       url: `/routes/${id}/logs`,
-      payload: { status: "project", climbedOn: "2026-12-18", grade: "6c" },
+      payload: { status: "attempt", climbedOn: "2026-12-18", grade: "6c" },
       headers: trainer,
     });
     expectError(response, 400, "VALIDATION_ERROR");
@@ -310,12 +310,34 @@ describe("route logs", () => {
   it("filters by the member's status and rejects an unknown one", async () => {
     const id = await createRoute();
     await createRoute();
-    await app.inject({ method: "POST", url: `/routes/${id}/logs`, payload: { status: "project", climbedOn: "2026-12-18" }, headers: trainer });
-    const projects = await app.inject({ method: "GET", url: "/routes?myStatus=project", headers: trainer });
-    expect(listRoutesResponse.parse(projects.json()).items.map((route) => route.id)).toEqual([id]);
+    await app.inject({ method: "POST", url: `/routes/${id}/logs`, payload: { status: "attempt", climbedOn: "2026-12-18" }, headers: trainer });
+    const attempts = await app.inject({ method: "GET", url: "/routes?myStatus=attempt", headers: trainer });
+    expect(listRoutesResponse.parse(attempts.json()).items.map((route) => route.id)).toEqual([id]);
+    expectError(await app.inject({ method: "GET", url: "/routes?myStatus=project", headers: trainer }), 400, "VALIDATION_ERROR");
     const fresh = await app.inject({ method: "GET", url: "/routes?myStatus=none", headers: trainer });
     expect(listRoutesResponse.parse(fresh.json()).items).toHaveLength(1);
     expectError(await app.inject({ method: "GET", url: "/routes?myStatus=done", headers: trainer }), 400, "VALIDATION_ERROR");
+  });
+
+  it("edits the member's send, and refuses a second log after it", async () => {
+    const id = await createRoute();
+    const url = `/routes/${id}/logs`;
+    const send = routeLogResponse.parse(
+      (await app.inject({ method: "POST", url, payload: { status: "redpoint", climbedOn: "2026-12-17" }, headers: trainer })).json(),
+    );
+    expectError(await app.inject({ method: "POST", url, payload: { status: "redpoint", climbedOn: "2026-12-18" }, headers: trainer }), 409, "CONFLICT");
+    const edited = await app.inject({
+      method: "PUT",
+      url: `${url}/${send.id}`,
+      payload: { status: "redpoint", climbedOn: "2026-12-18", grade: "6b", rating: 5 },
+      headers: trainer,
+    });
+    expect(routeLogResponse.parse(edited.json())).toMatchObject({ id: send.id, climbedOn: "2026-12-18", grade: "6b", rating: 5 });
+    expectError(
+      await app.inject({ method: "PUT", url: `${url}/${send.id}`, payload: { status: "attempt", climbedOn: "2026-12-18", grade: "6b" }, headers: trainer }),
+      400,
+      "VALIDATION_ERROR",
+    );
   });
 
   it("rejects an unknown status", async () => {
@@ -389,7 +411,7 @@ describe("route comments", () => {
 });
 
 describe("a climber", () => {
-  const logAs = (id: string, headers: { authorization: string }, status = "sent") =>
+  const logAs = (id: string, headers: { authorization: string }, status = "redpoint") =>
     app.inject({ method: "POST", url: `/routes/${id}/logs`, payload: { status, climbedOn: "2026-12-18" }, headers });
 
   it("browses the routes, setters and grade bands", async () => {

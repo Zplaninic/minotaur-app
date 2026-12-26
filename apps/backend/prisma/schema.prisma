@@ -483,10 +483,10 @@ enum HoldRole {
 }
 
 // Mirrors ascentStatus in @repo/shared.
+// Flash and redpoint are sends, which everyone sees; attempts are private.
 enum AscentStatus {
   flash
-  sent
-  project
+  redpoint
   attempt
 
   @@map("ascent_status")

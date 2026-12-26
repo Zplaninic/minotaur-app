@@ -107,7 +107,7 @@ const createClub = async (name: string, prefix: string): Promise<{ orgId: string
     app.db,
     { orgId: actor.orgId, userId: Number(trainerId) },
     route.id,
-    { status: "sent", climbedOn: today },
+    { status: "redpoint", climbedOn: today },
     new Date(),
     config.GYM_TIME_ZONE,
   );
@@ -358,6 +358,7 @@ describe("another org's records answer NOT_FOUND", () => {
     const url = `/routes/${theirs.routeId}/logs`;
     await expectNotFound(await call("GET", url));
     await expectNotFound(await call("POST", url, { status: "flash", climbedOn: today }));
+    await expectNotFound(await call("PUT", `${url}/${theirs.logId}`, { status: "redpoint", climbedOn: today }));
     await expectNotFound(await call("DELETE", `${url}/${theirs.logId}`));
     expect(await app.db.routeLog.count({ where: { routeId: Number(theirs.routeId) } })).toBe(1);
   });

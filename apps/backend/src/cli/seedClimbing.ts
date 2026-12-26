@@ -53,7 +53,6 @@ const seededRandom = (seed: number) => {
 };
 const random = seededRandom(2412);
 const between = (min: number, max: number): number => min + Math.floor(random() * (max - min + 1));
-const pick = <Item>(items: readonly Item[]): Item => items[between(0, items.length - 1)] as Item;
 const shuffled = <Item>(items: readonly Item[]): Item[] =>
   items
     .map((item) => ({ item, key: random() }))
@@ -73,19 +72,19 @@ const addDays = (isoDate: string, days: number): string =>
 const daysBetween = (from: string, to: string): number => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
 
 // A climber's tries on one route, oldest first: a flash only as the first,
-// projects and attempts before a send.
+// attempts before a send, and at most one send.
 const triesOn = (): AscentStatus[] => {
   const roll = random();
   if (roll < 0.2) {
     return ["flash"];
   }
   if (roll < 0.55) {
-    return ["sent"];
+    return ["redpoint"];
   }
   if (roll < 0.8) {
-    return ["attempt", "sent"];
+    return ["attempt", "redpoint"];
   }
-  return [pick(["project", "attempt"] as const)];
+  return ["attempt"];
 };
 
 const seedRoute = async (db: Db, orgId: number, route: { id: number; setOn: Date }, userIds: number[], now: Date, today: string) => {

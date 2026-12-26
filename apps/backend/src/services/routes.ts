@@ -4,7 +4,6 @@ import {
   gradeBandFor,
   gradesBetween,
   holdsProblems,
-  isSend,
   type AscentStatus,
   type CreateRouteBody,
   type FrenchGrade,
@@ -68,7 +67,7 @@ const toPerson = (person: { id: number; name: string; surname: string }) => ({
 
 // What everyone's logs say about a route.
 type RouteStats = {
-  // How many users flashed or sent it.
+  // How many users flashed or redpointed it.
   sendCount: number;
   communityGrade: FrenchGrade | null;
   gradeVotes: number;
@@ -83,20 +82,22 @@ const emptyStats = (): RouteStats => ({
   gradeVotes: 0,
   averageRating: null,
   ratingCount: 0,
-  logCounts: { flash: 0, sent: 0, project: 0, attempt: 0 },
+  logCounts: { flash: 0, redpoint: 0 },
 });
 
 type StatsLog = { userId: number; status: AscentStatus; grade: FrenchGrade | null; rating: number | null };
 
-// Logs come newest first, so each user's first grade and rating are the ones that count.
+// Logs come newest first, so each user's first grade and rating are the ones
+// that count. Attempts are private: they count only towards the anonymous
+// average rating.
 const toRouteStats = (logs: readonly StatsLog[]): RouteStats => {
   const stats = emptyStats();
   const senders = new Set<number>();
   const grades = new Map<number, FrenchGrade>();
   const ratings = new Map<number, number>();
   for (const log of logs) {
-    stats.logCounts[log.status] += 1;
-    if (isSend(log.status)) {
+    if (log.status !== "attempt") {
+      stats.logCounts[log.status] += 1;
       senders.add(log.userId);
     }
     if (log.grade !== null && !grades.has(log.userId)) {
