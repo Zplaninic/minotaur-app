@@ -34,13 +34,10 @@
   color: var(--color-beige-10);
 }
 
-.sent {
+.redpoint {
   background-color: var(--color-green-light-60);
 }
 
-.project {
-  background-color: var(--color-red-20);
-}
 
 .attempt {
   background-color: var(--color-green-dark-10);

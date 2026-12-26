@@ -40,7 +40,7 @@ const route: RouteDetailResponse = {
   ratingCount: 0,
   createdAt: "2026-12-17T10:00:00.000Z",
   updatedAt: "2026-12-17T10:00:00.000Z",
-  logCounts: { flash: 0, sent: 0, project: 0, attempt: 0 },
+  logCounts: { flash: 0, redpoint: 0 },
   holds: [
     { role: "start", cx: 0.4, cy: 0.9, rx: 0.03, ry: 0.02 },
     { role: "hand", cx: 0.5, cy: 0.5, rx: 0.03, ry: 0.02 },
@@ -50,7 +50,7 @@ const route: RouteDetailResponse = {
 const otherLog = {
   id: "5",
   member: { id: "2", name: "Petra", surname: "Kovač" },
-  status: "project" as const,
+  status: "redpoint" as const,
   climbedOn: "2026-12-18",
   createdAt: "2026-12-18T10:00:00.000Z",
 };

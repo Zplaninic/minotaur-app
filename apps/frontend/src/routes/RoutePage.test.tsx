@@ -41,7 +41,7 @@ const route: RouteDetailResponse = {
   ratingCount: 0,
   createdAt: "2026-12-17T10:00:00.000Z",
   updatedAt: "2026-12-17T10:00:00.000Z",
-  logCounts: { flash: 0, sent: 0, project: 0, attempt: 0 },
+  logCounts: { flash: 0, redpoint: 0 },
   holds: [
     { role: "start", cx: 0.4, cy: 0.9, rx: 0.03, ry: 0.02 },
     { role: "hand", cx: 0.5, cy: 0.5, rx: 0.03, ry: 0.02 },
@@ -51,7 +51,7 @@ const route: RouteDetailResponse = {
 const otherLog = {
   id: "5",
   user: { id: "2", name: "Petra", surname: "Kovač" },
-  status: "project" as const,
+  status: "redpoint" as const,
   climbedOn: "2026-12-18",
   grade: null,
   rating: 3,
@@ -195,34 +195,49 @@ describe("RoutePage", () => {
     expect(JSON.parse(String(init?.body))).toMatchObject({ status: "flash" });
   });
 
-  it("sends a grade and a rating with a send, and no grade with a project", async () => {
+  it("sends a grade and a rating with a send, and no grade with an attempt", async () => {
     renderPage();
-    fireEvent.click(await screen.findByLabelText(t("ascentStatus.sent")));
+    fireEvent.click(await screen.findByLabelText(t("ascentStatus.redpoint")));
     fireEvent.change(screen.getByLabelText(t("routeLog.grade"), { exact: false }), { target: { value: "6c" } });
     fireEvent.click(screen.getByLabelText(t("routeLog.stars", { count: "4" })));
-    fireEvent.click(screen.getByLabelText(t("ascentStatus.project")));
+    fireEvent.click(screen.getByLabelText(t("ascentStatus.attempt")));
     expect(screen.queryByLabelText(t("routeLog.grade"), { exact: false })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText(t("ascentStatus.sent")));
+    expect(screen.getByText(t("routeLog.attemptPrivate"))).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(t("ascentStatus.redpoint")));
     fireEvent.click(screen.getByRole("button", { name: t("routeLog.submit") }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith("/routes/1/logs", expect.anything(), expect.objectContaining({ method: "POST" })),
     );
     const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes/1/logs" && call?.method === "POST") ?? [];
-    expect(JSON.parse(String(init?.body))).toMatchObject({ status: "sent", grade: "6c", rating: 4 });
+    expect(JSON.parse(String(init?.body))).toMatchObject({ status: "redpoint", grade: "6c", rating: 4 });
     expect(await screen.findByText(t("routeLog.saved"))).toBeInTheDocument();
     expect(screen.getByLabelText(t("routeLog.grade"), { exact: false })).toHaveValue("6c");
     expect(screen.getByLabelText(t("routeLog.stars", { count: "4" }))).toBeChecked();
   });
 
-  it("starts the log form from the member's saved grade and rating", async () => {
+  it("edits the member's send instead of logging the route again", async () => {
     const fallback = fetchMock.getMockImplementation();
-    const myLog = { ...otherLog, id: "6", user: { id: me.userId, name: me.name, surname: me.surname }, status: "sent" as const, grade: "6b+" as const, rating: 4 };
+    const myLog = { ...otherLog, id: "6", user: { id: me.userId, name: me.name, surname: me.surname }, grade: "6b+" as const, rating: 4 };
     fetchMock.mockImplementation(async (path, schema, init) =>
-      path === "/routes/1/logs" && !init?.method ? { items: [otherLog, myLog] } : fallback?.(path, schema, init),
+      path === "/routes/1/logs" && !init?.method
+        ? { items: [otherLog, myLog] }
+        : path === "/routes/1/logs/6"
+          ? { ...myLog, rating: 5 }
+          : fallback?.(path, schema, init),
     );
     renderPage();
     await waitFor(() => expect(screen.getByLabelText(t("routeLog.grade"), { exact: false })).toHaveValue("6b+"));
     expect(screen.getByLabelText(t("routeLog.stars", { count: "4" }))).toBeChecked();
+    expect(screen.getByText(t("routeLog.editHint"))).toBeInTheDocument();
+    expect(screen.queryByLabelText(t("ascentStatus.attempt"))).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText(t("routeLog.stars", { count: "5" })));
+    fireEvent.click(screen.getByRole("button", { name: t("routeLog.submitEdit") }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/routes/1/logs/6", expect.anything(), expect.objectContaining({ method: "PUT" })),
+    );
+    const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes/1/logs/6" && call?.method === "PUT") ?? [];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ status: "redpoint", grade: "6b+", rating: 5 });
   });
 
   it("shows the climbers' grade, the rating and the log statistics", async () => {
@@ -235,7 +250,7 @@ describe("RoutePage", () => {
             gradeVotes: 2,
             averageRating: 3.5,
             ratingCount: 2,
-            logCounts: { flash: 1, sent: 2, project: 1, attempt: 0 },
+            logCounts: { flash: 1, redpoint: 2 },
           }
         : fallback?.(path, schema, init),
     );
@@ -246,7 +261,7 @@ describe("RoutePage", () => {
     const rating = screen.getByText(t("route.averageRating")).closest("div") as HTMLElement;
     expect(within(rating).getByText(t("route.ratingOutOf", { rating: "3.5" }))).toBeInTheDocument();
     const bars = screen.getByRole("list", { name: t("route.stats.chart") });
-    expect(within(bars).getByText(t("route.stats.bar", { status: t("ascentStatus.sent"), count: "2" }))).toBeInTheDocument();
+    expect(within(bars).getByText(t("route.stats.bar", { status: t("ascentStatus.redpoint"), count: "2" }))).toBeInTheDocument();
     const climbed = screen.getByText(t("route.stats.climbed")).closest("div") as HTMLElement;
     expect(within(climbed).getByText("3")).toBeInTheDocument();
     expect(await screen.findByText(t("routeLog.ratingValue", { rating: "3" }))).toBeInTheDocument();

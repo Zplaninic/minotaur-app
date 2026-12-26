@@ -1,4 +1,12 @@
-import type { CreateRouteBody, CreateRouteCommentBody, CreateRouteLogBody, ListRouteSettersQuery, ListRoutesQuery, RouteHold } from "@repo/shared";
+import type {
+  CreateRouteBody,
+  CreateRouteCommentBody,
+  CreateRouteLogBody,
+  ListRouteSettersQuery,
+  ListRoutesQuery,
+  RouteHold,
+  UpdateRouteLogBody,
+} from "@repo/shared";
 import {
   createRoute,
   createRouteComment,
@@ -12,6 +20,7 @@ import {
   stripRoute,
   unstripRoute,
   updateRoute,
+  updateRouteLog,
   uploadRoutePhoto,
 } from "@repo/shared/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -62,6 +71,9 @@ export const useUploadRoutePhoto = (routeId: string) =>
 
 export const useLogAscent = (routeId: string) =>
   useRouteChange((body: CreateRouteLogBody) => createRouteLog(api, routeId, body));
+
+export const useUpdateRouteLog = (routeId: string) =>
+  useRouteChange(({ logId, body }: { logId: string; body: UpdateRouteLogBody }) => updateRouteLog(api, routeId, logId, body));
 
 export const useDeleteRouteLog = (routeId: string) => useRouteChange((logId: string) => deleteRouteLog(api, routeId, logId));
 

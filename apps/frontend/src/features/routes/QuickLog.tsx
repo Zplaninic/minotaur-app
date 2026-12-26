@@ -2,7 +2,7 @@ import { canLogFlash, type AscentStatus, type RouteResponse } from "@repo/shared
 import { toErrorCode } from "@repo/shared/client";
 import { useLogAscent } from "../../api/routes";
 import { Spinner } from "../../components/Spinner";
-import { useMessages } from "../../lib/messages";
+import { ascentStatusKey, useMessages } from "../../lib/messages";
 import { useToday } from "../../lib/useToday";
 import styles from "./QuickLog.module.css";
 
@@ -11,15 +11,15 @@ type QuickLogProps = {
   title: string;
 };
 
-// Logs a send, or a flash before the member's first log, for today, without
-// opening the route.
+// Logs a redpoint, or a flash before the member's first log, for today,
+// without opening the route.
 export const QuickLog = ({ route, title }: QuickLogProps) => {
   const { errorMessage, t } = useMessages();
   const today = useToday();
   const logAscent = useLogAscent(route.id);
   const log = (status: AscentStatus) => logAscent.mutate({ status, climbedOn: today });
   const options: { status: AscentStatus; label: string }[] = [
-    { status: "sent", label: t("routes.quick.sentLabel", { title }) },
+    { status: "redpoint", label: t("routes.quick.redpointLabel", { title }) },
     ...(canLogFlash(route.myBestStatus) ? [{ status: "flash" as const, label: t("routes.quick.flashLabel", { title }) }] : []),
   ];
 
@@ -39,7 +39,7 @@ export const QuickLog = ({ route, title }: QuickLogProps) => {
               aria-label={option.label}
             >
               {pending ? <Spinner size="sm" /> : null}
-              {t(option.status === "sent" ? "ascentStatus.sent" : "ascentStatus.flash")}
+              {t(ascentStatusKey(option.status))}
             </button>
           );
         })}

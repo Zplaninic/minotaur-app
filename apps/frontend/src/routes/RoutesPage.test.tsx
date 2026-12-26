@@ -68,7 +68,7 @@ beforeEach(() => {
       return { ...spray, id: "7" };
     }
     if (path === "/routes/2/logs" && init?.method === "POST") {
-      return { id: "11", user: krompir.setter, status: "sent", climbedOn: "2026-12-20", grade: null, rating: null, createdAt: "2026-12-20T10:00:00.000Z" };
+      return { id: "11", user: krompir.setter, status: "redpoint", climbedOn: "2026-12-20", grade: null, rating: null, createdAt: "2026-12-20T10:00:00.000Z" };
     }
     if (path.startsWith("/routes?") || path === "/routes") {
       return { items: path.includes("gradeFrom=7a") ? [spray] : [krompir, spray] };
@@ -131,14 +131,14 @@ describe("RoutesPage", () => {
     renderPage();
     const sprayTitle = t("routes.unnamed", { grade: "7a" });
     await screen.findByRole("link", { name: "Prvi korak" });
-    expect(screen.queryByRole("button", { name: t("routes.quick.sentLabel", { title: "Prvi korak" }) })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("routes.quick.redpointLabel", { title: "Prvi korak" }) })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: t("routes.quick.flashLabel", { title: sprayTitle }) })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: t("routes.quick.sentLabel", { title: sprayTitle }) }));
+    fireEvent.click(screen.getByRole("button", { name: t("routes.quick.redpointLabel", { title: sprayTitle }) }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith("/routes/2/logs", expect.anything(), expect.objectContaining({ method: "POST" })),
     );
     const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes/2/logs" && call?.method === "POST") ?? [];
-    expect(JSON.parse(String(init?.body))).toMatchObject({ status: "sent" });
+    expect(JSON.parse(String(init?.body))).toMatchObject({ status: "redpoint" });
   });
 
   it("filters by a grade color's range with a chip, not counted as a panel filter", async () => {

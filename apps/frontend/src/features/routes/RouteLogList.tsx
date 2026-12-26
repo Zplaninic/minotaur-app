@@ -7,7 +7,8 @@ import { formatCalendarDate, formatNumber, formatPersonName } from "../../lib/fo
 import { ascentStatusKey, useMessages } from "../../lib/messages";
 import styles from "./RouteLogList.module.css";
 
-// Everyone's logs of the route, newest climb first. Members delete their own.
+// Everyone's sends and the member's own attempts, newest climb first.
+// Members delete their own logs.
 export const RouteLogList = ({ routeId }: { routeId: string }) => {
   const { errorMessage, t } = useMessages();
   const me = useMe();
@@ -41,6 +42,7 @@ export const RouteLogList = ({ routeId }: { routeId: string }) => {
           <li key={log.id} className={styles.item}>
             <span className={styles.who}>{formatPersonName(log.user)}</span>
             <span className={[styles.status, styles[log.status]].join(" ")}>{t(ascentStatusKey(log.status))}</span>
+            {log.status === "attempt" ? <span className={styles.detail}>{t("routeLog.onlyYou")}</span> : null}
             {log.grade !== null ? <span className={styles.detail}>{t("routeLog.gradeValue", { grade: log.grade })}</span> : null}
             {log.rating !== null ? (
               <span className={styles.detail}>
