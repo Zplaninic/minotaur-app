@@ -8,6 +8,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createAppQueryClient } from "./api/queryClient";
+import { AppNotices } from "./features/pwa/AppNotices";
 import { createAppRouter } from "./routes/router";
 
 const queryClient = createAppQueryClient();
@@ -22,6 +23,7 @@ createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
+      <AppNotices />
     </QueryClientProvider>
   </StrictMode>,
 );

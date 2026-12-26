@@ -1,0 +1,27 @@
+.notices {
+  position: fixed;
+  inset: auto max(var(--space-4), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom))
+    max(var(--space-4), env(safe-area-inset-left));
+  display: grid;
+  justify-items: end;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  max-width: var(--width-dialog);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-beige-10);
+  box-shadow: var(--shadow-overlay);
+  color: var(--color-green-dark);
+  pointer-events: auto;
+}
+
+.notice p {
+  flex: 1 1 calc(var(--space-16) * 3);
+}

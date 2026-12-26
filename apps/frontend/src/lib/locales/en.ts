@@ -14,6 +14,11 @@ export const en = {
   "nav.settings": "Settings",
   "nav.logout": "Log out",
 
+  "pwa.updateReady": "A new version of the app is ready.",
+  "pwa.reload": "Reload",
+  "pwa.installHint": "Install the app: tap Share, then Add to Home Screen.",
+  "pwa.dismiss": "Dismiss",
+
   "home.greeting": "Hi, {name}",
 
   "login.title": "Log in",
