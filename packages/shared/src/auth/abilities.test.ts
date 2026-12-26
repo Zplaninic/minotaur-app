@@ -108,10 +108,20 @@ describe("defineAbilityFor", () => {
 
   it.each(["admin", "trainer"] as const)("lets %s set routes and log ascents", (role) => {
     const ability = defineAbilityFor({ userId: "1", role });
-    for (const subject of ["GradeBand", "Route", "RouteLog"] as const) {
+    for (const subject of ["Route", "RouteLog"] as const) {
       for (const action of ["read", "create", "update", "delete"] as const) {
         expect(ability.can(action, subject)).toBe(true);
       }
+    }
+  });
+
+  it("lets only admins set up grade colors; trainers see them", () => {
+    const admin = defineAbilityFor({ userId: "1", role: "admin" });
+    const trainer = defineAbilityFor({ userId: "1", role: "trainer" });
+    expect(trainer.can("read", "GradeBand")).toBe(true);
+    for (const action of ["create", "update", "delete"] as const) {
+      expect(admin.can(action, "GradeBand")).toBe(true);
+      expect(trainer.can(action, "GradeBand")).toBe(false);
     }
   });
 

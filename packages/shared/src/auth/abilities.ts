@@ -36,7 +36,7 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       can("manage", "all");
       break;
     case "trainer":
-      // Includes setting routes (grade bands, routes), logging one's own
+      // Includes setting routes, logging one's own
       // ascents and removing anyone's route comments; a user only ever
       // deletes their own logs.
       can("manage", "all");
@@ -54,6 +54,8 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       cannot("manage", "Team");
       cannot("manage", "Climber");
       cannot("manage", "Org");
+      // Trainers see the grade colors; only admins set them up.
+      cannot(["create", "update", "delete"], "GradeBand");
       // Exported files take members' and guardians' data out of the app; admins only.
       cannot("export", "all");
       break;
