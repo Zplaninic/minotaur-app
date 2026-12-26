@@ -67,13 +67,9 @@ export const RouteLogForm = ({ route }: RouteLogFormProps) => {
     event.preventDefault();
     setSubmitted(true);
     if (validation) {
-      logAscent.mutate(validation.data, {
-        onSuccess: () => {
-          setSubmitted(false);
-          setGrade(null);
-          setRating(null);
-        },
-      });
+      // Grade and rating stay chosen: they are the member's newest vote, and
+      // seeing them after saving shows what was saved.
+      logAscent.mutate(validation.data, { onSuccess: () => setSubmitted(false) });
     }
   };
 

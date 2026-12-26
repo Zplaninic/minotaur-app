@@ -209,6 +209,9 @@ describe("RoutePage", () => {
     );
     const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes/1/logs" && call?.method === "POST") ?? [];
     expect(JSON.parse(String(init?.body))).toMatchObject({ status: "sent", grade: "6c", rating: 4 });
+    expect(await screen.findByText(t("routeLog.saved"))).toBeInTheDocument();
+    expect(screen.getByLabelText(t("routeLog.grade"), { exact: false })).toHaveValue("6c");
+    expect(screen.getByLabelText(t("routeLog.stars", { count: "4" }))).toBeChecked();
   });
 
   it("shows the climbers' grade, the rating and the log statistics", async () => {
