@@ -108,7 +108,7 @@ describe("defineAbilityFor", () => {
 
   it.each(["admin", "trainer"] as const)("lets %s set routes and log ascents", (role) => {
     const ability = defineAbilityFor({ userId: "1", role });
-    for (const subject of ["HoldColor", "Route", "RouteLog"] as const) {
+    for (const subject of ["GradeBand", "Route", "RouteLog"] as const) {
       for (const action of ["read", "create", "update", "delete"] as const) {
         expect(ability.can(action, subject)).toBe(true);
       }
@@ -126,7 +126,7 @@ describe("defineAbilityFor", () => {
   it("lets a climber browse routes and log their own climbs", () => {
     const ability = defineAbilityFor({ userId: "1", role: "climber" });
     expect(ability.can("read", "Route")).toBe(true);
-    expect(ability.can("read", "HoldColor")).toBe(true);
+    expect(ability.can("read", "GradeBand")).toBe(true);
     for (const action of ["read", "create", "delete"] as const) {
       expect(ability.can(action, "RouteLog")).toBe(true);
     }
@@ -144,7 +144,7 @@ describe("defineAbilityFor", () => {
     const ability = defineAbilityFor({ userId: "1", role: "climber" });
     expect(ability.can("create", "Route")).toBe(false);
     expect(ability.can("update", "Route")).toBe(false);
-    expect(ability.can("create", "HoldColor")).toBe(false);
+    expect(ability.can("create", "GradeBand")).toBe(false);
     for (const subject of ["Member", "Guardian", "Group", "Attendance", "Subscription", "Team", "Climber", "Org"] as const) {
       expect(ability.can("read", subject)).toBe(false);
     }

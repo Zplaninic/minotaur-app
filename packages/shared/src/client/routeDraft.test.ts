@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateHoldColorDraft } from "./holdColorDraft.js";
+import { validateGradeBandDraft } from "./gradeBandDraft.js";
 import { emptyRouteDraft, validateRouteDraft } from "./routeDraft.js";
 import { newRoutesFrom, routePhotoPath } from "./routes.js";
 
@@ -8,7 +8,7 @@ describe("validateRouteDraft", () => {
     const draft = { ...emptyRouteDraft("2", "2026-12-20"), grade: "7a" };
     expect(validateRouteDraft(draft, "2026-12-20")).toEqual({
       ok: true,
-      body: { name: null, grade: "7a", holdColorId: null, setterId: "2", setOn: "2026-12-20" },
+      body: { name: null, grade: "7a", setterId: "2", setOn: "2026-12-20" },
     });
   });
 
@@ -25,9 +25,19 @@ describe("validateRouteDraft", () => {
   });
 });
 
-describe("validateHoldColorDraft", () => {
-  it("names a color that is not #rrggbb", () => {
-    expect(validateHoldColorDraft({ name: "Pink", hex: "pink" })).toEqual({ ok: false, errors: { hex: "hex" } });
+describe("validateGradeBandDraft", () => {
+  it("names a color that is not #rrggbb and a missing grade", () => {
+    expect(validateGradeBandDraft({ name: "Pink", hex: "pink", gradeFrom: "6a", gradeTo: "" })).toEqual({
+      ok: false,
+      errors: { hex: "hex", gradeTo: "gradeTo" },
+    });
+  });
+
+  it("names the end of a range below its start", () => {
+    expect(validateGradeBandDraft({ name: "Pink", hex: "#ff00ff", gradeFrom: "6b", gradeTo: "6a" })).toEqual({
+      ok: false,
+      errors: { gradeTo: "gradeTo" },
+    });
   });
 });
 

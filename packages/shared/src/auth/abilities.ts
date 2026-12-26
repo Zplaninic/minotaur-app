@@ -11,7 +11,7 @@ export type Subject =
   | "AuditEvent"
   | "EnrollmentRequest"
   | "Team"
-  | "HoldColor"
+  | "GradeBand"
   | "Route"
   | "RouteLog"
   | "RouteComment"
@@ -36,7 +36,7 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
       can("manage", "all");
       break;
     case "trainer":
-      // Includes setting routes (hold colors, routes), logging one's own
+      // Includes setting routes (grade bands, routes), logging one's own
       // ascents and removing anyone's route comments; a user only ever
       // deletes their own logs.
       can("manage", "all");
@@ -60,7 +60,7 @@ export const defineAbilityFor = (user: AbilityUser): AppAbility => {
     case "climber":
       // Browse the routes, see who climbed them, keep a log of one's own
       // climbs, and comment.
-      can("read", ["Route", "HoldColor", "RouteLog", "RouteComment"]);
+      can("read", ["Route", "GradeBand", "RouteLog", "RouteComment"]);
       can(["create", "delete"], ["RouteLog", "RouteComment"]);
       break;
   }

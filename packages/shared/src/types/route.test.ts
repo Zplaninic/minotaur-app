@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createHoldColorBody } from "./holdColor.js";
+import { communityGrade, FRENCH_GRADES, gradesBetween } from "./grade.js";
 import {
   createRouteCommentBody,
   MAX_ROUTE_COMMENT_LENGTH,
   canLogFlash,
   climbDateBounds,
-  communityGrade,
   createRouteBody,
   createRouteLogBody,
-  FRENCH_GRADES,
-  gradesBetween,
   holdsProblems,
   listRoutesQuery,
   routeHold,
@@ -53,8 +50,8 @@ describe("createRouteBody", () => {
     expect(createRouteBody.parse({ ...route, name: "  " }).name).toBeNull();
   });
 
-  it("defaults to no name and no hold color", () => {
-    expect(createRouteBody.parse(route)).toMatchObject({ name: null, holdColorId: null });
+  it("defaults to no name", () => {
+    expect(createRouteBody.parse(route)).toMatchObject({ name: null });
   });
 
   it.each([
@@ -130,16 +127,6 @@ describe("listRoutesQuery", () => {
   it("filters by the member's status, or routes without a log", () => {
     expect(listRoutesQuery.parse({ myStatus: "none" }).myStatus).toBe("none");
     expect(listRoutesQuery.safeParse({ myStatus: "sent-ish" }).success).toBe(false);
-  });
-});
-
-describe("createHoldColorBody", () => {
-  it("stores the color in lowercase", () => {
-    expect(createHoldColorBody.parse({ name: "Yellow", hex: "#FFD400" }).hex).toBe("#ffd400");
-  });
-
-  it("rejects a color that is not #rrggbb", () => {
-    expect(createHoldColorBody.safeParse({ name: "Yellow", hex: "yellow" }).success).toBe(false);
   });
 });
 

@@ -1,35 +1,7 @@
 import { z } from "zod";
 import { id } from "./common.js";
-import { holdColorResponse } from "./holdColor.js";
-
-// French grades from easiest to hardest, 3a to 9c. Boulders use the same scale.
-// Mirrored by the Postgres enum french_grade.
-export const FRENCH_GRADES = [
-  "3", "3+", "4", "4+",
-  "5a", "5b", "5c",
-  "6a", "6a+", "6b", "6b+", "6c", "6c+",
-  "7a", "7a+", "7b",
-] as const;
-
-export const frenchGrade = z.enum(FRENCH_GRADES);
-export type FrenchGrade = z.infer<typeof frenchGrade>;
-
-// The grades from `from` to `to`, both included. A missing end is open.
-export const gradesBetween = (from?: FrenchGrade, to?: FrenchGrade): FrenchGrade[] => {
-  const start = from === undefined ? 0 : FRENCH_GRADES.indexOf(from);
-  const end = to === undefined ? FRENCH_GRADES.length - 1 : FRENCH_GRADES.indexOf(to);
-  return FRENCH_GRADES.slice(start, end + 1);
-};
-
-// The climbers' grade for a route: the mean of their grades' places on the
-// scale, rounded to the nearest grade. Null without any grade.
-export const communityGrade = (grades: readonly FrenchGrade[]): FrenchGrade | null => {
-  if (grades.length === 0) {
-    return null;
-  }
-  const mean = grades.reduce((sum, grade) => sum + FRENCH_GRADES.indexOf(grade), 0) / grades.length;
-  return FRENCH_GRADES[Math.round(mean)] ?? null;
-};
+import { gradeBandResponse } from "./gradeBand.js";
+import { frenchGrade } from "./grade.js";
 
 // Mirrored by the Postgres enum hold_role.
 export const holdRole = z.enum(["start", "hand", "finish"]);
@@ -77,8 +49,6 @@ export const createRouteBody = z.object({
     .default(null)
     .transform((name) => (name === "" ? null : name)),
   grade: frenchGrade,
-  // Left out means no single hold color, e.g. a spray wall route.
-  holdColorId: id.nullable().default(null),
   // A staff member who can log in.
   setterId: id,
   setOn: z.iso.date(),
@@ -135,7 +105,8 @@ export const routeResponse = z.object({
   id,
   name: z.string().nullable(),
   grade: frenchGrade,
-  holdColor: holdColorResponse.nullable(),
+  // The org's grade band the grade falls in: null when none covers it.
+  gradeBand: gradeBandResponse.nullable(),
   setter: routePersonResponse,
   setOn: z.iso.date(),
   // Set when the route was taken down. Stripped routes keep their logs.
@@ -186,7 +157,6 @@ export type MyStatusFilter = z.infer<typeof myStatusFilter>;
 export const listRoutesQuery = z.object({
   gradeFrom: frenchGrade.optional(),
   gradeTo: frenchGrade.optional(),
-  holdColorId: id.optional(),
   // Only routes set on this day or later.
   setFrom: z.iso.date().optional(),
   // Stripped routes instead of the ones on the wall.
