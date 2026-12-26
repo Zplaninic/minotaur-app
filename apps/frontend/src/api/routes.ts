@@ -1,4 +1,4 @@
-import type { CreateRouteBody, CreateRouteCommentBody, CreateRouteLogBody, ListRoutesQuery, RouteHold } from "@repo/shared";
+import type { CreateRouteBody, CreateRouteCommentBody, CreateRouteLogBody, ListRouteSettersQuery, ListRoutesQuery, RouteHold } from "@repo/shared";
 import {
   createRoute,
   createRouteComment,
@@ -26,7 +26,8 @@ export const useRouteLogs = (routeId: string) => useQuery(routeQueries.logs(api,
 
 export const useRouteComments = (routeId: string) => useQuery(routeQueries.comments(api, routeId));
 
-export const useRouteSetters = () => useQuery(routeQueries.setters(api));
+// Without a query: the whole team, who can set routes.
+export const useRouteSetters = (query?: ListRouteSettersQuery) => useQuery(routeQueries.setters(api, query));
 
 // The photo's full address, for an <img> or SVG <image>. The browser sends the
 // session cookie with it, as with every API call.

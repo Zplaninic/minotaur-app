@@ -61,7 +61,7 @@ beforeEach(() => {
     if (path === "/grade-bands") {
       return { items: [krompir.gradeBand] };
     }
-    if (path === "/routes/setters") {
+    if (path === "/routes/setters" || path.startsWith("/routes/setters?")) {
       return { items: [krompir.setter] };
     }
     if (path === "/routes" && init?.method === "POST") {
@@ -149,6 +149,13 @@ describe("RoutesPage", () => {
     await waitFor(() => expect(listCalls()).toContain("/routes?gradeFrom=6a&gradeTo=6b"));
     expect(yellow).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: t("routes.filter.more") })).toBeInTheDocument();
+  });
+
+  it("offers only the setters of routes in the tab in view", async () => {
+    renderPage();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/routes/setters?withRoutes=onWall", expect.anything()));
+    fireEvent.click(screen.getByRole("button", { name: t("routes.stripped") }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/routes/setters?withRoutes=stripped", expect.anything()));
   });
 
   it("keeps the less used filters behind a button that counts them", async () => {

@@ -32,7 +32,8 @@ const PANEL_KEYS = ["gradeFrom", "gradeTo", "setterId", "myStatus"] as const;
 export const RouteFilters = ({ search, onChange }: RouteFiltersProps) => {
   const { t } = useMessages();
   const bands = useGradeBands();
-  const setters = useRouteSetters();
+  // Only who set a route in the tab in view.
+  const setters = useRouteSetters({ withRoutes: search.stripped ? "stripped" : "onWall" });
   const sortId = useId();
   const panelId = useId();
   // A band chip sets the grade range; that range then belongs to the chip, not the panel.
