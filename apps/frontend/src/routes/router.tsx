@@ -28,7 +28,7 @@ import {
 } from "../api/prefetch";
 import { AppLayout } from "./AppLayout";
 import { NotFoundPage } from "./NotFoundPage";
-import { routeListQuery, routeListSearch, routeSettersQuery } from "../features/routes/routeListSearch";
+import { routeListQuery, routeListSearch, ROUTE_SETTERS_QUERY } from "../features/routes/routeListSearch";
 
 type RouterContext = {
   // Where the loaders put the data they fetch ahead; without one they do nothing.
@@ -133,7 +133,7 @@ const climbingRoutesRoute = createRoute({
   loaderDeps: ({ search }) => search,
   loader: ({ context, deps }) => {
     if (context.queryClient) {
-      prefetchRoutes(context.queryClient, routeListQuery(deps, today()), routeSettersQuery(deps));
+      prefetchRoutes(context.queryClient, routeListQuery(deps, today()), ROUTE_SETTERS_QUERY);
     }
   },
   component: lazyRouteComponent(() => import("./RoutesPage"), "RoutesPage"),

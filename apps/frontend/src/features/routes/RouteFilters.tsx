@@ -14,7 +14,7 @@ import { formatNumber, formatPersonName } from "../../lib/format";
 import { ascentStatusKey, routeSortKey, useMessages } from "../../lib/messages";
 import { gradeRange } from "./gradeRange";
 import styles from "./RouteFilters.module.css";
-import { routeSettersQuery, type RouteListSearch } from "./routeListSearch";
+import { ROUTE_SETTERS_QUERY, type RouteListSearch } from "./routeListSearch";
 
 type RouteFiltersProps = {
   search: RouteListSearch;
@@ -32,8 +32,7 @@ const PANEL_KEYS = ["gradeFrom", "gradeTo", "setterId", "myStatus"] as const;
 export const RouteFilters = ({ search, onChange }: RouteFiltersProps) => {
   const { t } = useMessages();
   const bands = useGradeBands();
-  // Only who set a route in the tab in view.
-  const setters = useRouteSetters(routeSettersQuery(search));
+  const setters = useRouteSetters(ROUTE_SETTERS_QUERY);
   const sortId = useId();
   const panelId = useId();
   // A band chip sets the grade range; that range then belongs to the chip, not the panel.
@@ -73,44 +72,23 @@ export const RouteFilters = ({ search, onChange }: RouteFiltersProps) => {
 
   return (
     <section className={styles.filters} aria-label={t("routes.filters")}>
-      <div className={styles.topRow}>
-        <fieldset className={styles.tabs}>
-          <legend className={styles.visuallyHidden}>{t("routes.show")}</legend>
-          <button
-            type="button"
-            className={styles.tab}
-            aria-pressed={search.stripped !== true}
-            onClick={() => update({ stripped: undefined })}
-          >
-            {t("routes.onWall")}
-          </button>
-          <button
-            type="button"
-            className={styles.tab}
-            aria-pressed={search.stripped === true}
-            onClick={() => update({ stripped: true })}
-          >
-            {t("routes.stripped")}
-          </button>
-        </fieldset>
-        <div className={styles.sort}>
-          <label htmlFor={sortId}>{t("routes.sort")}</label>
-          <select
-            id={sortId}
-            className={styles.sortSelect}
-            value={search.sort ?? "newest"}
-            onChange={(event) => {
-              const sort = event.target.value;
-              update({ sort: isSort(sort) && sort !== "newest" ? sort : undefined });
-            }}
-          >
-            {routeSort.options.map((sort) => (
-              <option key={sort} value={sort}>
-                {t(routeSortKey(sort))}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className={styles.sort}>
+        <label htmlFor={sortId}>{t("routes.sort")}</label>
+        <select
+          id={sortId}
+          className={styles.sortSelect}
+          value={search.sort ?? "newest"}
+          onChange={(event) => {
+            const sort = event.target.value;
+            update({ sort: isSort(sort) && sort !== "newest" ? sort : undefined });
+          }}
+        >
+          {routeSort.options.map((sort) => (
+            <option key={sort} value={sort}>
+              {t(routeSortKey(sort))}
+            </option>
+          ))}
+        </select>
       </div>
 
       <fieldset className={styles.chips}>
