@@ -214,6 +214,17 @@ describe("RoutePage", () => {
     expect(screen.getByLabelText(t("routeLog.stars", { count: "4" }))).toBeChecked();
   });
 
+  it("starts the log form from the member's saved grade and rating", async () => {
+    const fallback = fetchMock.getMockImplementation();
+    const myLog = { ...otherLog, id: "6", user: { id: me.userId, name: me.name, surname: me.surname }, status: "sent" as const, grade: "6b+" as const, rating: 4 };
+    fetchMock.mockImplementation(async (path, schema, init) =>
+      path === "/routes/1/logs" && !init?.method ? { items: [otherLog, myLog] } : fallback?.(path, schema, init),
+    );
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText(t("routeLog.grade"), { exact: false })).toHaveValue("6b+"));
+    expect(screen.getByLabelText(t("routeLog.stars", { count: "4" }))).toBeChecked();
+  });
+
   it("shows the climbers' grade, the rating and the log statistics", async () => {
     const fallback = fetchMock.getMockImplementation();
     fetchMock.mockImplementation(async (path, schema, init) =>

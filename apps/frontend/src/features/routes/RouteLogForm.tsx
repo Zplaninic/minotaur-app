@@ -9,9 +9,10 @@ import {
   type FrenchGrade,
   type RouteResponse,
 } from "@repo/shared";
-import { toErrorCode, toIsoDate } from "@repo/shared/client";
+import { myRouteVote, toErrorCode, toIsoDate } from "@repo/shared/client";
 import { useState, type FormEvent } from "react";
-import { useLogAscent } from "../../api/routes";
+import { useMe } from "../../api/auth";
+import { useLogAscent, useRouteLogs } from "../../api/routes";
 import { Button } from "../../components/Button";
 import { SelectField } from "../../components/SelectField";
 import { TextField } from "../../components/TextField";
@@ -35,6 +36,9 @@ export const RouteLogForm = ({ route }: RouteLogFormProps) => {
   const { errorMessage, t } = useMessages();
   const today = useToday();
   const logAscent = useLogAscent(route.id);
+  const me = useMe();
+  const logs = useRouteLogs(route.id);
+  const vote = myRouteVote(logs.data?.items ?? [], me.data?.userId ?? "");
   const bounds = climbDateBounds(
     { setOn: route.setOn, strippedOn: route.strippedAt ? toIsoDate(new Date(route.strippedAt)) : null },
     today,
@@ -46,10 +50,13 @@ export const RouteLogForm = ({ route }: RouteLogFormProps) => {
   const [chosenDay, setClimbedOn] = useState<string | null>(null);
   // Today until a day is chosen, kept inside the days the route can be climbed on.
   const climbedOn = chosenDay ?? (today > bounds.max ? bounds.max : today);
-  const [chosenGrade, setGrade] = useState<FrenchGrade | null>(null);
+  // Grade and rating start as the member's current vote until they choose
+  // one; undefined means not chosen yet.
+  const [chosenGrade, setGrade] = useState<FrenchGrade | null | undefined>(undefined);
   // Only a send gives a grade; one chosen before switching away is kept for switching back.
-  const grade = isSend(status) ? chosenGrade : null;
-  const [rating, setRating] = useState<number | null>(null);
+  const grade = isSend(status) ? (chosenGrade === undefined ? vote.grade : chosenGrade) : null;
+  const [chosenRating, setRating] = useState<number | null | undefined>(undefined);
+  const rating = chosenRating === undefined ? vote.rating : chosenRating;
   const [submitted, setSubmitted] = useState(false);
 
   const parsed = createRouteLogBody.safeParse({ status, climbedOn, grade, rating });
@@ -67,8 +74,7 @@ export const RouteLogForm = ({ route }: RouteLogFormProps) => {
     event.preventDefault();
     setSubmitted(true);
     if (validation) {
-      // Grade and rating stay chosen: they are the member's newest vote, and
-      // seeing them after saving shows what was saved.
+      // Grade and rating stay: they are now the member's vote.
       logAscent.mutate(validation.data, { onSuccess: () => setSubmitted(false) });
     }
   };
