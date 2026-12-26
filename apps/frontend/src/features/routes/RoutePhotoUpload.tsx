@@ -7,6 +7,8 @@ import { useMessages } from "../../lib/messages";
 import { preparePhoto } from "../../lib/preparePhoto";
 import styles from "./RoutePhotoUpload.module.css";
 
+type PhotoSource = "camera" | "file";
+
 type RoutePhotoUploadProps = {
   routeId: string;
   hasPhoto: boolean;
@@ -15,21 +17,25 @@ type RoutePhotoUploadProps = {
   onUploaded: () => void;
 };
 
-// Picks a photo, scales it down and uploads it as the route's photo.
+// Takes a photo with the phone's camera or picks one, scales it down and
+// uploads it as the route's photo.
 export const RoutePhotoUpload = ({ routeId, hasPhoto, holdCount, onUploaded }: RoutePhotoUploadProps) => {
   const { errorMessage, t } = useMessages();
   const upload = useUploadRoutePhoto(routeId);
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const [preparing, setPreparing] = useState(false);
   const [unreadable, setUnreadable] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  // Which way of adding a photo waits for the setter to confirm.
+  const [confirming, setConfirming] = useState<PhotoSource | null>(null);
 
-  const pick = () => {
+  const pick = (source: PhotoSource) => {
     upload.reset();
     setUnreadable(false);
-    inputRef.current?.click();
+    (source === "camera" ? cameraRef : inputRef).current?.click();
   };
+  const start = (source: PhotoSource) => (holdCount > 0 ? setConfirming(source) : pick(source));
 
   const onFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -64,20 +70,43 @@ export const RoutePhotoUpload = ({ routeId, hasPhoto, holdCount, onUploaded }: R
         aria-label={label}
         onChange={(event) => void onFile(event)}
       />
-      <Button variant="secondary" pending={pending} onClick={() => (holdCount > 0 ? setConfirming(true) : pick())}>
-        {pending ? t("routePhoto.uploading") : label}
-      </Button>
+      {/* capture opens the camera instead of the picker on phones and tablets. */}
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className={styles.input}
+        tabIndex={-1}
+        aria-label={t("routePhoto.take")}
+        onChange={(event) => void onFile(event)}
+      />
+      <div className={styles.buttons}>
+        <Button
+          variant={hasPhoto ? "secondary" : "primary"}
+          className={styles.camera}
+          disabled={pending}
+          onClick={() => start("camera")}
+        >
+          {t("routePhoto.take")}
+        </Button>
+        <Button variant="secondary" pending={pending} onClick={() => start("file")}>
+          {pending ? t("routePhoto.uploading") : label}
+        </Button>
+      </div>
       {unreadable ? <p role="alert">{t("routePhoto.unreadable")}</p> : null}
       {upload.error ? <p role="alert">{errorMessage(toErrorCode(upload.error))}</p> : null}
       <ConfirmDialog
-        open={confirming}
+        open={confirming !== null}
         title={t("routePhoto.replaceTitle")}
         message={t("routePhoto.replaceMessage")}
-        confirmLabel={t("routePhoto.replaceConfirm")}
-        onCancel={() => setConfirming(false)}
+        confirmLabel={confirming === "camera" ? t("routePhoto.take") : t("routePhoto.replaceConfirm")}
+        onCancel={() => setConfirming(null)}
         onConfirm={() => {
-          setConfirming(false);
-          pick();
+          setConfirming(null);
+          if (confirming) {
+            pick(confirming);
+          }
         }}
       />
     </div>

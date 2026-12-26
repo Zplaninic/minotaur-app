@@ -13,3 +13,20 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A computer has no camera app to open, so only touch devices get the button. */
+.camera {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .camera {
+    display: inline-flex;
+  }
+}
