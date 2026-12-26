@@ -239,6 +239,18 @@ describe("RouteEditPage", () => {
     expect(screen.getByRole("group", { name: t("holdEditor.noneSelected") })).toBeDisabled();
   });
 
+  it("confirms the chosen hold without closing the editor", async () => {
+    renderPage();
+    await screen.findByRole("button", { name: t("holdEditor.done") });
+    const confirm = screen.getByRole("button", { name: t("holdEditor.confirm") });
+    expect(confirm).toBeDisabled();
+    fireEvent.focus(screen.getByRole("button", { name: t("holdEditor.holdLabel", { number: 2, role: t("holdRole.hand") }) }));
+    fireEvent.click(confirm);
+    expect(screen.getByRole("group", { name: t("holdEditor.noneSelected") })).toBeDisabled();
+    expect(confirm).toBeDisabled();
+    expect(screen.getByRole("button", { name: t("holdEditor.done") })).toBeInTheDocument();
+  });
+
   it("moves a dragged hold by the pointer's travel, and Shift+click adds a hold on top of one", async () => {
     renderPage();
     await screen.findByRole("button", { name: t("holdEditor.done") });
@@ -315,7 +327,7 @@ describe("RouteEditPage", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     try {
       renderPage();
-      const roles = await screen.findByRole("group", { name: t("holdEditor.noneSelectedShort") });
+      const roles = await screen.findByRole("group", { name: t("holdEditor.noneSelected") });
       expect(screen.getByRole("group", { name: t("holdEditor.zoom") })).toBeInTheDocument();
       const bar = within(roles.parentElement as HTMLElement);
       for (const name of ["smaller", "bigger", "remove", "undo", "done"] as const) {
