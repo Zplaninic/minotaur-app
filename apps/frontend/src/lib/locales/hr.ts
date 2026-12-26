@@ -16,6 +16,11 @@ export const hr: Record<keyof typeof en, string> = {
   "nav.settings": "Postavke",
   "nav.logout": "Odjava",
 
+  "pwa.updateReady": "Dostupna je nova verzija aplikacije.",
+  "pwa.reload": "Osvježi",
+  "pwa.installHint": "Instalirajte aplikaciju: dodirnite Dijeli, zatim Dodaj na početni zaslon.",
+  "pwa.dismiss": "Zatvori",
+
   "home.greeting": "Bok, {name}",
 
   "login.title": "Prijava",
