@@ -23,10 +23,10 @@ import { MembersPage } from "./MembersPage";
 import { NotFoundPage } from "./NotFoundPage";
 import { RouteEditPage } from "./RouteEditPage";
 import { RoutePage } from "./RoutePage";
-import { RouteSetupPage } from "./RouteSetupPage";
 import { RoutesPage } from "./RoutesPage";
 import { SettingsPage } from "./SettingsPage";
 import { SettingsClimbersPage } from "./SettingsClimbersPage";
+import { SettingsGradeColorsPage } from "./SettingsGradeColorsPage";
 import { SettingsSignupPage } from "./SettingsSignupPage";
 import { SettingsTeamPage } from "./SettingsTeamPage";
 import { SignupPage } from "./SignupPage";
@@ -97,10 +97,13 @@ const climbingRoutesRoute = createRoute({
   component: RoutesPage,
 });
 
+// The old address of the grade colors, for bookmarks.
 const climbingRouteSetupRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/routes/setup",
-  component: RouteSetupPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/grade-colors", replace: true });
+  },
 });
 
 const climbingRouteRoute = createRoute({
@@ -181,6 +184,12 @@ const settingsSignupRoute = createRoute({
   component: SettingsSignupPage,
 });
 
+const settingsGradeColorsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "grade-colors",
+  component: SettingsGradeColorsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   signupRoute,
@@ -198,7 +207,7 @@ const routeTree = rootRoute.addChildren([
     subscriptionsRoute,
     enrollmentsRoute,
     accountRoute,
-    settingsRoute.addChildren([settingsIndexRoute, settingsTeamRoute, settingsClimbersRoute, settingsSignupRoute, settingsActivityRoute]),
+    settingsRoute.addChildren([settingsIndexRoute, settingsTeamRoute, settingsClimbersRoute, settingsSignupRoute, settingsGradeColorsRoute, settingsActivityRoute]),
   ]),
 ]);
 

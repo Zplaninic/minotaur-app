@@ -646,6 +646,7 @@ export const en = {
   "settings.team": "Team",
   "settings.climbers": "Climbers",
   "settings.signup": "Signup link",
+  "settings.gradeColors": "Grade colors",
   "settings.activity": "Activity",
   "team.title": "Team",
   "team.intro": "Trainers and admins. They log in with their email and password. To add a climber who signed up, open Climbers.",

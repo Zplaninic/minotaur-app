@@ -650,6 +650,7 @@ export const hr: Record<keyof typeof en, string> = {
   "settings.team": "Tim",
   "settings.climbers": "Penjači",
   "settings.signup": "Poveznica za prijavu",
+  "settings.gradeColors": "Boje ocjena",
   "settings.activity": "Aktivnost",
   "team.title": "Tim",
   "team.intro": "Treneri i administratori. Prijavljuju se svojom e-poštom i lozinkom. Penjača koji se sam prijavio dodajete u odjeljku Penjači.",
