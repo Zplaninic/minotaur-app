@@ -4,7 +4,7 @@ import type { Translate } from "../../lib/messages";
 
 // One row per member under a header row: a column per session, marked when
 // the member attended, then the number of sessions attended. With payments
-// there are also the month's subscription, its price, paid and the comment.
+// there are also the month's subscription, what it costs, paid and the comment.
 export const attendanceCsvRows = (
   attendance: GroupAttendanceResponse,
   t: Translate,
@@ -31,7 +31,7 @@ export const attendanceCsvRows = (
       ...(withPayments
         ? [
             member.subscription?.name ?? "",
-            member.subscription ? formatDecimal(member.subscription.price / 100) : "",
+            member.subscription ? formatDecimal(member.subscription.amount / 100) : "",
             member.subscription ? t(member.paid ? "export.yes" : "export.no") : "",
             member.comment ?? "",
           ]

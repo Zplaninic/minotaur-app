@@ -12,6 +12,7 @@ import { GroupMemberCount } from "../features/groups/GroupMemberCount";
 import { GroupMembersTable } from "../features/groups/GroupMembersTable";
 import { groupAgeRange, groupName } from "../features/groups/groupName";
 import { memberCsvRows } from "../features/members/memberCsv";
+import { MemberForm } from "../features/members/MemberForm";
 import { downloadCsv } from "../lib/downloadCsv";
 import { formatPersonName, formatTimeOfDay } from "../lib/format";
 import { useMessages, weekdayKey } from "../lib/messages";
@@ -29,10 +30,15 @@ export const GroupPage = () => {
   const today = useToday();
   const navigate = useNavigate();
   const archiveGroup = useArchiveGroup(groupId);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"member" | "newMember" | undefined>();
+  // A member just created from the picker, chosen when it reopens.
+  const [createdMemberId, setCreatedMemberId] = useState<string | undefined>();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const close = () => setAdding(false);
+  const close = () => {
+    setAdding(undefined);
+    setCreatedMemberId(undefined);
+  };
   const closeEdit = () => setEditing(false);
   const closeConfirm = () => {
     setDeleting(false);
@@ -130,7 +136,7 @@ export const GroupPage = () => {
                   </Button>
                 ) : null}
                 {ability.can("update", "Group") ? (
-                  <Button onClick={() => setAdding(true)}>{t("groupMembers.add")}</Button>
+                  <Button onClick={() => setAdding("member")}>{t("groupMembers.add")}</Button>
                 ) : null}
               </div>
             </div>
@@ -140,8 +146,24 @@ export const GroupPage = () => {
           <Dialog open={editing} onClose={closeEdit} title={t("groupForm.editTitle")}>
             <GroupForm group={group.data} onCancel={closeEdit} onSaved={closeEdit} />
           </Dialog>
-          <Dialog open={adding} onClose={close} title={t("groupMemberForm.title")}>
-            <AddGroupMemberForm groupId={groupId} onCancel={close} onSaved={close} />
+          <Dialog open={adding === "member"} onClose={close} title={t("groupMemberForm.title")}>
+            <AddGroupMemberForm
+              key={createdMemberId}
+              groupId={groupId}
+              initialMemberId={createdMemberId}
+              onNewMember={() => setAdding("newMember")}
+              onCancel={close}
+              onSaved={close}
+            />
+          </Dialog>
+          <Dialog open={adding === "newMember"} onClose={close} title={t("memberForm.title")}>
+            <MemberForm
+              onCancel={() => setAdding("member")}
+              onSaved={(created) => {
+                setCreatedMemberId(created.id);
+                setAdding("member");
+              }}
+            />
           </Dialog>
           <ConfirmDialog
             open={deleting}

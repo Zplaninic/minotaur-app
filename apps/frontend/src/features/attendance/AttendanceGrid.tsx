@@ -8,6 +8,7 @@ import { NewBadge } from "../../components/NewBadge";
 import { formatMonth, formatPersonName, formatSessionDate } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { AttendanceCheckbox } from "./AttendanceCheckbox";
+import { EditToggle } from "./EditToggle";
 import { MonthCommentInput } from "./MonthCommentInput";
 import { MonthPaidCheckbox } from "./MonthPaidCheckbox";
 import { MonthSubscriptionSelect } from "./MonthSubscriptionSelect";
@@ -20,10 +21,13 @@ type AttendanceGridProps = {
   month: Month;
   data: GroupAttendanceResponse;
   today: string;
+  // Whether the buttons that change the list itself are shown.
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
 };
 
 // Members × sessions of one month, like a sheet. Wide months scroll inside the box.
-export const AttendanceGrid = ({ groupId, month, data, today }: AttendanceGridProps) => {
+export const AttendanceGrid = ({ groupId, month, data, today, editing, onEditingChange }: AttendanceGridProps) => {
   const { errorMessage, t } = useMessages();
   const ability = useAbility();
   const deleteSession = useDeleteTrainingSession(groupId);
@@ -50,7 +54,12 @@ export const AttendanceGrid = ({ groupId, month, data, today }: AttendanceGridPr
           <thead>
             <tr>
               <th scope="col" className={styles.name}>
-                {t("attendance.table.name")}
+                <span className={styles.memberName}>
+                  {t("attendance.table.name")}
+                  {canTick || canMarkNew || canDelete ? (
+                    <EditToggle editing={editing} onChange={onEditingChange} />
+                  ) : null}
+                </span>
               </th>
               <th scope="col" className={styles.subscription}>
                 {t("attendance.table.subscription")}
@@ -61,7 +70,7 @@ export const AttendanceGrid = ({ groupId, month, data, today }: AttendanceGridPr
               {data.sessions.map((session) => (
                 <th key={session.id} scope="col" className={styles.session}>
                   <span>{formatSessionDate(session.date)}</span>
-                  {canDelete && !sessionHasAttendance(data, session.id) ? (
+                  {editing && canDelete && !sessionHasAttendance(data, session.id) ? (
                     <button
                       type="button"
                       className={styles.delete}
@@ -80,7 +89,7 @@ export const AttendanceGrid = ({ groupId, month, data, today }: AttendanceGridPr
           </thead>
           <tbody>
             {data.members.map((member) => (
-              <tr key={member.id}>
+              <tr key={member.id} className={member.isNew ? styles.newMember : undefined}>
                 <th scope="row" className={styles.name}>
                   <span className={styles.memberName}>
                     <span className={styles.nameAndBadge}>
@@ -88,8 +97,8 @@ export const AttendanceGrid = ({ groupId, month, data, today }: AttendanceGridPr
                       {member.isNew ? <NewBadge /> : null}
                       <UnpaidBadge memberId={member.id} />
                     </span>
-                    {canMarkNew ? <NewMemberToggle member={member} /> : null}
-                    {canTick && !memberHasAttendance(member) ? (
+                    {editing && canMarkNew ? <NewMemberToggle member={member} /> : null}
+                    {editing && canTick && !memberHasAttendance(member) ? (
                       <button
                         type="button"
                         className={styles.delete}

@@ -56,17 +56,19 @@ const member = (id: string, name: string, surname: string, role: "child" | "memb
   createdAt: "2026-11-15T17:00:00.000Z",
 });
 
-const everyone = [
+const club = [
   member("2", "Petra", "Kovač", "trainer"),
   member("4", "Ana", "Horvat", "child"),
   member("5", "Marko", "Novak", "member"),
 ];
 
 let me: MeResponse;
+let everyone: MemberResponse[];
 let groupMembers: GroupMemberResponse[];
 
 beforeEach(() => {
   me = admin;
+  everyone = club;
   group = savedGroup;
   groupMembers = [
     {
@@ -124,6 +126,17 @@ beforeEach(() => {
     }
     if (path === "/team") {
       return { items: [{ id: "2", name: "Petra", surname: "Kovač", email: "petra@example.com", role: "trainer" }] };
+    }
+    if (path === "/members" && init?.method === "POST") {
+      const created = member("8", "Luka", "Babić", "child");
+      everyone = [...everyone, created];
+      return created;
+    }
+    if (path === "/groups/1/members/8" && init?.method === "PUT") {
+      return undefined;
+    }
+    if (path === "/guardians") {
+      return { items: [] };
     }
     if (path.startsWith("/members?")) {
       return { items: everyone, page: 1, pageSize: 100, total: everyone.length };
@@ -229,6 +242,39 @@ describe("GroupPage", () => {
       expect.objectContaining({ method: "PUT" }),
     );
     expect(await screen.findByRole("rowheader", { name: "Marko Novak" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["from the picker", club],
+    ["when no member is left to pick", club.filter((person) => person.id !== "5")],
+  ])("creates a new member and adds them to the group, %s", async (_when, people) => {
+    everyone = people;
+    renderAt("/groups/1");
+    fireEvent.click(await screen.findByRole("button", { name: t("groupMembers.add") }));
+    const picker = screen.getByRole("dialog", { name: t("groupMemberForm.title") });
+    fireEvent.click(await within(picker).findByRole("button", { name: t("groupMemberForm.newMember") }));
+
+    const form = screen.getByRole("dialog", { name: t("memberForm.title") });
+    const fill = (label: string, value: string) =>
+      fireEvent.change(within(form).getByLabelText(label), { target: { value } });
+    await within(form).findByLabelText(t("memberForm.name"));
+    fill(t("memberForm.name"), "Luka");
+    fill(t("memberForm.surname"), "Babić");
+    fill(t("memberForm.birthday"), "1990-05-01");
+    fireEvent.click(within(form).getByRole("button", { name: t("memberForm.submit") }));
+
+    const reopened = await screen.findByRole("dialog", { name: t("groupMemberForm.title") });
+    const select = await within(reopened).findByLabelText<HTMLSelectElement>(t("groupMemberForm.member"));
+    await waitFor(() => expect(select.value).toBe("8"));
+    fireEvent.click(within(reopened).getByRole("button", { name: t("groupMemberForm.submit") }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/groups/1/members/8",
+        expect.anything(),
+        expect.objectContaining({ method: "PUT" }),
+      ),
+    );
   });
 
   it("asks for a member and sends nothing when none is chosen", async () => {

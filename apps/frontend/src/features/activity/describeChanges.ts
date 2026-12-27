@@ -1,4 +1,4 @@
-import { weekday, type AuditChange, type AuditValue } from "@repo/shared";
+import { subscriptionBilling, weekday, type AuditChange, type AuditValue } from "@repo/shared";
 import { formatMoney, formatNumber, formatPersonName, formatTimeOfDay } from "../../lib/format";
 import { auditFieldKey, auditRoleKey, type Translate, weekdayKey } from "../../lib/messages";
 
@@ -27,6 +27,10 @@ const formatValue = (field: string, value: AuditValue, t: Translate): string => 
   }
   if (field === "from" || field === "to") {
     return formatTimeOfDay(value);
+  }
+  const billing = field === "billing" ? subscriptionBilling.safeParse(value) : undefined;
+  if (billing?.success) {
+    return t(`subscriptionForm.billing.${billing.data}`);
   }
   const roleKey = field === "role" ? auditRoleKey(value) : undefined;
   return roleKey ? t(roleKey) : value;

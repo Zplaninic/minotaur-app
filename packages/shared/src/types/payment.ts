@@ -1,17 +1,16 @@
 import { z } from "zod";
 import { month } from "./attendance.js";
 import { id } from "./common.js";
-import { priceCents } from "./subscription.js";
+import { totalCents } from "./subscription.js";
 
-// A sum of prices in euro cents. Unlike a single price it has no upper limit.
-const totalCents = z.number().int().min(0);
 const count = z.number().int().min(0);
 
 export const subscriptionSummaryQuery = z.object({ month });
 export type SubscriptionSummaryQuery = z.infer<typeof subscriptionSummaryQuery>;
 
 // One month's money, over the members who have a subscription that month.
-// expected sums the copied prices, collected only the paid ones.
+// Members on a daily subscription count once they attended a day. expected
+// sums what the month costs them, collected only the paid ones.
 export const subscriptionSummaryResponse = z.object({
   month,
   members: count,
@@ -37,7 +36,10 @@ export type SubscriptionSummaryResponse = z.infer<typeof subscriptionSummaryResp
 export const overdueMonth = z.object({
   month,
   subscription: z.object({ id, name: z.string() }),
-  price: priceCents,
+  // Daily: the days attended. null for monthly.
+  days: count.nullable(),
+  // What the month costs.
+  amount: totalCents,
 });
 export type OverdueMonth = z.infer<typeof overdueMonth>;
 

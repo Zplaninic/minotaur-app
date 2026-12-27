@@ -8,6 +8,7 @@ import {
   enrollmentRequestQueries,
   gradeBandQueries,
   groupQueries,
+  hasPreviousMonth,
   memberHistoryQueries,
   memberQueries,
   routeQueries,
@@ -79,7 +80,8 @@ export const prefetchAttendance = (queryClient: QueryClient, groupId: string, mo
     void queryClient.prefetchQuery(groupQueries.detail(api, groupId));
     // Then the months beside it, for the arrows.
     void queryClient.prefetchQuery(attendanceQueries.month(api, groupId, month)).then(() => {
-      for (const near of [shiftMonth(month, -1), shiftMonth(month, 1)]) {
+      const previous = hasPreviousMonth(month) ? [shiftMonth(month, -1)] : [];
+      for (const near of [...previous, shiftMonth(month, 1)]) {
         void queryClient.prefetchQuery(attendanceQueries.month(api, groupId, near));
       }
     });

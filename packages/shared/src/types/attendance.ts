@@ -1,16 +1,17 @@
 import { z } from "zod";
 import { id } from "./common.js";
-import { priceCents, sessionsPerWeek } from "./subscription.js";
+import { priceCents, sessionsPerWeek, subscriptionBilling, totalCents } from "./subscription.js";
 
-// Attendance starts with this month; there is nothing before it.
-export const FIRST_MONTH = "2026-09";
+// Attendance and payments count from this month on. Older records stay in the
+// database but are not shown.
+export const FIRST_MONTH = "2026-12";
 
-// A calendar month, YYYY-MM, from FIRST_MONTH on. YYYY-MM strings sort like
-// the months they stand for.
-export const month = z
-  .string()
-  .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
-  .refine((value) => value >= FIRST_MONTH, { message: `The first month is ${FIRST_MONTH}` });
+// Any calendar month, YYYY-MM.
+export const calendarMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
+// A calendar month from FIRST_MONTH on. YYYY-MM strings sort like the months
+// they stand for.
+export const month = calendarMonth.refine((value) => value >= FIRST_MONTH, { message: `The first month is ${FIRST_MONTH}` });
 export type Month = z.infer<typeof month>;
 
 export const monthQuery = z.object({ month });
@@ -28,13 +29,19 @@ export const trainingSessionResponse = z.object({
 });
 export type TrainingSessionResponse = z.infer<typeof trainingSessionResponse>;
 
-// A member's subscription for one month in one group. sessionsPerWeek and
+// A member's subscription for one month. sessionsPerWeek and
 // price are as they were when it was set; name is the subscription's current name.
 export const monthMemberSubscription = z.object({
   id,
   name: z.string(),
-  sessionsPerWeek,
+  billing: subscriptionBilling,
+  sessionsPerWeek: sessionsPerWeek.nullable(),
   price: priceCents,
+  // Daily: the days the member attended in the month, in all their groups.
+  // null for monthly.
+  days: z.number().int().min(0).nullable(),
+  // What the month costs: the price, or for daily the price times the days.
+  amount: totalCents,
 });
 export type MonthMemberSubscription = z.infer<typeof monthMemberSubscription>;
 

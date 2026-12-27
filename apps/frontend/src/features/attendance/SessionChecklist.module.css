@@ -22,6 +22,11 @@
   border-top: var(--border-width) solid var(--color-green-dark-20);
 }
 
+/* Lighter than a ticked row, so a new member does not look ticked. */
+.list .newMember {
+  background-color: var(--color-green-light-10);
+}
+
 .list li:has(:checked) {
   background-color: var(--color-green-light-20);
 }
@@ -37,4 +42,11 @@
 /* The paid box sits beside the select, so it needs no padding of its own. */
 .subscription label {
   padding: 0;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }

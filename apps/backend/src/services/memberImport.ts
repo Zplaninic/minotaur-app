@@ -16,7 +16,7 @@ import { ageOn } from "./members.js";
 const IMPORT_TIMEOUT_MS = 60_000;
 
 type Tx = Prisma.TransactionClient;
-type SubscriptionRow = { id: number; name: string; price: number; sessionsPerWeek: number };
+type SubscriptionRow = { id: number; name: string; price: number; sessionsPerWeek: number | null };
 type RowResult = ImportMembersResponse["rows"][number];
 
 // Two members are the same person when name, surname and birthday match, ignoring case.

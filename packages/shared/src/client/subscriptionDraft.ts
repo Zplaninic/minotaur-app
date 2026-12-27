@@ -1,8 +1,14 @@
-import { subscriptionBody, type SubscriptionBody, type SubscriptionResponse } from "../types/subscription.js";
+import {
+  subscriptionBody,
+  type SubscriptionBilling,
+  type SubscriptionBody,
+  type SubscriptionResponse,
+} from "../types/subscription.js";
 
 // Form state for the add and edit subscription forms. sessionsPerWeek is "1"
-// to "7", or "" when not chosen yet; price is euros as the user typed them.
+// to "7", or "" when not chosen yet or billed per day; price is euros as the user typed them.
 export type SubscriptionDraft = {
+  billing: SubscriptionBilling;
   name: string;
   sessionsPerWeek: string;
   price: string;
@@ -18,7 +24,7 @@ export type SubscriptionDraftValidation =
   | { ok: true; body: SubscriptionBody }
   | { ok: false; errors: SubscriptionFieldErrors };
 
-export const emptySubscriptionDraft: SubscriptionDraft = { name: "", sessionsPerWeek: "", price: "" };
+export const emptySubscriptionDraft: SubscriptionDraft = { billing: "monthly", name: "", sessionsPerWeek: "", price: "" };
 
 // Whole euros with up to two decimals, with a comma or a dot: "45", "45,5", "45.50".
 const euroInput = /^(\d{1,6})(?:[.,](\d{1,2}))?$/;
@@ -41,8 +47,9 @@ export const centsToEuroInput = (cents: number): string => {
 };
 
 export const subscriptionToDraft = (subscription: SubscriptionResponse): SubscriptionDraft => ({
+  billing: subscription.billing,
   name: subscription.name,
-  sessionsPerWeek: String(subscription.sessionsPerWeek),
+  sessionsPerWeek: subscription.sessionsPerWeek === null ? "" : String(subscription.sessionsPerWeek),
   price: centsToEuroInput(subscription.price),
 });
 
@@ -54,9 +61,10 @@ const fieldErrors: Partial<Record<string, SubscriptionFieldError>> = {
 
 export const validateSubscriptionDraft = (draft: SubscriptionDraft): SubscriptionDraftValidation => {
   const result = subscriptionBody.safeParse({
+    billing: draft.billing,
     name: draft.name,
     // Number("") is 0 and fails the 1–7 rule, like a missing choice should.
-    sessionsPerWeek: Number(draft.sessionsPerWeek),
+    sessionsPerWeek: draft.billing === "daily" ? null : Number(draft.sessionsPerWeek),
     price: parseEuros(draft.price),
   });
   if (result.success) {

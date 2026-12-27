@@ -131,8 +131,6 @@ export const monthRosterCandidates = <Member extends Pick<MemberResponse, "id" |
 export const memberHasAttendance = (member: { attendedSessionIds: readonly string[] }): boolean =>
   member.attendedSessionIds.length > 0;
 
-export const keysToInvalidateAfterAttendanceChange = [attendanceKeys.all] as const;
-
 // The local month of a Date, as YYYY-MM.
 export const toMonth = (date: Date): Month =>
   `${String(date.getFullYear()).padStart(4, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}`;
@@ -197,7 +195,7 @@ export const resolveSession = (
   return sessions.findLast((session) => !isFutureDate(session.date, todayIsoDate)) ?? sessions[0];
 };
 
-// Months before FIRST_MONTH do not exist, so there is no going back past it.
+// Months before FIRST_MONTH are not shown, so there is no going back past it.
 export const hasPreviousMonth = (value: Month): boolean => value > FIRST_MONTH;
 
 export type SessionPosition = { month: Month; pick: SessionPick };

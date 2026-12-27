@@ -17,7 +17,7 @@ export const MemberMonthCard = ({ month }: MemberMonthCardProps) => {
     <View style={styles.card} accessible>
       <View style={styles.titleLine}>
         <Text style={styles.title}>{formatMonth(month.month)}</Text>
-        {subscription ? (
+        {subscription && (month.paid || subscription.days !== 0) ? (
           <Text style={month.paid ? styles.paid : styles.unpaid}>
             {t(month.paid ? "member.months.paid" : "member.months.notPaid")}
           </Text>
@@ -33,7 +33,7 @@ export const MemberMonthCard = ({ month }: MemberMonthCardProps) => {
       ))}
       <Text style={styles.text}>
         {subscription
-          ? t("member.months.subscription", { name: subscription.name, price: formatMoney(subscription.price) })
+          ? t("member.months.subscription", { name: subscription.name, price: formatMoney(subscription.amount) })
           : t("member.months.noSubscription")}
       </Text>
       {month.comment ? <Text style={styles.detail}>{t("member.months.comment", { comment: month.comment })}</Text> : null}

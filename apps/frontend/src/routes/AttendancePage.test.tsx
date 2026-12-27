@@ -85,7 +85,7 @@ const november = (): GroupAttendanceResponse => ({
       name: "Leo",
       surname: "Perić",
       attendedSessionIds: ["11"],
-      subscription: { id: "1", name: "Kids 1x", sessionsPerWeek: 1, price: 3000 },
+      subscription: { id: "1", billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000, days: null, amount: 3000 },
       paid: true,
       comment: "Injured knee",
       isNew: true,
@@ -109,6 +109,7 @@ const subscriptions: SubscriptionResponse[] = [
   {
     id: "1",
     name: "Kids 1x",
+    billing: "monthly",
     sessionsPerWeek: 1,
     price: 3000,
     createdAt: "2026-11-01T17:00:00.000Z",
@@ -117,6 +118,7 @@ const subscriptions: SubscriptionResponse[] = [
   {
     id: "2",
     name: "Kids 2x",
+    billing: "monthly",
     sessionsPerWeek: 2,
     price: 4500,
     createdAt: "2026-11-01T17:00:00.000Z",
@@ -142,7 +144,7 @@ beforeEach(() => {
     if (path === "/groups/1/attendance?month=2026-11") {
       return attendance;
     }
-    if (path === "/groups/1/attendance?month=2026-09") {
+    if (path === "/groups/1/attendance?month=2026-12") {
       return { sessions: [], members: [] };
     }
     const tick = /^\/groups\/1\/sessions\/(\d+)\/attendance\/(\d+)$/.exec(path);
@@ -214,7 +216,7 @@ beforeEach(() => {
             id: "4",
             name: "Leo",
             surname: "Perić",
-            months: [{ month: "2026-10", subscription: { id: "1", name: "Kids 1x" }, price: 3000 }],
+            months: [{ month: "2026-10", subscription: { id: "1", name: "Kids 1x" }, days: null, amount: 3000 }],
             total: 3000,
           },
         ],
@@ -236,7 +238,15 @@ beforeEach(() => {
             ? {
                 ...member,
                 subscription: chosen
-                  ? { id: chosen.id, name: chosen.name, sessionsPerWeek: chosen.sessionsPerWeek, price: chosen.price }
+                  ? {
+                      id: chosen.id,
+                      name: chosen.name,
+                      billing: chosen.billing,
+                      sessionsPerWeek: chosen.sessionsPerWeek,
+                      price: chosen.price,
+                      days: null,
+                      amount: chosen.price,
+                    }
                   : null,
               }
             : member,
@@ -354,6 +364,22 @@ describe("AttendancePage, wide screens", () => {
     await waitFor(() => expect(nora).toHaveValue(""));
   });
 
+  it("shows the days and the amount of a daily subscription, and lets it be paid", async () => {
+    const daily = { id: "3", name: "Daily", billing: "daily" as const, sessionsPerWeek: null, price: 800 };
+    attendance = {
+      ...attendance,
+      members: attendance.members.map((member) =>
+        member.id === "5" ? { ...member, subscription: { ...daily, days: 0, amount: 0 } } : { ...member, subscription: { ...daily, days: 3, amount: 2400 } },
+      ),
+    };
+    renderAt("/groups/1/attendance?month=2026-11");
+    expect(await screen.findByText(t("attendance.dailyAmount", { days: "3", amount: "€24.00" }))).toBeInTheDocument();
+    expect(screen.getByText(t("attendance.dailyAmount", { days: "0", amount: "€0.00" }))).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: t("attendance.paidLabel", { name: "Nora Jurić", month: "November 2026" }) }),
+    ).toBeEnabled();
+  });
+
   it("explains that a paid month keeps its subscription", async () => {
     const answer = fetchMock.getMockImplementation();
     fetchMock.mockImplementation(async (path, schema, init) => {
@@ -391,6 +417,13 @@ describe("AttendancePage, wide screens", () => {
     await waitFor(() => expect(leo).not.toBeChecked());
   });
 
+  it("lists new members last", async () => {
+    renderAt("/groups/1/attendance?month=2026-11");
+    await box("Leo Perić", "Wed, Nov 11");
+    const names = screen.getAllByRole("rowheader").map((header) => header.textContent);
+    expect(names).toEqual([expect.stringContaining("Nora Jurić"), expect.stringContaining("Leo Perić")]);
+  });
+
   it("shows the New badge and lets a member be marked as new or unmarked", async () => {
     renderAt("/groups/1/attendance?month=2026-11");
     const leoRow = (await screen.findByRole("rowheader", { name: /Leo Perić/ })) as HTMLElement;
@@ -398,6 +431,7 @@ describe("AttendancePage, wide screens", () => {
     const noraRow = screen.getByRole("rowheader", { name: /Nora Jurić/ });
     expect(within(noraRow).queryByText(t("member.newBadge"))).not.toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: t("attendance.edit") }));
     fireEvent.click(screen.getByRole("button", { name: t("attendance.markNewLabel", { name: "Nora Jurić" }) }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
@@ -489,9 +523,27 @@ describe("AttendancePage, wide screens", () => {
     expect(screen.getByText(t("attendance.futureHint"))).toBeInTheDocument();
   });
 
+  it("shows the buttons that change the list only while editing it", async () => {
+    renderAt("/groups/1/attendance?month=2026-11");
+    await box("Leo Perić", "Wed, Nov 11");
+    const changeButtons = () => [
+      screen.queryByRole("button", { name: t("attendance.deleteSessionLabel", { date: "Wed, Nov 18" }) }),
+      screen.queryByRole("button", { name: t("attendance.markNewLabel", { name: "Nora Jurić" }) }),
+      screen.queryByRole("button", { name: t("attendance.removeMemberLabel", { name: "Nora Jurić", month: "November 2026" }) }),
+    ];
+    expect(changeButtons()).toEqual([null, null, null]);
+
+    fireEvent.click(screen.getByRole("button", { name: t("attendance.edit") }));
+    expect(changeButtons()).not.toContain(null);
+
+    fireEvent.click(screen.getByRole("button", { name: t("attendance.editDone") }));
+    expect(changeButtons()).toEqual([null, null, null]);
+  });
+
   it("offers to delete only sessions nobody attended", async () => {
     renderAt("/groups/1/attendance?month=2026-11");
     await box("Leo Perić", "Wed, Nov 11");
+    fireEvent.click(screen.getByRole("button", { name: t("attendance.edit") }));
     expect(
       screen.queryByRole("button", { name: t("attendance.deleteSessionLabel", { date: "Wed, Nov 11" }) }),
     ).not.toBeInTheDocument();
@@ -507,6 +559,7 @@ describe("AttendancePage, wide screens", () => {
   it("adds a group member to the month and removes a member without ticks", async () => {
     renderAt("/groups/1/attendance?month=2026-11");
     await box("Leo Perić", "Wed, Nov 11");
+    fireEvent.click(screen.getByRole("button", { name: t("attendance.edit") }));
     expect(
       screen.queryByRole("button", { name: t("attendance.removeMemberLabel", { name: "Leo Perić", month: "November 2026" }) }),
     ).not.toBeInTheDocument();
@@ -610,9 +663,10 @@ describe("AttendancePage, wide screens", () => {
   });
 
   it("explains that sessions cannot be created for an earlier month", async () => {
-    renderAt("/groups/1/attendance?month=2026-09");
+    vi.setSystemTime(new Date(2027, 1, 16, 18, 30));
+    renderAt("/groups/1/attendance?month=2026-12");
     expect(await screen.findByText(t("attendance.createOnlyNearMonths"))).toBeInTheDocument();
-    // September 2026 is the first month: nothing before it.
+    // December 2026 is the first month: nothing before it.
     expect(screen.getByRole("button", { name: t("attendance.previousMonth") })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Create sessions/ })).not.toBeInTheDocument();
   });
@@ -631,9 +685,10 @@ describe("AttendancePage, wide screens", () => {
     expect(fetchMock).not.toHaveBeenCalledWith("/groups/1/sessions", expect.anything(), expect.anything());
   });
 
-  it("opens the current month instead of one before September 2026", async () => {
-    renderAt("/groups/1/attendance?month=2026-08");
-    expect(await screen.findByText("November 2026")).toBeInTheDocument();
+  it("opens the current month instead of one before December 2026", async () => {
+    vi.setSystemTime(new Date(2026, 11, 16, 18, 30));
+    renderAt("/groups/1/attendance?month=2026-10");
+    expect(await screen.findByText("December 2026")).toBeInTheDocument();
   });
 
   it("shows an error when the month cannot be loaded", async () => {
@@ -673,5 +728,14 @@ describe("AttendancePage, phones", () => {
     fireEvent.click(within(nav).getByRole("button", { name: t("attendance.previousSession") }));
     expect(within(nav).getByText("Wed, Nov 11")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Leo Perić" })).toBeChecked();
+  });
+
+  it("shows Mark as new only while editing the list", async () => {
+    renderAt("/groups/1/attendance?month=2026-11");
+    await screen.findByRole("checkbox", { name: "Nora Jurić" });
+    const label = t("attendance.markNewLabel", { name: "Nora Jurić" });
+    expect(screen.queryByRole("button", { name: label })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("attendance.edit") }));
+    expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
   });
 });

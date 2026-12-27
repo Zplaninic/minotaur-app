@@ -12,10 +12,10 @@ import {
 
 describe("monthQuery", () => {
   it("accepts YYYY-MM", () => {
-    expect(monthQuery.parse({ month: "2026-11" })).toEqual({ month: "2026-11" });
+    expect(monthQuery.parse({ month: "2026-12" })).toEqual({ month: "2026-12" });
   });
 
-  it.each(["2026-13", "2026-00", "2026-1", "2026-11-02", "november", "2026-08", "2025-12"])("rejects %s", (value) => {
+  it.each(["2026-13", "2026-00", "2027-1", "2026-12-02", "december", "2026-11", "2025-12"])("rejects %s", (value) => {
     expect(monthQuery.safeParse({ month: value }).success).toBe(false);
   });
 });
@@ -51,7 +51,7 @@ describe("groupAttendanceResponse", () => {
           name: "Nora",
           surname: "Jurić",
           attendedSessionIds: [],
-          subscription: { id: "3", name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
+          subscription: { id: "3", billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500, days: null, amount: 4500 },
           paid: true,
           comment: "Injured knee",
           isNew: true,
@@ -73,8 +73,8 @@ describe("setMonthSubscriptionBody", () => {
 
 describe("monthMemberParams", () => {
   it("requires a YYYY-MM month", () => {
-    expect(monthMemberParams.safeParse({ id: "1", month: "2026-11", memberId: "4" }).success).toBe(true);
-    expect(monthMemberParams.safeParse({ id: "1", month: "2026-11-01", memberId: "4" }).success).toBe(false);
+    expect(monthMemberParams.safeParse({ id: "1", month: "2026-12", memberId: "4" }).success).toBe(true);
+    expect(monthMemberParams.safeParse({ id: "1", month: "2026-12-01", memberId: "4" }).success).toBe(false);
   });
 });
 

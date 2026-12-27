@@ -80,7 +80,7 @@ describe("GET /groups/:id/attendance", () => {
     expect(body.members.map((member) => member.id)).toEqual([childId]);
   });
 
-  it.each(["2026-13", "2026-08"])("rejects the month %s", async (month) => {
+  it.each(["2026-13", "2026-11"])("rejects the month %s", async (month) => {
     const response = await getMonth(month);
     expect(response.statusCode).toBe(400);
     expect(errorResponse.parse(response.json()).code).toBe("VALIDATION_ERROR");
@@ -225,15 +225,18 @@ describe("PUT /groups/:id/months/:month/members/:memberId/subscription", () => {
     const subscription = await createSubscription(
       app.db,
       systemActor(Number(orgId)),
-      { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
+      { billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
     );
 
     expect((await put({ subscriptionId: subscription.id })).statusCode).toBe(204);
     expect(groupAttendanceResponse.parse((await getMonth(thisMonth)).json()).members[0]?.subscription).toEqual({
       id: subscription.id,
       name: "Kids 2x",
+      billing: "monthly",
       sessionsPerWeek: 2,
       price: 4500,
+      days: null,
+      amount: 4500,
     });
 
     expect((await put({ subscriptionId: null })).statusCode).toBe(204);
@@ -276,7 +279,7 @@ describe("PUT /groups/:id/months/:month/members/:memberId/paid", () => {
     const subscription = await createSubscription(
       app.db,
       systemActor(Number(orgId)),
-      { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
+      { billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
     );
     await app.inject({
       method: "PUT",

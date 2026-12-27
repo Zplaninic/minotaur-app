@@ -1,4 +1,9 @@
-import { MAX_SESSIONS_PER_WEEK, MIN_SESSIONS_PER_WEEK, type SubscriptionResponse } from "@repo/shared";
+import {
+  MAX_SESSIONS_PER_WEEK,
+  MIN_SESSIONS_PER_WEEK,
+  subscriptionBilling,
+  type SubscriptionResponse,
+} from "@repo/shared";
 import {
   emptySubscriptionDraft,
   subscriptionToDraft,
@@ -6,7 +11,7 @@ import {
   validateSubscriptionDraft,
   type SubscriptionDraft,
 } from "@repo/shared/client";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useCreateSubscription, useUpdateSubscription } from "../../api/subscriptions";
 import { Button } from "../../components/Button";
 import { SelectField } from "../../components/SelectField";
@@ -36,6 +41,7 @@ export const SubscriptionForm = ({ subscription, onCancel, onSaved }: Subscripti
     subscription ? subscriptionToDraft(subscription) : emptySubscriptionDraft,
   );
   const [submitted, setSubmitted] = useState(false);
+  const billingName = useId();
 
   const validation = validateSubscriptionDraft(draft);
   const errors = submitted && !validation.ok ? validation.errors : {};
@@ -69,18 +75,39 @@ export const SubscriptionForm = ({ subscription, onCancel, onSaved }: Subscripti
         autoComplete="off"
         required
       />
+      {subscription ? null : (
+        <fieldset className={styles.billing}>
+          <legend>{t("subscriptionForm.billing")}</legend>
+          <div className={styles.billingOptions}>
+            {subscriptionBilling.options.map((billing) => (
+              <label key={billing} className={styles.billingOption}>
+                <input
+                  type="radio"
+                  name={billingName}
+                  checked={draft.billing === billing}
+                  onChange={() => update({ billing })}
+                />
+                {t(`subscriptionForm.billing.${billing}`)}
+              </label>
+            ))}
+          </div>
+          <p className={styles.hint}>{t("subscriptionForm.billingHint")}</p>
+        </fieldset>
+      )}
       <div className={styles.grid}>
-        <SelectField
-          label={t("subscriptionForm.sessionsPerWeek")}
-          placeholder={t("subscriptionForm.sessionsPerWeekPlaceholder")}
-          value={draft.sessionsPerWeek}
-          onChange={(sessionsPerWeek) => update({ sessionsPerWeek })}
-          options={sessionOptions}
-          error={fieldError("sessionsPerWeek")}
-          required
-        />
+        {draft.billing === "monthly" ? (
+          <SelectField
+            label={t("subscriptionForm.sessionsPerWeek")}
+            placeholder={t("subscriptionForm.sessionsPerWeekPlaceholder")}
+            value={draft.sessionsPerWeek}
+            onChange={(sessionsPerWeek) => update({ sessionsPerWeek })}
+            options={sessionOptions}
+            error={fieldError("sessionsPerWeek")}
+            required
+          />
+        ) : null}
         <TextField
-          label={t("subscriptionForm.price")}
+          label={t(draft.billing === "daily" ? "subscriptionForm.pricePerDay" : "subscriptionForm.price")}
           value={draft.price}
           onChange={(price) => update({ price })}
           error={fieldError("price")}

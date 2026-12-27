@@ -287,6 +287,7 @@ export const en = {
   "subscriptions.empty": "No subscriptions yet.",
   "subscriptions.offlineTitle": "No connection",
   "subscriptions.detail": "{count} per week · {price}",
+  "subscriptions.detailDaily": "Per day · {price}",
   "subscriptions.editLabel": "Edit {name}",
 
   "subscriptions.payments": "Payments",
@@ -319,6 +320,7 @@ export const en = {
   "subscriptionForm.name": "Name",
   "subscriptionForm.sessionsPerWeek": "Sessions per week",
   "subscriptionForm.price": "Monthly price (€)",
+  "subscriptionForm.pricePerDay": "Price per day (€)",
   "subscriptionForm.submit": "Save subscription",
   "subscriptionForm.submitting": "Saving…",
 

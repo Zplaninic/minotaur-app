@@ -36,9 +36,17 @@ describe("centsToEuroInput", () => {
 
 describe("validateSubscriptionDraft", () => {
   it("turns a complete draft into a request body", () => {
-    expect(validateSubscriptionDraft({ name: " Kids 2x ", sessionsPerWeek: "2", price: "45,50" })).toEqual({
+    expect(validateSubscriptionDraft({ billing: "monthly", name: " Kids 2x ", sessionsPerWeek: "2", price: "45,50" })).toEqual({
       ok: true,
-      body: { name: "Kids 2x", sessionsPerWeek: 2, price: 4550 },
+      body: { billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4550 },
+    });
+  });
+
+  it("sends no sessions per week for a daily subscription", () => {
+    const draft = { billing: "daily" as const, name: "Daily", sessionsPerWeek: "2", price: "8" };
+    expect(validateSubscriptionDraft(draft)).toEqual({
+      ok: true,
+      body: { billing: "daily", name: "Daily", sessionsPerWeek: null, price: 800 },
     });
   });
 
@@ -53,15 +61,16 @@ describe("validateSubscriptionDraft", () => {
     const draft = subscriptionToDraft({
       id: "1",
       name: "Adults 3x",
+      billing: "monthly",
       sessionsPerWeek: 3,
       price: 6000,
       createdAt: "2026-11-16T10:00:00.000Z",
       updatedAt: "2026-11-16T10:00:00.000Z",
     });
-    expect(draft).toEqual({ name: "Adults 3x", sessionsPerWeek: "3", price: "60" });
+    expect(draft).toEqual({ billing: "monthly", name: "Adults 3x", sessionsPerWeek: "3", price: "60" });
     expect(validateSubscriptionDraft(draft)).toEqual({
       ok: true,
-      body: { name: "Adults 3x", sessionsPerWeek: 3, price: 6000 },
+      body: { billing: "monthly", name: "Adults 3x", sessionsPerWeek: 3, price: 6000 },
     });
   });
 });

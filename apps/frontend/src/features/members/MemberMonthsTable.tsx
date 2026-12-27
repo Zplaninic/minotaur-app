@@ -60,17 +60,25 @@ export const MemberMonthsTable = ({ months }: MemberMonthsTableProps) => {
                 {subscription ? (
                   <>
                     {subscription.name}
-                    <span className={styles.secondary}>{formatMoney(subscription.price)}</span>
+                    <span className={styles.secondary}>
+                      {subscription.days === null
+                        ? formatMoney(subscription.amount)
+                        : t("attendance.dailyAmount", {
+                            days: formatNumber(subscription.days),
+                            amount: formatMoney(subscription.amount),
+                          })}
+                    </span>
                   </>
                 ) : (
                   t("common.empty")
                 )}
               </td>
               <td className={styles.nowrap}>
-                {subscription === null ? (
-                  t("common.empty")
-                ) : paid ? (
+                {subscription !== null && paid ? (
                   t("member.months.paid")
+                ) : subscription === null || subscription.days === 0 ? (
+                  // Nothing to pay: no subscription, or a daily one without a day.
+                  t("common.empty")
                 ) : (
                   <span className={styles.unpaid}>{t("member.months.notPaid")}</span>
                 )}

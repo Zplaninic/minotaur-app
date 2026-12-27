@@ -344,7 +344,7 @@ describe("month rosters", () => {
 });
 
 describe("month subscriptions", () => {
-  const kids = { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
+  const kids = { billing: "monthly" as const, name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
   const target = (month: string) => ({ groupId, month, memberId: childId });
   const subscriptionIn = async (month: string) =>
     (await getGroupAttendance(prisma, actor.orgId, groupId, month)).members.find((member) => member.id === childId)?.subscription;
@@ -353,9 +353,9 @@ describe("month subscriptions", () => {
     await createMonthSessions(prisma, actor, groupId, "2026-11", TODAY);
     const subscription = await createSubscription(prisma, actor, kids);
     await setMonthSubscription(prisma, actor, target("2026-11"), subscription.id);
-    await updateSubscription(prisma, actor, subscription.id, { name: "Kids", sessionsPerWeek: 3, price: 6000 });
+    await updateSubscription(prisma, actor, subscription.id, { billing: "monthly", name: "Kids", sessionsPerWeek: 3, price: 6000 });
 
-    expect(await subscriptionIn("2026-11")).toEqual({ id: subscription.id, name: "Kids", sessionsPerWeek: 2, price: 4500 });
+    expect(await subscriptionIn("2026-11")).toEqual({ id: subscription.id, billing: "monthly", name: "Kids", sessionsPerWeek: 2, price: 4500, days: null, amount: 4500 });
   });
 
   it("clears a subscription", async () => {
@@ -375,7 +375,7 @@ describe("month subscriptions", () => {
     // November is skipped: December carries over from October.
     await createMonthSessions(prisma, actor, groupId, "2026-12", TODAY);
 
-    expect(await subscriptionIn("2026-12")).toEqual({ id: subscription.id, name: "Kids 2x", sessionsPerWeek: 2, price: 5000 });
+    expect(await subscriptionIn("2026-12")).toEqual({ id: subscription.id, billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 5000, days: null, amount: 5000 });
   });
 
   it("carries a cleared subscription as none", async () => {
@@ -423,7 +423,7 @@ describe("month paid", () => {
     const subscription = await createSubscription(
       prisma,
       actor,
-      { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
+      { billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
     );
     await setMonthSubscription(prisma, actor, target(month), subscription.id);
     return subscription;
@@ -454,7 +454,7 @@ describe("month paid", () => {
       setMonthSubscription(prisma, actor, target("2026-11"), null),
     ).rejects.toMatchObject({ code: "CONFLICT" });
 
-    const other = await createSubscription(prisma, actor, { name: "Kids 1x", sessionsPerWeek: 1, price: 3000 });
+    const other = await createSubscription(prisma, actor, { billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000 });
     await setMonthSubscription(prisma, actor, target("2026-11"), other.id);
     expect(await monthOfChild("2026-11")).toMatchObject({ subscription: { id: other.id }, paid: true });
   });
@@ -502,7 +502,7 @@ describe("one subscription and payment per member per month", () => {
     const subscription = await createSubscription(
       prisma,
       actor,
-      { name: "Kids 3x", sessionsPerWeek: 3, price: 6000 },
+      { billing: "monthly", name: "Kids 3x", sessionsPerWeek: 3, price: 6000 },
     );
     await setMonthSubscription(prisma, actor, { groupId, month: "2026-11", memberId: childId }, subscription.id);
     await setMonthPaid(prisma, actor, { groupId: otherGroupId, month: "2026-11", memberId: childId }, true);
@@ -530,7 +530,7 @@ describe("one subscription and payment per member per month", () => {
     const subscription = await createSubscription(
       prisma,
       actor,
-      { name: "Kids 3x", sessionsPerWeek: 3, price: 6000 },
+      { billing: "monthly", name: "Kids 3x", sessionsPerWeek: 3, price: 6000 },
     );
     await setMonthSubscription(prisma, actor, { groupId, month: "2026-10", memberId: childId }, subscription.id);
     await createMonthSessions(prisma, actor, otherGroupId, "2026-11", TODAY);

@@ -34,7 +34,7 @@ describe("GET /audit-events", () => {
     await app.inject({
       method: "POST",
       url: "/subscriptions",
-      payload: { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
+      payload: { billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
       headers: admin,
     });
 
@@ -49,6 +49,17 @@ describe("GET /audit-events", () => {
       subscription: { name: "Kids 2x" },
       changes: { name: { from: null, to: "Kids 2x" }, price: { from: null, to: 4500 } },
     });
+  });
+
+  it("still lists events about months before December 2026", async () => {
+    const { orgId } = await app.db.user.findUniqueOrThrow({ where: { id: adminId }, select: { orgId: true } });
+    await app.db.auditEvent.create({
+      data: { orgId, action: "month_sessions_created", month: new Date("2026-10-01T00:00:00.000Z") },
+    });
+
+    const response = await get("/audit-events?action=month_sessions_created");
+    expect(response.statusCode).toBe(200);
+    expect(listAuditEventsResponse.parse(response.json()).items.map((event) => event.month)).toEqual(["2026-10"]);
   });
 
   it.each(["limit=0", "limit=101", "action=nope", "from=yesterday"])("rejects %s", async (query) => {

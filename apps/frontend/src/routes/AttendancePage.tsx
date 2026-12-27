@@ -252,6 +252,8 @@ const AttendanceBody = ({
   onRetry,
 }: AttendanceBodyProps) => {
   const { errorMessage, t } = useMessages();
+  // Kept here so it stays on while stepping between months and sessions.
+  const [editing, setEditing] = useState(false);
   if (error) {
     return (
       <div className={navStyles.state} role="alert">
@@ -278,6 +280,11 @@ const AttendanceBody = ({
     return <p className={navStyles.state}>{t("attendance.noMembers")}</p>;
   }
 
+  // New members come last, so they are easy to find.
+  const members = [
+    ...attendance.members.filter((member) => !member.isNew),
+    ...attendance.members.filter((member) => member.isNew),
+  ];
   const hasFuture = narrow
     ? session !== undefined && isFutureDate(session.date, today)
     : attendance.sessions.some((item) => isFutureDate(item.date, today));
@@ -289,11 +296,20 @@ const AttendanceBody = ({
           groupId={groupId}
           month={month}
           session={session}
-          members={attendance.members}
+          members={members}
           today={today}
+          editing={editing}
+          onEditingChange={setEditing}
         />
       ) : (
-        <AttendanceGrid groupId={groupId} month={month} data={attendance} today={today} />
+        <AttendanceGrid
+          groupId={groupId}
+          month={month}
+          data={{ ...attendance, members }}
+          today={today}
+          editing={editing}
+          onEditingChange={setEditing}
+        />
       )}
       {hasFuture ? <p className={navStyles.hint}>{t("attendance.futureHint")}</p> : null}
     </>

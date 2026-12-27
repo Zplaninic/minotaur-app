@@ -26,6 +26,14 @@ enum Weekday {
   @@map("weekday")
 }
 
+// Mirrors subscriptionBilling in @repo/shared.
+enum SubscriptionBilling {
+  monthly
+  daily
+
+  @@map("subscription_billing")
+}
+
 // Mirrors auditAction in @repo/shared.
 enum AuditAction {
   member_created
@@ -316,11 +324,12 @@ model MemberMonth {
   memberId                    Int
   // The first day of the month.
   month                       DateTime           @db.Date
-  // The three subscription fields are set or cleared together; price and
+  // The three subscription fields are set or cleared together, except that a
+  // daily subscription has no sessions per week. price and
   // sessions are copied when it is set, so later edits to the subscription
   // leave this month as it was.
   subscriptionId              Int?
-  // Euro cents.
+  // Euro cents: for the month, or for each attended day if billed daily.
   subscriptionPrice           Int?
   subscriptionSessionsPerWeek Int?
   // Only a month with a subscription can be paid.
@@ -338,17 +347,21 @@ model MemberMonth {
   @@map("member_month")
 }
 
-// A subscription the club offers, e.g. "Kids 2x": sessions per week and a monthly price.
+// A subscription the club offers: monthly, e.g. "Kids 2x" with sessions per
+// week and a price for the month, or daily with a price for each attended day.
 model Subscription {
-  id              Int           @id @default(autoincrement())
+  id              Int                 @id @default(autoincrement())
   orgId           Int
   name            String
-  sessionsPerWeek Int
-  // Euro cents.
+  // Never changes, so months already set keep their meaning.
+  billing         SubscriptionBilling @default(monthly)
+  // null only for daily subscriptions.
+  sessionsPerWeek Int?
+  // Euro cents, for the month or the day.
   price           Int
-  createdAt       DateTime      @default(now()) @db.Timestamptz
-  updatedAt       DateTime      @updatedAt @db.Timestamptz
-  org             Org           @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  createdAt       DateTime            @default(now()) @db.Timestamptz
+  updatedAt       DateTime            @updatedAt @db.Timestamptz
+  org             Org                 @relation(fields: [orgId], references: [id], onDelete: Restrict)
   memberMonths    MemberMonth[]
   auditEvents     AuditEvent[]
 

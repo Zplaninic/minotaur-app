@@ -91,7 +91,7 @@ beforeEach(() => {
             id: "5",
             name: "Nora",
             surname: "Jurić",
-            months: [{ month: "2026-10", subscription: { id: "1", name: "Kids 1x" }, price: 3000 }],
+            months: [{ month: "2026-10", subscription: { id: "1", name: "Kids 1x" }, days: null, amount: 3000 }],
             total: 3000,
           },
         ],
@@ -110,10 +110,10 @@ beforeEach(() => {
       };
       return undefined;
     }
-    if (path === "/groups/1/attendance?month=2026-09") {
-      return { sessions: [{ id: "2", date: "2026-09-02" }], members: november().members };
+    if (path === "/groups/1/attendance?month=2026-12") {
+      return { sessions: [{ id: "2", date: "2026-12-02" }], members: november().members };
     }
-    if (path === "/groups/1/attendance?month=2026-10") {
+    if (path === "/groups/1/attendance?month=2027-01" || path === "/groups/1/attendance?month=2027-02") {
       return { sessions: [], members: [] };
     }
     if (path === "/groups/1/sessions/month" && init?.method === "POST") {
@@ -204,18 +204,17 @@ describe("AttendanceScreen", () => {
   });
 
   it("explains that sessions cannot be created for an earlier month", async () => {
-    attendance = { sessions: [], members: november().members };
-    await renderScreen();
-    await screen.findByText(t("attendance.noSessions", { month: "November 2026" }));
+    await renderScreen(new Date(2027, 1, 16, 18, 30));
+    await screen.findByText(t("attendance.noSessions", { month: "February 2027" }));
     fireEvent.press(screen.getByRole("button", { name: t("attendance.previousSession") }));
 
     expect(await screen.findByText(t("attendance.createOnlyNearMonths"))).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: /Create sessions/ })).not.toBeOnTheScreen();
   });
 
-  it("does not go back past the first session of September 2026", async () => {
-    await renderScreen(new Date(2026, 8, 10, 18, 30));
-    expect(await screen.findByText("Wed, Sep 2")).toBeOnTheScreen();
+  it("does not go back past the first session of December 2026", async () => {
+    await renderScreen(new Date(2026, 11, 10, 18, 30));
+    expect(await screen.findByText("Wed, Dec 2")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: t("attendance.previousSession") })).toBeDisabled();
   });
 
@@ -233,7 +232,7 @@ describe("AttendanceScreen", () => {
       ...attendance,
       members: attendance.members.map((member) =>
         member.id === "4"
-          ? { ...member, subscription: { id: "1", name: "Kids 1x", sessionsPerWeek: 1, price: 3000 }, paid: true }
+          ? { ...member, subscription: { id: "1", billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000, days: null, amount: 3000 }, paid: true }
           : member,
       ),
     };

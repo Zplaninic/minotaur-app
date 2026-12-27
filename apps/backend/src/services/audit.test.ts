@@ -120,7 +120,7 @@ describe("recording", () => {
       childId = String((await createClubMember(prisma, orgId)).memberId);
       await addGroupMember(prisma, actor, groupId, childId, TODAY);
       sessionId = (await addTrainingSession(prisma, actor, groupId, "2026-11-16", TODAY)).id;
-      const subscription = { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
+      const subscription = { billing: "monthly" as const, name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
       subscriptionId = (await createSubscription(prisma, actor, subscription)).id;
     });
 
@@ -144,7 +144,7 @@ describe("recording", () => {
     it("records the subscription and payment with old and new values", async () => {
       await setMonthSubscription(prisma, admin, target(), subscriptionId);
       await setMonthPaid(prisma, admin, target(), true);
-      await updateSubscription(prisma, admin, subscriptionId, { name: "Kids 2x", sessionsPerWeek: 2, price: 5000 });
+      await updateSubscription(prisma, admin, subscriptionId, { billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 5000 });
 
       const { items } = await list({ actorId: String(admin?.userId) });
       expect(items.map((event) => [event.action, event.changes])).toEqual([
@@ -174,7 +174,7 @@ describe("recording", () => {
 describe("listAuditEvents", () => {
   beforeEach(async () => {
     for (const name of ["A", "B", "C"]) {
-      await createSubscription(prisma, admin, { name, sessionsPerWeek: 1, price: 1000 });
+      await createSubscription(prisma, admin, { billing: "monthly", name, sessionsPerWeek: 1, price: 1000 });
     }
   });
 
@@ -198,7 +198,7 @@ describe("listAuditEvents", () => {
   });
 
   it("shows the system as no actor", async () => {
-    await createSubscription(prisma, actor, { name: "D", sessionsPerWeek: 1, price: 1000 });
+    await createSubscription(prisma, actor, { billing: "monthly", name: "D", sessionsPerWeek: 1, price: 1000 });
     expect((await list({ limit: 1 })).items[0]?.actor).toBeNull();
   });
 });

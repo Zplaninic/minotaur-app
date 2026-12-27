@@ -5,6 +5,7 @@ import { NewBadge } from "../../components/NewBadge";
 import { formatNumber, formatPersonName, formatSessionDate } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { AttendanceCheckbox } from "./AttendanceCheckbox";
+import { EditToggle } from "./EditToggle";
 import { MonthCommentInput } from "./MonthCommentInput";
 import { MonthPaidCheckbox } from "./MonthPaidCheckbox";
 import { MonthSubscriptionSelect } from "./MonthSubscriptionSelect";
@@ -18,10 +19,21 @@ type SessionChecklistProps = {
   session: TrainingSessionResponse;
   members: readonly AttendanceMemberResponse[];
   today: string;
+  // Whether the buttons that change the list itself are shown.
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
 };
 
 // One session, one tappable row per member: the phone layout.
-export const SessionChecklist = ({ groupId, month, session, members, today }: SessionChecklistProps) => {
+export const SessionChecklist = ({
+  groupId,
+  month,
+  session,
+  members,
+  today,
+  editing,
+  onEditingChange,
+}: SessionChecklistProps) => {
   const { t } = useMessages();
   const ability = useAbility();
   const canTick = ability.can("update", "Attendance");
@@ -31,12 +43,15 @@ export const SessionChecklist = ({ groupId, month, session, members, today }: Se
 
   return (
     <div className={styles.wrapper}>
-      <p className={styles.count}>
-        {t("attendance.count", { count: formatNumber(attended), total: formatNumber(members.length) })}
-      </p>
+      <div className={styles.summary}>
+        <p className={styles.count}>
+          {t("attendance.count", { count: formatNumber(attended), total: formatNumber(members.length) })}
+        </p>
+        {canMarkNew ? <EditToggle editing={editing} onChange={onEditingChange} /> : null}
+      </div>
       <ul className={styles.list}>
         {members.map((member) => (
-          <li key={member.id}>
+          <li key={member.id} className={member.isNew ? styles.newMember : undefined}>
             <AttendanceCheckbox
               layout="row"
               groupId={groupId}
@@ -57,7 +72,7 @@ export const SessionChecklist = ({ groupId, month, session, members, today }: Se
               <MonthPaidCheckbox groupId={groupId} month={month} member={member} disabled={!canTick} layout="row" />
               {member.isNew ? <NewBadge /> : null}
               <UnpaidBadge memberId={member.id} />
-              {canMarkNew ? <NewMemberToggle member={member} /> : null}
+              {editing && canMarkNew ? <NewMemberToggle member={member} /> : null}
               <MonthCommentInput groupId={groupId} month={month} member={member} disabled={!canTick} layout="row" />
             </div>
           </li>

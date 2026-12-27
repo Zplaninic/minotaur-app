@@ -54,8 +54,14 @@ export const SubscriptionsTable = ({ onEdit }: SubscriptionsTableProps) => {
           {subscriptions.data.items.map((subscription) => (
             <tr key={subscription.id}>
               <th scope="row">{subscription.name}</th>
-              <td>{formatNumber(subscription.sessionsPerWeek)}</td>
-              <td className={styles.number}>{formatMoney(subscription.price)}</td>
+              <td>
+                {subscription.sessionsPerWeek === null
+                  ? t("common.empty")
+                  : formatNumber(subscription.sessionsPerWeek)}
+              </td>
+              <td className={styles.number}>
+                {t(`subscriptions.price.${subscription.billing}`, { price: formatMoney(subscription.price) })}
+              </td>
               {canEdit ? (
                 <td className={styles.actions}>
                   <Button
