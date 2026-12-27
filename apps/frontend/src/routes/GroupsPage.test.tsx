@@ -82,7 +82,7 @@ const save = (dialog: HTMLElement) =>
 describe("GroupsPage", () => {
   it("lists groups named after their trainer, days and time", async () => {
     renderPage();
-    const row = (await screen.findByRole("rowheader", { name: "Petra Kovač - Monday, Wednesday - 5:00 PM - 6:30 PM" })).closest("tr");
+    const row = (await screen.findByRole("rowheader", { name: "Petra - Monday, Wednesday - 5:00 PM - 6:30 PM" })).closest("tr");
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByText("Petra Kovač")).toBeInTheDocument();
     expect(within(row as HTMLElement).getByText("Monday, Wednesday")).toBeInTheDocument();
@@ -109,7 +109,7 @@ describe("GroupsPage", () => {
   it("shows a trainer the list without the add button", async () => {
     me = { ...admin, role: "trainer" };
     renderPage();
-    expect(await screen.findByRole("rowheader", { name: "Petra Kovač - Monday, Wednesday - 5:00 PM - 6:30 PM" })).toBeInTheDocument();
+    expect(await screen.findByRole("rowheader", { name: "Petra - Monday, Wednesday - 5:00 PM - 6:30 PM" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: t("groups.add") })).not.toBeInTheDocument();
   });
 

@@ -354,19 +354,22 @@ const requestGuardian = async (tx: Tx, orgId: number, requestId: number): Promis
 };
 
 // The child is already an active member: one with the same name and surname
-// came from a request with the same contact, or has a guardian with it.
+// came from a request with the same contact, or has a guardian with it. When
+// either side has no surname, the name and contact decide.
 const requireNotMemberYet = async (
   tx: Tx,
   orgId: number,
   contact: Contact,
   name: string,
-  surname: string,
+  surname: string | null,
 ): Promise<void> => {
   const sameNameMember = {
     orgId,
     deletedAt: null,
     name: { equals: name, mode: "insensitive" },
-    surname: { equals: surname, mode: "insensitive" },
+    ...(surname === null
+      ? {}
+      : { OR: [{ surname: { equals: surname, mode: "insensitive" as const } }, { surname: null }] }),
   } satisfies Prisma.MemberWhereInput;
   const [fromRequests, withGuardians] = await Promise.all([
     tx.enrollmentChild.findMany({
@@ -413,7 +416,7 @@ export const acceptEnrollmentChild = async (
       select: { parentEmail: true, parentPhone: true },
     });
     const contact = { email: request.parentEmail, phone: request.parentPhone };
-    await requireNotMemberYet(tx, orgId, contact, child.name, body.surname);
+    await requireNotMemberYet(tx, orgId, contact, child.name, body.surname ?? null);
     const guardianId = isAdult(child.age) ? null : await requestGuardian(tx, orgId, requestDbId);
 
     // Only a pending child is updated, so a second accept of the same child
@@ -426,7 +429,7 @@ export const acceptEnrollmentChild = async (
       throw notPending();
     }
     const member = await tx.member.create({
-      data: { orgId, name: child.name, surname: body.surname, isNew: true },
+      data: { orgId, name: child.name, surname: body.surname ?? null, isNew: true },
       select: { id: true },
     });
     if (guardianId !== null) {

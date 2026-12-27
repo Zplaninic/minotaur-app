@@ -138,6 +138,14 @@ describe("SettingsClimbersPage", () => {
     expect(within(await rowOf("Iva Horvat")).queryByText(t("climbers.suggested"))).not.toBeInTheDocument();
   });
 
+  it("asks for the member's surname before linking them", async () => {
+    climbers = [{ ...ivaClimber, suggestedMembers: [{ id: "4", name: "Iva", surname: null }] }];
+    renderAt("/settings/climbers");
+    const dialog = await manage();
+    expect(await within(dialog).findByText(t("teamForm.error.memberSurname"))).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: t("climbers.link.save") })).toBeDisabled();
+  });
+
   it("makes the climber a trainer", async () => {
     renderAt("/settings/climbers");
     const dialog = await manage();

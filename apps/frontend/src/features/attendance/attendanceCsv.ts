@@ -25,7 +25,7 @@ export const attendanceCsvRows = (
     const marks = attendance.sessions.map((session) => (attended.has(session.id) ? t("export.present") : ""));
     return [
       member.name,
-      member.surname,
+      member.surname ?? "",
       ...marks,
       String(marks.filter((mark) => mark !== "").length),
       ...(withPayments

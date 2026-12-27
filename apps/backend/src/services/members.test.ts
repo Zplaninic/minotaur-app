@@ -57,6 +57,25 @@ describe("createMember", () => {
     });
   });
 
+  it("creates a member with only a name, who can be found and later edited", async () => {
+    const member = await createMember(prisma, actor, { name: "Marko", guardians: [] }, today);
+    expect(member).toMatchObject({ name: "Marko", surname: null });
+    const found = await listMembers(prisma, actor.orgId, { page: 1, pageSize: 20, search: "marko" }, today);
+    expect(found.items.map((item) => item.id)).toEqual([member.id]);
+
+    expect(await updateMember(prisma, actor, member.id, adult(), today)).toMatchObject({ surname: "Babić" });
+    expect(await updateMember(prisma, actor, member.id, { name: "Marko", guardians: [] }, today)).toMatchObject({
+      surname: null,
+    });
+  });
+
+  it("keeps the surname of a member with an account", async () => {
+    const { memberId } = await createLoginMember(prisma, orgId, "climber");
+    await expect(
+      updateMember(prisma, actor, String(memberId), { name: "Marko", guardians: [] }, today),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+
   it("creates a minor with a new and an existing guardian in one go", async () => {
     const existingId = await createGuardian(prisma, orgId, "Ivan", "Horvat");
     const member = await createMember(

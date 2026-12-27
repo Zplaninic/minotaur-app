@@ -156,7 +156,7 @@ describe("GroupPage", () => {
   it("shows the group and its members", async () => {
     renderAt("/groups/1");
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Petra Kovač - Monday, Wednesday - 5:00 PM - 6:30 PM" }),
+      await screen.findByRole("heading", { level: 1, name: "Petra - Monday, Wednesday - 5:00 PM - 6:30 PM" }),
     ).toBeInTheDocument();
     const row = (await screen.findByRole("rowheader", { name: /^Ana Horvat/ })).closest("tr");
     expect(within(row as HTMLElement).getByText("Mar 12, 2014")).toBeInTheDocument();
@@ -172,7 +172,7 @@ describe("GroupPage", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Petra Kovač (7–10 yrs) - Monday, Wednesday - 5:00 PM - 6:30 PM",
+        name: "Petra (7–10 yrs) - Monday, Wednesday - 5:00 PM - 6:30 PM",
       }),
     ).toBeInTheDocument();
   });
@@ -206,7 +206,7 @@ describe("GroupPage", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Petra Kovač (12+ yrs) - Monday, Wednesday - 5:00 PM - 6:30 PM",
+        name: "Petra (12+ yrs) - Monday, Wednesday - 5:00 PM - 6:30 PM",
       }),
     ).toBeInTheDocument();
   });
@@ -259,7 +259,7 @@ describe("GroupPage", () => {
       fireEvent.change(within(form).getByLabelText(label), { target: { value } });
     await within(form).findByLabelText(t("memberForm.name"));
     fill(t("memberForm.name"), "Luka");
-    fill(t("memberForm.surname"), "Babić");
+    fill(`${t("memberForm.surname")} (${t("common.optional")})`, "Babić");
     fill(t("memberForm.birthday"), "1990-05-01");
     fireEvent.click(within(form).getByRole("button", { name: t("memberForm.submit") }));
 

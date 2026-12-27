@@ -31,7 +31,21 @@ describe("validateMemberDraft", () => {
     const result = validateMemberDraft({ ...emptyMemberDraft, taxNumber: "123" }, today);
     expect(result).toEqual({
       ok: false,
-      errors: { name: "name", surname: "surname", taxNumber: "taxNumber" },
+      errors: { name: "name", taxNumber: "taxNumber" },
+    });
+  });
+
+  it("accepts a member with only a name", () => {
+    expect(validateMemberDraft({ ...emptyMemberDraft, name: "Marko" }, today)).toEqual({
+      ok: true,
+      body: { name: "Marko", guardians: [] },
+    });
+  });
+
+  it("requires a surname for a member with an account", () => {
+    expect(validateMemberDraft({ ...adult, surname: " " }, today, true)).toEqual({
+      ok: false,
+      errors: { surname: "surname" },
     });
   });
 

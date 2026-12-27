@@ -57,6 +57,10 @@ const leaveGroupsIfStaff = async (
   }
 };
 
+// Members may have no surname, accounts always do.
+const surnameRequired = (): AppError =>
+  new AppError("VALIDATION_ERROR", 400, "The member has no surname, which an account needs");
+
 // An account for an existing member, who logs in with the member's email.
 // Returns the user's id. today is YYYY-MM-DD at the gym.
 export const createUserForMember = async (
@@ -81,6 +85,9 @@ export const createUserForMember = async (
     }
     if (!member.email) {
       throw new AppError("VALIDATION_ERROR", 400, "The member has no email, which is needed to log in");
+    }
+    if (member.surname === null) {
+      throw surnameRequired();
     }
     const user = await tx.user.create({
       data: {
@@ -141,15 +148,18 @@ export const createUser = async (
 // surname and email. Only what changed, so editing a member's phone never
 // moves a climber off the email they signed up with. A removed email leaves
 // the account's, because it is their login name. An email another account
-// logs in with is refused.
+// logs in with is refused, and so is removing the surname.
 export const syncUserFromMember = async (
   tx: Prisma.TransactionClient,
   memberId: number,
-  changed: { name?: string; surname?: string; email?: string | null },
+  changed: { name?: string; surname?: string | null; email?: string | null },
 ): Promise<void> => {
   const user = await tx.user.findFirst({ where: { memberId, deletedAt: null }, select: { id: true, email: true } });
   if (!user) {
     return;
+  }
+  if (changed.surname === null) {
+    throw surnameRequired();
   }
   // Login looks emails up lowercase.
   const email = changed.email?.toLowerCase() ?? user.email;
@@ -274,13 +284,16 @@ export const linkUserMember = async (
     if (memberId !== null) {
       const member = await tx.member.findUnique({
         where: { id: memberId, orgId: actor.orgId, deletedAt: null },
-        select: { user: { select: { id: true } } },
+        select: { surname: true, user: { select: { id: true } } },
       });
       if (!member) {
         throw new AppError("NOT_FOUND", 404, "Member not found");
       }
       if (member.user) {
         throw new AppError("CONFLICT", 409, "The member already has an account");
+      }
+      if (member.surname === null) {
+        throw surnameRequired();
       }
     }
     await tx.user.update({ where: { id: userId }, data: { memberId } });

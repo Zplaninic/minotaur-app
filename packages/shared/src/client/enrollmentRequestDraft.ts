@@ -122,7 +122,7 @@ const isAcceptField = (field: PropertyKey | undefined): field is keyof AcceptEnr
   field === "surname" || field === "groupId";
 
 export const validateAcceptEnrollmentDraft = (draft: AcceptEnrollmentDraft): AcceptEnrollmentDraftValidation => {
-  const result = acceptEnrollmentChildBody.safeParse(draft);
+  const result = acceptEnrollmentChildBody.safeParse({ ...draft, surname: optional(draft.surname) });
   if (result.success) {
     return { ok: true, body: result.data };
   }

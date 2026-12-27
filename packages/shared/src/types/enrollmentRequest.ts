@@ -45,9 +45,9 @@ export type EnrollmentChildParams = z.infer<typeof enrollmentChildParams>;
 export const setEnrollmentChildGroupBody = z.object({ groupId: id.nullable() });
 export type SetEnrollmentChildGroupBody = z.infer<typeof setEnrollmentChildGroupBody>;
 
-// The form has no child surname; the admin confirms one, prefilled from the parent's.
+// The form has no child surname; the admin may give one, prefilled from the parent's.
 export const acceptEnrollmentChildBody = z.object({
-  surname: personName,
+  surname: personName.optional(),
   groupId: id,
 });
 export type AcceptEnrollmentChildBody = z.infer<typeof acceptEnrollmentChildBody>;

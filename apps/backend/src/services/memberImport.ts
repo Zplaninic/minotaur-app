@@ -20,8 +20,8 @@ type SubscriptionRow = { id: number; name: string; price: number; sessionsPerWee
 type RowResult = ImportMembersResponse["rows"][number];
 
 // Two members are the same person when name, surname and birthday match, ignoring case.
-const personKey = (person: { name: string; surname: string; birthday: string | null }): string =>
-  [person.name.toLowerCase(), person.surname.toLowerCase(), person.birthday ?? ""].join("\u0000");
+const personKey = (person: { name: string; surname: string | null; birthday: string | null }): string =>
+  [person.name.toLowerCase(), (person.surname ?? "").toLowerCase(), person.birthday ?? ""].join("\u0000");
 
 const activeMemberKeys = async (tx: Tx, orgId: number, rows: readonly ImportMemberRow[]): Promise<Set<string>> => {
   const members = await tx.member.findMany({

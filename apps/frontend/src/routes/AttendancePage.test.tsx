@@ -364,7 +364,7 @@ describe("AttendancePage, wide screens", () => {
     await waitFor(() => expect(nora).toHaveValue(""));
   });
 
-  it("shows the days and the amount of a daily subscription, and lets it be paid", async () => {
+  it("lets a daily subscription be paid, without showing its days and amount", async () => {
     const daily = { id: "3", name: "Daily", billing: "daily" as const, sessionsPerWeek: null, price: 800 };
     attendance = {
       ...attendance,
@@ -373,11 +373,12 @@ describe("AttendancePage, wide screens", () => {
       ),
     };
     renderAt("/groups/1/attendance?month=2026-11");
-    expect(await screen.findByText(t("attendance.dailyAmount", { days: "3", amount: "€24.00" }))).toBeInTheDocument();
-    expect(screen.getByText(t("attendance.dailyAmount", { days: "0", amount: "€0.00" }))).toBeInTheDocument();
     expect(
-      screen.getByRole("checkbox", { name: t("attendance.paidLabel", { name: "Nora Jurić", month: "November 2026" }) }),
+      await screen.findByRole("checkbox", {
+        name: t("attendance.paidLabel", { name: "Nora Jurić", month: "November 2026" }),
+      }),
     ).toBeEnabled();
+    expect(screen.queryByText(/€/)).not.toBeInTheDocument();
   });
 
   it("explains that a paid month keeps its subscription", async () => {
@@ -572,6 +573,8 @@ describe("AttendancePage, wide screens", () => {
       "Mia Novak",
       "Ivo Babić",
     ]);
+    // Not the close button, so Enter adds the member.
+    expect(select).toHaveFocus();
     fireEvent.change(select, { target: { value: "6" } });
     expect(within(dialog).queryByRole("checkbox", { name: t("monthMemberForm.joinGroup") })).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: t("monthMemberForm.submit") }));
@@ -628,7 +631,7 @@ describe("AttendancePage, wide screens", () => {
       fireEvent.change(within(form).getByLabelText(label), { target: { value } });
     await within(form).findByLabelText(t("memberForm.name"));
     fill(t("memberForm.name"), "Marko");
-    fill(t("memberForm.surname"), "Babić");
+    fill(`${t("memberForm.surname")} (${t("common.optional")})`, "Babić");
     fill(t("memberForm.birthday"), "1990-05-01");
     fireEvent.click(within(form).getByRole("button", { name: t("memberForm.submit") }));
 

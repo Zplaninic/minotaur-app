@@ -34,7 +34,7 @@ export const memberCsvRows = (
 
   const rows = members.map((member) => [
     member.name,
-    member.surname,
+    member.surname ?? "",
     member.birthday ?? "",
     member.email ?? "",
     member.phone ?? "",

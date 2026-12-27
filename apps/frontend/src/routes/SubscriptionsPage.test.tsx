@@ -53,8 +53,12 @@ const summaryFor = (month: string): SubscriptionSummaryResponse =>
         collected: 4500,
         open: 9000,
         bySubscription: [{ id: "1", name: "Kids 2x", members: 3, paid: 1, expected: 13500, collected: 4500 }],
+        unpaidMembers: [
+          { id: "4", name: "Leo", surname: "Perić", subscription: { id: "1", name: "Kids 2x" } },
+          { id: "5", name: "Nora", surname: "Jurić", subscription: { id: "1", name: "Kids 2x" } },
+        ],
       }
-    : { month, members: 0, paid: 0, unpaid: 0, expected: 0, collected: 0, open: 0, bySubscription: [] };
+    : { month, members: 0, paid: 0, unpaid: 0, expected: 0, collected: 0, open: 0, bySubscription: [], unpaidMembers: [] };
 
 const saved = (id: string, init: RequestInit | undefined): SubscriptionResponse => ({
   ...kids,
@@ -253,6 +257,17 @@ describe("SubscriptionsPage, payments", () => {
     const payments = screen.getByRole("region", { name: t("payments.title") });
     const row = within(payments).getByRole("rowheader", { name: "Kids 2x" }).closest("tr") as HTMLElement;
     expect(within(row).getByText("€45.00 of €135.00")).toBeInTheDocument();
+  });
+
+  it("lists who has not paid in the month, without amounts", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("payments.previousMonth") }));
+    const table = await screen.findByRole("table", {
+      name: t("payments.unpaidMembers.caption", { month: "December 2026" }),
+    });
+    expect(within(table).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual(["Leo Perić", "Nora Jurić"]);
+    expect(within(table).getAllByRole("cell", { name: "Kids 2x" })).toHaveLength(2);
+    expect(within(table).queryByText(/€/)).not.toBeInTheDocument();
   });
 
   it("does not go back before December 2026", async () => {

@@ -102,6 +102,7 @@ export const AddMonthMemberForm = ({
         }))}
         error={submitted && memberId === "" ? t("monthMemberForm.error.member") : undefined}
         required
+        initialFocus
       />
 
       {canJoinGroup ? (

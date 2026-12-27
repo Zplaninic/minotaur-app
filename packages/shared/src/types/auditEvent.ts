@@ -45,7 +45,8 @@ export const auditAction = z.enum([
 ]);
 export type AuditAction = z.infer<typeof auditAction>;
 
-export const auditPerson = z.object({ id, name: z.string(), surname: z.string() });
+// Members may have no surname; users always have one.
+export const auditPerson = z.object({ id, name: z.string(), surname: z.string().nullable() });
 export type AuditPerson = z.infer<typeof auditPerson>;
 
 export const auditSubscription = z.object({ id, name: z.string() });

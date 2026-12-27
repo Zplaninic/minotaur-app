@@ -70,6 +70,7 @@ beforeEach(() => {
     collected: 4500,
     open: 9000,
     bySubscription: [],
+    unpaidMembers: [],
   };
   overdue = { items: [{ id: "40", name: "Leo", surname: "Perić", months: [], total: 4500 }], total: 4500 };
   fetchMock.mockReset();

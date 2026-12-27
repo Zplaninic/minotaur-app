@@ -21,6 +21,7 @@ const december: SubscriptionSummaryResponse = {
   collected: 4500,
   open: 9000,
   bySubscription: [{ id: "1", name: "Kids 2x", members: 3, paid: 1, expected: 13500, collected: 4500 }],
+  unpaidMembers: [],
 };
 
 let overdue: OverduePaymentsResponse;
@@ -39,7 +40,7 @@ beforeEach(() => {
       const month = summary[1] ?? "";
       return month === "2026-12"
         ? december
-        : { month, members: 0, paid: 0, unpaid: 0, expected: 0, collected: 0, open: 0, bySubscription: [] };
+        : { month, members: 0, paid: 0, unpaid: 0, expected: 0, collected: 0, open: 0, bySubscription: [], unpaidMembers: [] };
     }
     if (path === "/subscriptions/overdue") {
       return overdue;

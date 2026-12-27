@@ -118,7 +118,7 @@ const eventSelect = {
 
 type EventRow = Prisma.AuditEventGetPayload<{ select: typeof eventSelect }>;
 
-const toPerson = (person: { id: number; name: string; surname: string }): AuditPerson => ({
+const toPerson = <Surname extends AuditPerson["surname"]>(person: { id: number; name: string; surname: Surname }) => ({
   id: toApiId(person.id),
   name: person.name,
   surname: person.surname,

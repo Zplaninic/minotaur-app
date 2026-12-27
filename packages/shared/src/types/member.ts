@@ -31,7 +31,8 @@ export type MemberGuardianInput = z.infer<typeof memberGuardianInput>;
 // The new member joins the org of whoever is logged in.
 export const createMemberBody = z.object({
   name: personName,
-  surname: personName,
+  // Required for a member with an account; the backend checks it.
+  surname: personName.optional(),
   birthday: birthday.optional(),
   taxNumber: taxNumber.optional(),
   email: email.optional(),
@@ -50,8 +51,8 @@ export const createMemberBody = z.object({
 export type CreateMemberBody = z.infer<typeof createMemberBody>;
 export type CreateMemberInput = z.input<typeof createMemberBody>;
 
-// Replaces a member's editable fields: a missing birthday, OIB, email or phone is
-// cleared, and the guardian list becomes exactly this one.
+// Replaces a member's editable fields: a missing surname, birthday, OIB, email or
+// phone is cleared, and the guardian list becomes exactly this one.
 export const updateMemberBody = createMemberBody;
 export type UpdateMemberBody = z.infer<typeof updateMemberBody>;
 
@@ -66,7 +67,7 @@ export const memberResponse = z.object({
   id,
   orgId: id,
   name: z.string(),
-  surname: z.string(),
+  surname: z.string().nullable(),
   birthday: z.iso.date().nullable(),
   taxNumber: z.string().nullable(),
   email: z.string().nullable(),

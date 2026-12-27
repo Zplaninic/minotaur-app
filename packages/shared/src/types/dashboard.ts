@@ -9,7 +9,7 @@ const count = z.number().int().min(0);
 export const dashboardMemberWithoutSubscription = z.object({
   id,
   name: z.string(),
-  surname: z.string(),
+  surname: z.string().nullable(),
   groupIds: z.array(id).min(1),
 });
 export type DashboardMemberWithoutSubscription = z.infer<typeof dashboardMemberWithoutSubscription>;

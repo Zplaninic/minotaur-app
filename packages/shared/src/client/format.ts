@@ -11,7 +11,7 @@ export const formatCalendarDate = (isoDate: string, locale: string): string =>
 export const formatDateTime = (isoDateTime: string, locale: string): string =>
   new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(isoDateTime));
 
-// Guardians may have no surname.
+// Guardians and members may have no surname.
 export const formatPersonName = (person: Person): string =>
   person.surname === null ? person.name : `${person.name} ${person.surname}`;
 

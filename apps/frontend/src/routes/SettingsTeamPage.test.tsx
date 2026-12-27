@@ -1,4 +1,4 @@
-import type { AddTeamMemberBody, MeResponse, TeamMemberResponse } from "@repo/shared";
+import type { AddTeamMemberBody, MemberResponse, MeResponse, TeamMemberResponse } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
@@ -22,6 +22,21 @@ const admin: MeResponse = {
 };
 
 const PASSWORD = "a long enough password";
+
+const ivaWithoutSurname: MemberResponse = {
+  id: "4",
+  orgId: "1",
+  name: "Iva",
+  surname: null,
+  birthday: null,
+  user: null,
+  taxNumber: null,
+  email: "iva@example.com",
+  phone: null,
+  guardians: [],
+  isNew: false,
+  createdAt: "2026-11-15T17:00:00.000Z",
+};
 
 let me: MeResponse;
 let team: TeamMemberResponse[];
@@ -62,6 +77,9 @@ beforeEach(() => {
             : { id: added.userId, name: "Ana", surname: "Climber", email: "climber@example.com", role: added.role };
       team = [...team, member];
       return member;
+    }
+    if (path.startsWith("/members?")) {
+      return { items: [ivaWithoutSurname], page: 1, pageSize: 100, total: 1 };
     }
     if (path === "/team/3" && method === "PATCH") {
       team = team.map((member) => (member.id === "3" ? { ...member, ...(body as { role: "admin" }) } : member));
@@ -139,6 +157,19 @@ describe("SettingsTeamPage", () => {
         body: { kind: "new", name: "Marko", surname: "Kos", email: "marko@example.com", role: "trainer", password: PASSWORD },
       },
     ]);
+  });
+
+  it("asks for an existing member's surname before giving them an account", async () => {
+    renderAt("/settings/team");
+    await rowOf("Ana Trainer");
+    fireEvent.click(screen.getByRole("button", { name: t("team.add") }));
+    fireEvent.click(screen.getByRole("radio", { name: t("teamForm.kindExisting") }));
+    fireEvent.change(await screen.findByRole("combobox", { name: t("teamForm.member") }), { target: { value: "4" } });
+    fireEvent.change(field(t("teamForm.password", { min: 12 })), { target: { value: PASSWORD } });
+    fireEvent.click(screen.getByRole("button", { name: t("teamForm.submit") }));
+
+    expect(screen.getByText(t("teamForm.error.memberSurname"))).toBeInTheDocument();
+    expect(requests).toEqual([]);
   });
 
   it("shows a taken email next to the email field", async () => {

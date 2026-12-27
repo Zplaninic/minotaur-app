@@ -19,7 +19,7 @@ const targetLines = (event: AuditEventResponse, t: Translate): string[] => [
   ...(event.group
     ? [
         t("groups.name", {
-          trainer: formatPersonName(event.group.owner),
+          trainer: event.group.owner.name,
           days: event.group.days.map((day) => t(weekdayKey(day))).join(", "),
           from: formatTimeOfDay(event.group.from),
           to: formatTimeOfDay(event.group.to),

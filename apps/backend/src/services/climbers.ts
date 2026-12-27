@@ -20,7 +20,7 @@ const climberSelect = {
 } satisfies Prisma.UserSelect;
 
 type ClimberRow = Prisma.UserGetPayload<{ select: typeof climberSelect }>;
-type Person = { id: number; name: string; surname: string };
+type Person = { id: number; name: string; surname: string | null };
 
 const climberWhere = (orgId: number) => ({ orgId, deletedAt: null, role: "climber" as const });
 

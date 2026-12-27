@@ -23,6 +23,16 @@ const renderOption = (option: Option) => (
   </option>
 );
 
+// showModal() focuses the element with the autofocus property, but React only
+// calls focus(), which does nothing while the dialog is still closed. So both:
+// the property for a dialog about to open, focus() for one already open.
+const focusOnMount = (select: HTMLSelectElement | null) => {
+  if (select) {
+    select.autofocus = true;
+    select.focus();
+  }
+};
+
 type SelectFieldProps = {
   label: string;
   value: string;
@@ -33,6 +43,8 @@ type SelectFieldProps = {
   required?: boolean;
   // Filters are never required, so they leave out the "optional" hint.
   filter?: boolean;
+  // Takes the focus when it appears, so Enter submits the form around it.
+  initialFocus?: boolean;
 };
 
 export const SelectField = ({
@@ -44,6 +56,7 @@ export const SelectField = ({
   error,
   required = false,
   filter = false,
+  initialFocus = false,
 }: SelectFieldProps) => {
   const id = useId();
   const errorId = `${id}-error`;
@@ -51,6 +64,7 @@ export const SelectField = ({
     <div className={styles.field}>
       <FieldLabel htmlFor={id} label={label} optional={!required && !filter} />
       <select
+        ref={initialFocus ? focusOnMount : undefined}
         id={id}
         className={styles.control}
         value={value}

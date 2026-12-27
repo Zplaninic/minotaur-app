@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { id } from "./common.js";
 
-const climberMember = z.object({ id, name: z.string(), surname: z.string() });
+const climberMember = z.object({ id, name: z.string(), surname: z.string().nullable() });
 
 // id is the user's id. member is the club member the climber is linked to.
 // suggestedMembers are unlinked members with the climber's email, for the

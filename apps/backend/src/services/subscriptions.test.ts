@@ -159,6 +159,10 @@ describe("payments", () => {
           { id: adults.id, name: "Adults 3x", members: 1, paid: 0, expected: 6000, collected: 0 },
           { id: expect.any(String), name: "Kids 2x", members: 2, paid: 1, expected: 9000, collected: 4500 },
         ],
+        unpaidMembers: [
+          { id: nora, name: "Test", surname: "Jurić", subscription: { id: expect.any(String), name: "Kids 2x" } },
+          { id: mia, name: "Test", surname: "Novak", subscription: { id: adults.id, name: "Adults 3x" } },
+        ],
       });
     });
 
@@ -169,7 +173,7 @@ describe("payments", () => {
     });
 
     it("is empty for a month without subscriptions", async () => {
-      expect(await getSubscriptionSummary(prisma, actor.orgId, "2027-02")).toMatchObject({ members: 0, expected: 0, bySubscription: [] });
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2027-02")).toMatchObject({ members: 0, expected: 0, bySubscription: [], unpaidMembers: [] });
     });
   });
 
@@ -245,6 +249,7 @@ describe("payments", () => {
     it("costs nothing without an attended day", async () => {
       expect((await miaOnSheet())?.subscription).toMatchObject({ billing: "daily", price: 800, days: 0, amount: 0 });
       expect(await dailySummary()).toBeUndefined();
+      expect((await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).unpaidMembers.map((row) => row.id)).not.toContain(mia);
       expect(await listOverduePayments(prisma, actor.orgId, TODAY)).toEqual({ items: [], total: 0 });
     });
 

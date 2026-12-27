@@ -107,7 +107,13 @@ export const updateSubscription = async (
 
 const sum = (values: readonly number[]): number => values.reduce((total, value) => total + value, 0);
 
-type SummaryRow = { subscriptionId: number; name: string; amount: number; paid: boolean };
+type SummaryRow = {
+  subscriptionId: number;
+  name: string;
+  amount: number;
+  paid: boolean;
+  member: { id: number; name: string; surname: string | null };
+};
 
 const totals = (rows: readonly SummaryRow[]) => {
   const paid = rows.filter((row) => row.paid);
@@ -139,7 +145,9 @@ export const getSubscriptionSummary = async (
       subscriptionPrice: true,
       paid: true,
       subscription: { select: { id: true, name: true, billing: true } },
+      member: { select: { id: true, name: true, surname: true } },
     },
+    orderBy: [{ member: { name: "asc" } }, { member: { surname: "asc" } }, { memberId: "asc" }],
   });
   const attendedDays = await loadAttendedDays(db, dailyMemberIds(memberMonths), { from: month, to: month });
   const rows = memberMonths.flatMap((row): SummaryRow[] => {
@@ -149,7 +157,15 @@ export const getSubscriptionSummary = async (
     const { days, amount } = monthCost(row.subscription.billing, row.subscriptionPrice, attendedDays(row));
     return days === 0
       ? []
-      : [{ subscriptionId: row.subscription.id, name: row.subscription.name, amount, paid: row.paid }];
+      : [
+          {
+            subscriptionId: row.subscription.id,
+            name: row.subscription.name,
+            amount,
+            paid: row.paid,
+            member: row.member,
+          },
+        ];
   });
 
   const all = totals(rows);
@@ -169,6 +185,14 @@ export const getSubscriptionSummary = async (
     unpaid: all.members - all.paid,
     open: all.expected - all.collected,
     bySubscription,
+    unpaidMembers: rows
+      .filter((row) => !row.paid)
+      .map(({ member, subscriptionId, name }) => ({
+        id: toApiId(member.id),
+        name: member.name,
+        surname: member.surname,
+        subscription: { id: toApiId(subscriptionId), name },
+      })),
   };
 };
 
