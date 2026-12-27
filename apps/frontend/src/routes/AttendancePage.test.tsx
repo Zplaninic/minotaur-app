@@ -391,6 +391,13 @@ describe("AttendancePage, wide screens", () => {
     await waitFor(() => expect(leo).not.toBeChecked());
   });
 
+  it("lists new members last", async () => {
+    renderAt("/groups/1/attendance?month=2026-11");
+    await box("Leo Perić", "Wed, Nov 11");
+    const names = screen.getAllByRole("rowheader").map((header) => header.textContent);
+    expect(names).toEqual([expect.stringContaining("Nora Jurić"), expect.stringContaining("Leo Perić")]);
+  });
+
   it("shows the New badge and lets a member be marked as new or unmarked", async () => {
     renderAt("/groups/1/attendance?month=2026-11");
     const leoRow = (await screen.findByRole("rowheader", { name: /Leo Perić/ })) as HTMLElement;
@@ -398,6 +405,7 @@ describe("AttendancePage, wide screens", () => {
     const noraRow = screen.getByRole("rowheader", { name: /Nora Jurić/ });
     expect(within(noraRow).queryByText(t("member.newBadge"))).not.toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: t("attendance.edit") }));
     fireEvent.click(screen.getByRole("button", { name: t("attendance.markNewLabel", { name: "Nora Jurić" }) }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
@@ -489,9 +497,27 @@ describe("AttendancePage, wide screens", () => {
     expect(screen.getByText(t("attendance.futureHint"))).toBeInTheDocument();
   });
 
+  it("shows the buttons that change the list only while editing it", async () => {
+    renderAt("/groups/1/attendance?month=2026-11");
+    await box("Leo Perić", "Wed, Nov 11");
+    const changeButtons = () => [
+      screen.queryByRole("button", { name: t("attendance.deleteSessionLabel", { date: "Wed, Nov 18" }) }),
+      screen.queryByRole("button", { name: t("attendance.markNewLabel", { name: "Nora Jurić" }) }),
+      screen.queryByRole("button", { name: t("attendance.removeMemberLabel", { name: "Nora Jurić", month: "November 2026" }) }),
+    ];
+    expect(changeButtons()).toEqual([null, null, null]);
+
+    fireEvent.click(screen.getByRole("button", { name: t("attendance.edit") }));
+    expect(changeButtons()).not.toContain(null);
+
+    fireEvent.click(screen.getByRole("button", { name: t("attendance.editDone") }));
+    expect(changeButtons()).toEqual([null, null, null]);
+  });
+
   it("offers to delete only sessions nobody attended", async () => {
     renderAt("/groups/1/attendance?month=2026-11");
     await box("Leo Perić", "Wed, Nov 11");
+    fireEvent.click(screen.getByRole("button", { name: t("attendance.edit") }));
     expect(
       screen.queryByRole("button", { name: t("attendance.deleteSessionLabel", { date: "Wed, Nov 11" }) }),
     ).not.toBeInTheDocument();
@@ -507,6 +533,7 @@ describe("AttendancePage, wide screens", () => {
   it("adds a group member to the month and removes a member without ticks", async () => {
     renderAt("/groups/1/attendance?month=2026-11");
     await box("Leo Perić", "Wed, Nov 11");
+    fireEvent.click(screen.getByRole("button", { name: t("attendance.edit") }));
     expect(
       screen.queryByRole("button", { name: t("attendance.removeMemberLabel", { name: "Leo Perić", month: "November 2026" }) }),
     ).not.toBeInTheDocument();
@@ -675,5 +702,14 @@ describe("AttendancePage, phones", () => {
     fireEvent.click(within(nav).getByRole("button", { name: t("attendance.previousSession") }));
     expect(within(nav).getByText("Wed, Nov 11")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Leo Perić" })).toBeChecked();
+  });
+
+  it("shows Mark as new only while editing the list", async () => {
+    renderAt("/groups/1/attendance?month=2026-11");
+    await screen.findByRole("checkbox", { name: "Nora Jurić" });
+    const label = t("attendance.markNewLabel", { name: "Nora Jurić" });
+    expect(screen.queryByRole("button", { name: label })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("attendance.edit") }));
+    expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
   });
 });

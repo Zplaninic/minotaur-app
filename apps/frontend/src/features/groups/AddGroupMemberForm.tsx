@@ -11,16 +11,25 @@ import { LoadingState } from "../../components/LoadingState";
 
 type AddGroupMemberFormProps = {
   groupId: string;
+  // Chosen when the form opens, e.g. a member just created from it.
+  initialMemberId?: string | undefined;
+  onNewMember: () => void;
   onCancel: () => void;
   onSaved: () => void;
 };
 
-export const AddGroupMemberForm = ({ groupId, onCancel, onSaved }: AddGroupMemberFormProps) => {
+export const AddGroupMemberForm = ({
+  groupId,
+  initialMemberId,
+  onNewMember,
+  onCancel,
+  onSaved,
+}: AddGroupMemberFormProps) => {
   const { errorMessage, t } = useMessages();
   const everyone = useAllMembers();
   const current = useGroupMembers(groupId);
   const addMember = useAddGroupMember(groupId);
-  const [memberId, setMemberId] = useState("");
+  const [memberId, setMemberId] = useState(initialMemberId ?? "");
   const [submitted, setSubmitted] = useState(false);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -51,7 +60,19 @@ export const AddGroupMemberForm = ({ groupId, onCancel, onSaved }: AddGroupMembe
 
   const candidates = groupMemberCandidates(everyone.data, current.data.items);
   if (candidates.length === 0) {
-    return <p>{t("groupMemberForm.membersEmpty")}</p>;
+    return (
+      <div className={styles.form}>
+        <p>{t("groupMemberForm.membersEmpty")}</p>
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={onCancel}>
+            {t("common.cancel")}
+          </Button>
+          <Button variant="secondary" onClick={onNewMember}>
+            {t("groupMemberForm.newMember")}
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -75,6 +96,9 @@ export const AddGroupMemberForm = ({ groupId, onCancel, onSaved }: AddGroupMembe
       <div className={styles.actions}>
         <Button variant="secondary" onClick={onCancel}>
           {t("common.cancel")}
+        </Button>
+        <Button variant="secondary" onClick={onNewMember}>
+          {t("groupMemberForm.newMember")}
         </Button>
         <Button type="submit" pending={addMember.isPending}>
           {addMember.isPending ? t("groupMemberForm.submitting") : t("groupMemberForm.submit")}

@@ -139,3 +139,11 @@
 .table tbody tr:hover > * {
   background-color: var(--color-green-light-10);
 }
+
+.table tbody .newMember > * {
+  background-color: var(--color-green-light-20);
+}
+
+.table tbody .newMember:hover > * {
+  background-color: var(--color-green-light-30);
+}
