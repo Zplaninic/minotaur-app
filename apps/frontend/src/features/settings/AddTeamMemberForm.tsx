@@ -29,6 +29,14 @@ export const AddTeamMemberForm = ({ onCancel, onSaved }: AddTeamMemberFormProps)
   const [draft, setDraft] = useState<TeamMemberDraft>(emptyTeamMemberDraft);
   const [submitted, setSubmitted] = useState(false);
 
+  // Members who already have an account are not offered: a climber joins the
+  // team from the climbers page. Logging in needs an email, so members without
+  // one are not offered either.
+  const candidates = (everyone.data ?? []).filter((member) => member.user === null && member.email !== null);
+  // Accounts need a surname; members may have none.
+  const surnameMissing =
+    draft.kind === "existing" && candidates.some((member) => member.id === draft.memberId && member.surname === null);
+
   const validation = validateTeamMemberDraft(draft);
   const errors = submitted && !validation.ok ? validation.errors : {};
   const fieldError = (field: string) => {
@@ -45,15 +53,10 @@ export const AddTeamMemberForm = ({ onCancel, onSaved }: AddTeamMemberFormProps)
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitted(true);
-    if (validation.ok) {
+    if (validation.ok && !surnameMissing) {
       addTeamMember.mutate(validation.body, { onSuccess: onSaved });
     }
   };
-
-  // Members who already have an account are not offered: a climber joins the
-  // team from the climbers page. Logging in needs an email, so members without
-  // one are not offered either.
-  const candidates = (everyone.data ?? []).filter((member) => member.user === null && member.email !== null);
 
   return (
     <form className={styles.form} onSubmit={onSubmit} noValidate>
@@ -96,7 +99,7 @@ export const AddTeamMemberForm = ({ onCancel, onSaved }: AddTeamMemberFormProps)
                 value: member.id,
                 label: t("teamForm.memberOption", { name: formatPersonName(member), email: member.email ?? "" }),
               }))}
-              error={fieldError("memberId") ?? taken}
+              error={surnameMissing ? t("teamForm.error.memberSurname") : (fieldError("memberId") ?? taken)}
               required
             />
             <p className={styles.hint}>{t("teamForm.existingHint")}</p>

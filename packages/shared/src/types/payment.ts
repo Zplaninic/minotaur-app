@@ -29,6 +29,15 @@ export const subscriptionSummaryResponse = z.object({
       collected: totalCents,
     }),
   ),
+  // The members counted in unpaid, by name.
+  unpaidMembers: z.array(
+    z.object({
+      id,
+      name: z.string(),
+      surname: z.string().nullable(),
+      subscription: z.object({ id, name: z.string() }),
+    }),
+  ),
 });
 export type SubscriptionSummaryResponse = z.infer<typeof subscriptionSummaryResponse>;
 
@@ -49,7 +58,7 @@ export const overduePaymentsResponse = z.object({
     z.object({
       id,
       name: z.string(),
-      surname: z.string(),
+      surname: z.string().nullable(),
       months: z.array(overdueMonth),
       total: totalCents,
     }),

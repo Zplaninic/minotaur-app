@@ -306,6 +306,20 @@ describe("review fixes", () => {
     await expect(accept(second.id, jan?.id ?? "", groupId)).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
+  it("accepts a child without a surname once, with or without a surname the second time", async () => {
+    const groupId = await addGroup(null, null);
+    const first = await createEnrollmentRequest(prisma, actor, body([{ name: "Jan", age: 9 }]));
+    await acceptEnrollmentChild(prisma, actor, first.id, first.children[0]?.id ?? "", { groupId }, TODAY);
+    expect((await listGroupMembers(prisma, actor.orgId, groupId)).items).toMatchObject([{ name: "Jan", surname: null }]);
+
+    const second = await createEnrollmentRequest(prisma, actor, body([{ name: "Jan", age: 9 }]));
+    const childId = second.children[0]?.id ?? "";
+    await expect(accept(second.id, childId, groupId)).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(
+      acceptEnrollmentChild(prisma, actor, second.id, childId, { groupId }, TODAY),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
   it("returns no group for a child whose group was archived, and counts waiting children per group", async () => {
     const kept = await addGroup(9, 12);
     const archived = await addGroup(4, 6);

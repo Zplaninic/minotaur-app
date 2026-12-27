@@ -57,7 +57,7 @@ export const monthComment = z
 export const attendanceMemberResponse = z.object({
   id,
   name: z.string(),
-  surname: z.string(),
+  surname: z.string().nullable(),
   attendedSessionIds: z.array(id),
   subscription: monthMemberSubscription.nullable(),
   // Whether the member paid for this month.

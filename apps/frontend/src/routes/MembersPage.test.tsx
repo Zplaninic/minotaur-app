@@ -239,7 +239,7 @@ describe("MembersPage", () => {
     expect(fileName).toMatch(/^members-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(rows).toEqual([
       ["Name", "Surname", "Birthday", "Email", "Phone", "Groups", "Guardian 1 name", "Guardian 1 email", "Guardian 1 phone"],
-      ["Ana", "Horvat", "2014-03-12", "", "", "Petra Kovač - Monday - 5:00 PM - 6:30 PM", "Iva Horvat", "", "+385 91 123 4567"],
+      ["Ana", "Horvat", "2014-03-12", "", "", "Petra - Monday - 5:00 PM - 6:30 PM", "Iva Horvat", "", "+385 91 123 4567"],
     ]);
   });
 
@@ -353,7 +353,7 @@ describe("MembersPage", () => {
     renderPage();
     const dialog = await openDialog();
     fill(dialog, t("memberForm.name"), "Luka");
-    fill(dialog, t("memberForm.surname"), "Horvat");
+    fill(dialog, `${t("memberForm.surname")} (${t("common.optional")})`, "Horvat");
     fill(dialog, t("memberForm.birthday"), "2016-06-01");
     fireEvent.click(within(dialog).getByRole("button", { name: t("memberForm.submit") }));
 
@@ -365,7 +365,7 @@ describe("MembersPage", () => {
     await screen.findByRole("rowheader", { name: "Ana Horvat" });
     const dialog = await openDialog();
     fill(dialog, t("memberForm.name"), "Marko");
-    fill(dialog, t("memberForm.surname"), "Babić");
+    fill(dialog, `${t("memberForm.surname")} (${t("common.optional")})`, "Babić");
     fill(dialog, t("memberForm.birthday"), "1990-05-01");
     fireEvent.click(within(dialog).getByRole("button", { name: t("memberForm.submit") }));
 
@@ -381,11 +381,42 @@ describe("MembersPage", () => {
     expect(await screen.findByRole("rowheader", { name: "Marko Babić" })).toBeInTheDocument();
   });
 
+  it("saves a member with only a name", async () => {
+    renderPage();
+    const dialog = await openDialog();
+    fill(dialog, t("memberForm.name"), "Marko");
+    fireEvent.click(within(dialog).getByRole("button", { name: t("memberForm.submit") }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/members",
+        expect.anything(),
+        expect.objectContaining({ method: "POST", body: JSON.stringify({ name: "Marko", guardians: [] }) }),
+      ),
+    );
+  });
+
+  it("shows a member without a surname by name", async () => {
+    members = [{ ...marko, surname: null }];
+    renderPage();
+    expect(await screen.findByRole("rowheader", { name: "Marko" })).toBeInTheDocument();
+  });
+
+  it("requires a surname for a member with an account", async () => {
+    members = [{ ...marko, user: { id: "7", role: "trainer" } }];
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("members.editLabel", { name: "Marko Babić" }) }));
+    const dialog = screen.getByRole("dialog", { name: t("memberForm.editTitle") });
+    fill(dialog, t("memberForm.surname"), "");
+    fireEvent.click(within(dialog).getByRole("button", { name: t("memberForm.saveChanges") }));
+    expect(within(dialog).getByText(t("memberForm.error.surname"))).toBeInTheDocument();
+  });
+
   it("saves a member without a birthday", async () => {
     renderPage();
     const dialog = await openDialog();
     fill(dialog, t("memberForm.name"), "Marko");
-    fill(dialog, t("memberForm.surname"), "Babić");
+    fill(dialog, `${t("memberForm.surname")} (${t("common.optional")})`, "Babić");
     fireEvent.click(within(dialog).getByRole("button", { name: t("memberForm.submit") }));
 
     await waitFor(() =>

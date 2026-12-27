@@ -84,11 +84,12 @@ describe("accept draft", () => {
     });
   });
 
-  it("requires a surname and a group", () => {
+  it("requires a group, but no surname", () => {
     expect(validateAcceptEnrollmentDraft({ surname: " ", groupId: "" })).toEqual({
       ok: false,
-      errors: { surname: "surname", groupId: "group" },
+      errors: { groupId: "group" },
     });
+    expect(validateAcceptEnrollmentDraft({ surname: " ", groupId: "3" })).toEqual({ ok: true, body: { groupId: "3" } });
     expect(validateAcceptEnrollmentDraft({ surname: "Horvat", groupId: "3" })).toEqual({
       ok: true,
       body: { surname: "Horvat", groupId: "3" },

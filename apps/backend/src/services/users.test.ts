@@ -23,9 +23,9 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-const createMember = (email: string | null) =>
+const createMember = (email: string | null, surname: string | null = "Horvat") =>
   prisma.member.create({
-    data: { orgId: Number(orgId), name: "Iva", surname: "Horvat", birthday: new Date("1985-04-02"), email },
+    data: { orgId: Number(orgId), name: "Iva", surname, birthday: new Date("1985-04-02"), email },
     select: { id: true },
   });
 
@@ -63,6 +63,13 @@ describe("createUserForMember", () => {
 
   it("refuses a member without an email", async () => {
     const { id } = await createMember(null);
+    await expect(createUserForMember(prisma, actor, id, "trainer", NEW_PASSWORD, TODAY)).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+  });
+
+  it("refuses a member without a surname", async () => {
+    const { id } = await createMember("iva@example.com", null);
     await expect(createUserForMember(prisma, actor, id, "trainer", NEW_PASSWORD, TODAY)).rejects.toMatchObject({
       code: "VALIDATION_ERROR",
     });
@@ -205,6 +212,12 @@ describe("linkUserMember", () => {
     const { userId } = await createTestUser(prisma, orgId, "climber");
     const { memberId } = await createLoginMember(prisma, orgId, "trainer");
     await expect(linkUserMember(prisma, actor, userId, memberId)).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("refuses a member without a surname", async () => {
+    const { userId } = await createTestUser(prisma, orgId, "climber");
+    const { id } = await createMember(null, null);
+    await expect(linkUserMember(prisma, actor, userId, id)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("answers NOT_FOUND for a member of another club", async () => {

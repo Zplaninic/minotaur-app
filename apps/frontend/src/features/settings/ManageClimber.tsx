@@ -47,6 +47,11 @@ export const ManageClimber = ({ climber, onClose, onArchive }: ManageClimberProp
     .filter((member) => member.user === null && !suggestedIds.has(member.id))
     .map((member) => ({ value: member.id, label: formatPersonName(member), group: t("climbers.link.otherMembers") }));
 
+  // Accounts need a surname; members may have none.
+  const surnameMissing = [...climber.suggestedMembers, ...(everyone.data ?? [])].some(
+    (member) => member.id === memberId && member.surname === null,
+  );
+
   const onLinkSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     link.mutate({ memberId: memberId === "" ? null : memberId }, { onSuccess: onClose });
@@ -90,12 +95,12 @@ export const ManageClimber = ({ climber, onClose, onArchive }: ManageClimberProp
               value={memberId}
               onChange={setMemberId}
               options={[...current, ...suggested, ...others]}
-              error={linkError}
+              error={surnameMissing ? t("teamForm.error.memberSurname") : linkError}
             />
           </>
         )}
         <div className={styles.actions}>
-          <Button type="submit" pending={link.isPending} disabled={memberId === (climber.member?.id ?? "")}>
+          <Button type="submit" pending={link.isPending} disabled={surnameMissing || memberId === (climber.member?.id ?? "")}>
             {link.isPending ? t("climbers.link.saving") : t("climbers.link.save")}
           </Button>
         </div>

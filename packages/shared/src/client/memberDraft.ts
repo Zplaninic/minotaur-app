@@ -97,7 +97,7 @@ export const otherMembersOfGuardian = (
 
 export const toCreateMemberInput = (draft: MemberDraft): CreateMemberInput => ({
   name: draft.name,
-  surname: draft.surname,
+  surname: optional(draft.surname),
   birthday: optional(draft.birthday),
   taxNumber: optional(draft.taxNumber),
   email: optional(draft.email),
@@ -125,7 +125,8 @@ const errorForPath = (path: readonly PropertyKey[]): MemberFieldError => {
   return (typeof field === "string" ? fieldErrors[field] : undefined) ?? "invalid";
 };
 
-export const validateMemberDraft = (draft: MemberDraft, today: Date): MemberDraftValidation => {
+// hasAccount: the member being edited can log in, and accounts need a surname.
+export const validateMemberDraft = (draft: MemberDraft, today: Date, hasAccount = false): MemberDraftValidation => {
   const result = createMemberBody.safeParse(toCreateMemberInput(draft));
   const errors: MemberFieldErrors = {};
 
@@ -135,6 +136,10 @@ export const validateMemberDraft = (draft: MemberDraft, today: Date): MemberDraf
       const key = issue.path.map(String).filter((part) => part !== "details").join(".");
       errors[key] ??= errorForPath(issue.path);
     }
+  }
+
+  if (hasAccount && draft.surname.trim() === "") {
+    errors["surname"] = "surname";
   }
 
   // ISO dates sort like the days they stand for.
@@ -153,7 +158,7 @@ export const validateMemberDraft = (draft: MemberDraft, today: Date): MemberDraf
 // The edit form starts from the member as it is; its guardians are existing ones.
 export const memberDraftFrom = (member: MemberResponse): MemberDraft => ({
   name: member.name,
-  surname: member.surname,
+  surname: member.surname ?? "",
   birthday: member.birthday ?? "",
   taxNumber: member.taxNumber ?? "",
   email: member.email ?? "",

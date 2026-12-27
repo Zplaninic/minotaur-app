@@ -2,14 +2,15 @@ import { hasPreviousMonth, shiftMonth, toErrorCode } from "@repo/shared/client";
 import { useState } from "react";
 import { useSubscriptionSummary } from "../../api/subscriptions";
 import { Button } from "../../components/Button";
-import { formatMoney, formatMonth, formatNumber } from "../../lib/format";
+import { formatMoney, formatMonth, formatNumber, formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { useToday } from "../../lib/useToday";
 import navStyles from "../attendance/Attendance.module.css";
 import styles from "./PaymentSummary.module.css";
 import { TableSkeleton } from "../../components/TableSkeleton";
 
-// One month's money: what was expected, what came in, and per subscription.
+// One month's money: what was expected, what came in, per subscription, and
+// who has not paid.
 export const PaymentSummary = () => {
   const { errorMessage, t } = useMessages();
   const today = useToday();
@@ -92,6 +93,32 @@ export const PaymentSummary = () => {
             </tbody>
           </table>
         </div>
+        <h3>{t("payments.unpaidMembers.title")}</h3>
+        {data.unpaidMembers.length === 0 ? (
+          <p className={styles.state}>{t("payments.unpaidMembers.empty", { month: formatMonth(month) })}</p>
+        ) : (
+          <div className={styles.scroll}>
+            <table className={styles.table}>
+              <caption className={styles.caption}>
+                {t("payments.unpaidMembers.caption", { month: formatMonth(month) })}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("payments.unpaidMembers.name")}</th>
+                  <th scope="col">{t("payments.table.subscription")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.unpaidMembers.map((member) => (
+                  <tr key={member.id}>
+                    <th scope="row">{formatPersonName(member)}</th>
+                    <td>{member.subscription.name}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </>
     );
   };

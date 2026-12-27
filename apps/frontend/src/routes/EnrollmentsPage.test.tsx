@@ -164,13 +164,13 @@ describe("EnrollmentsPage", () => {
     // 9 members, 1 waiting, so 2 of 12 places are free.
     expect(
       within(card).getAllByRole("option", {
-        name: /Petra Kovač.* · 9\/12 members, 1 waiting, 2 free$/,
+        name: /^Petra (?!Kovač).* · 9\/12 members, 1 waiting, 2 free$/,
       }),
     ).toHaveLength(2);
 
     fireEvent.click(within(card).getAllByRole("button", { name: t("enrollments.accept") })[0] as HTMLElement);
     const acceptDialog = await screen.findByRole("dialog", { name: t("acceptForm.title", { name: "Jan" }) });
-    expect(await within(acceptDialog).findByLabelText(t("acceptForm.surname"))).toHaveValue("Horvat");
+    expect(await within(acceptDialog).findByLabelText(t("acceptForm.surname"), { exact: false })).toHaveValue("Horvat");
     fireEvent.click(within(acceptDialog).getByRole("button", { name: t("acceptForm.submit") }));
 
     await waitFor(() => expect(accepted).toHaveLength(1));

@@ -133,7 +133,7 @@ model Member {
   id               Int                @id @default(autoincrement())
   orgId            Int
   name             String
-  surname          String
+  surname          String?
   birthday         DateTime?          @db.Date
   // Shows the "New" badge in groups and on attendance. Set when the member
   // comes in through an enrollment request; trainers and admins clear it.

@@ -62,7 +62,7 @@ export const AcceptChildForm = ({
         onChange={(surname) => update({ surname })}
         error={fieldError("surname")}
         autoComplete="off"
-        required
+        optional
       />
       <SelectField
         label={t("acceptForm.group")}

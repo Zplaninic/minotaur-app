@@ -87,7 +87,7 @@ const searchWhere = async (db: Db, orgId: number, search: string | undefined): P
     select: { id: true, name: true, surname: true, email: true },
   });
   const matches = members.filter((member) => {
-    const fields = [member.name, member.surname, member.email ?? ""].map(foldText);
+    const fields = [member.name, member.surname ?? "", member.email ?? ""].map(foldText);
     return words.every((word) => fields.some((field) => field.includes(word)));
   });
   return { id: { in: matches.map((member) => member.id) } };
@@ -209,7 +209,7 @@ export const createMember = async (
       data: {
         orgId,
         name: body.name,
-        surname: body.surname,
+        surname: body.surname ?? null,
         birthday: body.birthday ? toDbDate(body.birthday) : null,
         taxNumber: body.taxNumber ?? null,
         email: body.email ?? null,
@@ -287,7 +287,7 @@ export const updateMember = async (
       where: { id: memberDbId },
       data: {
         name: body.name,
-        surname: body.surname,
+        surname: body.surname ?? null,
         birthday: body.birthday ? toDbDate(body.birthday) : null,
         taxNumber: body.taxNumber ?? null,
         email: body.email ?? null,
@@ -296,7 +296,7 @@ export const updateMember = async (
     });
     await syncUserFromMember(tx, memberDbId, {
       ...(body.name === member.name ? {} : { name: body.name }),
-      ...(body.surname === member.surname ? {} : { surname: body.surname }),
+      ...((body.surname ?? null) === member.surname ? {} : { surname: body.surname ?? null }),
       ...((body.email ?? null) === member.email ? {} : { email: body.email ?? null }),
     });
     await tx.memberGuardian.deleteMany({ where: { memberId: memberDbId } });

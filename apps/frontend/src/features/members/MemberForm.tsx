@@ -39,7 +39,8 @@ export const MemberForm = ({ member, onCancel, onSaved }: MemberFormProps) => {
   // Fixed for the life of the form, so the minor check does not change while typing.
   const [today] = useState(() => new Date());
 
-  const validation = validateMemberDraft(draft, today);
+  const hasAccount = member !== undefined && member.user !== null;
+  const validation = validateMemberDraft(draft, today, hasAccount);
   const errors = submitted && !validation.ok ? validation.errors : {};
   const serverCode = save.error ? toErrorCode(save.error) : undefined;
 
@@ -103,7 +104,8 @@ export const MemberForm = ({ member, onCancel, onSaved }: MemberFormProps) => {
             onChange={(surname) => update({ surname })}
             error={fieldError("surname")}
             autoComplete="off"
-            required
+            required={hasAccount}
+            optional={!hasAccount}
           />
           <TextField
             label={t("memberForm.birthday")}

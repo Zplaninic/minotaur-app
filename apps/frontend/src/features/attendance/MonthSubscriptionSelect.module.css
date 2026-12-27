@@ -30,8 +30,3 @@
   font-size: var(--text-xs);
   white-space: normal;
 }
-
-.amount {
-  font-size: var(--text-xs);
-  white-space: nowrap;
-}

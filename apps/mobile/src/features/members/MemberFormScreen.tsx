@@ -53,7 +53,7 @@ export const MemberFormScreen = ({ member, onCreated }: MemberFormScreenProps) =
   // React list keys for guardian entries; crypto.randomUUID is not available in React Native.
   const nextGuardianKey = useRef(0);
 
-  const validation = validateMemberDraft(draft, today);
+  const validation = validateMemberDraft(draft, today, member !== undefined && member.user !== null);
   const errors = submitted && !validation.ok ? validation.errors : {};
   const serverCode = saving.error ? toErrorCode(saving.error) : undefined;
 
