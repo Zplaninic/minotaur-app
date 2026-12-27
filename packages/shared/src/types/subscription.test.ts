@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { subscriptionBody, subscriptionResponse } from "./subscription.js";
 
-const validBody = { name: "Kids 2x", sessionsPerWeek: 2, price: 4550 };
+const validBody = { billing: "monthly" as const, name: "Kids 2x", sessionsPerWeek: 2, price: 4550 };
 
 describe("subscriptionBody", () => {
   it("accepts a name, sessions per week and a price in cents", () => {
@@ -12,6 +12,11 @@ describe("subscriptionBody", () => {
     expect(subscriptionBody.parse({ ...validBody, name: "  Kids 2x " }).name).toBe("Kids 2x");
   });
 
+  it("accepts a daily subscription without sessions per week", () => {
+    const daily = { billing: "daily", name: "Daily", sessionsPerWeek: null, price: 800 };
+    expect(subscriptionBody.parse(daily)).toEqual(daily);
+  });
+
   it("accepts a free subscription", () => {
     expect(subscriptionBody.safeParse({ ...validBody, price: 0 }).success).toBe(true);
   });
@@ -19,6 +24,9 @@ describe("subscriptionBody", () => {
   it.each([
     ["an empty name", { name: "   " }],
     ["a name over 100 characters", { name: "x".repeat(101) }],
+    ["a monthly one without sessions per week", { sessionsPerWeek: null }],
+    ["a daily one with sessions per week", { billing: "daily" }],
+    ["an unknown type", { billing: "yearly" }],
     ["no sessions", { sessionsPerWeek: 0 }],
     ["more than 7 sessions", { sessionsPerWeek: 8 }],
     ["a fractional session count", { sessionsPerWeek: 1.5 }],

@@ -1,7 +1,7 @@
 import { toErrorCode } from "@repo/shared/client";
 import { useOverduePayments } from "../../api/subscriptions";
 import { Button } from "../../components/Button";
-import { formatMoney, formatMonth, formatPersonName } from "../../lib/format";
+import { formatMoney, formatMonth, formatNumber, formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import styles from "./PaymentSummary.module.css";
 import { TableSkeleton } from "../../components/TableSkeleton";
@@ -53,10 +53,11 @@ export const OverduePayments = () => {
                     <ul className={styles.months}>
                       {member.months.map((entry) => (
                         <li key={entry.month}>
-                          {t("overdue.month", {
+                          {t(entry.days === null ? "overdue.month" : "overdue.monthDaily", {
                             month: formatMonth(entry.month),
                             subscription: entry.subscription.name,
-                            price: formatMoney(entry.price),
+                            price: formatMoney(entry.amount),
+                            days: formatNumber(entry.days ?? 0),
                           })}
                         </li>
                       ))}

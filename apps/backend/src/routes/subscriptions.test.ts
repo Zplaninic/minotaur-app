@@ -29,7 +29,7 @@ afterAll(async () => {
   await app.close();
 });
 
-const body = { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
+const body = { billing: "monthly" as const, name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
 
 const post = (payload: object, headers: Record<string, string> = admin) =>
   app.inject({ method: "POST", url: "/subscriptions", payload, headers });
@@ -97,7 +97,7 @@ describe("PUT /subscriptions/:id", () => {
 
   it("lets an admin edit a subscription", async () => {
     const id = await createdId();
-    const response = await put(id, { name: "Kids 1x", sessionsPerWeek: 1, price: 3000 });
+    const response = await put(id, { billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000 });
     expect(response.statusCode).toBe(200);
     expect(subscriptionResponse.parse(response.json())).toMatchObject({
       id,

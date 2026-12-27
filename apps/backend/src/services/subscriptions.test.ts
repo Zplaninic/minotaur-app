@@ -1,9 +1,16 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
-import { createMonthSessions, setMonthPaid, setMonthSubscription } from "./attendance.js";
+import {
+  createMonthSessions,
+  getGroupAttendance,
+  markAttendance,
+  setMonthPaid,
+  setMonthSubscription,
+} from "./attendance.js";
 import { systemActor, type Actor } from "./audit.js";
 import { addGroupMember, createGroup } from "./groups.js";
+import { getMemberHistory } from "./memberHistory.js";
 import { archiveMember } from "./members.js";
 import {
   createSubscription,
@@ -26,7 +33,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-const kids = { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
+const kids = { billing: "monthly" as const, name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
 
 describe("createSubscription", () => {
   it("stores the subscription and returns it with an opaque id", async () => {
@@ -44,9 +51,9 @@ describe("createSubscription", () => {
 
 describe("listSubscriptions", () => {
   it("orders by sessions per week, then name", async () => {
-    await createSubscription(prisma, actor, { name: "Adults 3x", sessionsPerWeek: 3, price: 6000 });
+    await createSubscription(prisma, actor, { billing: "monthly", name: "Adults 3x", sessionsPerWeek: 3, price: 6000 });
     await createSubscription(prisma, actor, kids);
-    await createSubscription(prisma, actor, { name: "Adults 2x", sessionsPerWeek: 2, price: 5000 });
+    await createSubscription(prisma, actor, { billing: "monthly", name: "Adults 2x", sessionsPerWeek: 2, price: 5000 });
 
     const { items } = await listSubscriptions(prisma, actor.orgId);
     expect(items.map((item) => item.name)).toEqual(["Adults 2x", "Kids 2x", "Adults 3x"]);
@@ -60,9 +67,16 @@ describe("updateSubscription", () => {
       prisma,
       actor,
       created.id,
-      { name: "Kids 1x", sessionsPerWeek: 1, price: 3000 },
+      { billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000 },
     );
-    expect(updated).toMatchObject({ id: created.id, name: "Kids 1x", sessionsPerWeek: 1, price: 3000 });
+    expect(updated).toMatchObject({ id: created.id, billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000 });
+  });
+
+  it("keeps the type it was created with", async () => {
+    const created = await createSubscription(prisma, actor, kids);
+    await expect(
+      updateSubscription(prisma, actor, created.id, { ...kids, billing: "daily", sessionsPerWeek: null }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("answers NOT_FOUND for an id that is not a database id", async () => {
@@ -115,7 +129,7 @@ describe("payments", () => {
     await createMonthSessions(prisma, actor, groupId, "2027-01", TODAY);
   });
 
-  const kids2x = { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
+  const kids2x = { billing: "monthly" as const, name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
   const pay = (memberId: string, month: string) => setMonthPaid(
     prisma,
     actor,
@@ -129,7 +143,7 @@ describe("payments", () => {
       const adults = await createSubscription(
         prisma,
         actor,
-        { name: "Adults 3x", sessionsPerWeek: 3, price: 6000 },
+        { billing: "monthly", name: "Adults 3x", sessionsPerWeek: 3, price: 6000 },
       );
       await setMonthSubscription(prisma, actor, { groupId, month: "2026-12", memberId: mia }, adults.id);
 
@@ -168,14 +182,14 @@ describe("payments", () => {
             id: nora,
             name: "Test",
             surname: "Jurić",
-            months: [{ month: "2026-12", subscription: { id: expect.any(String), name: "Kids 2x" }, price: 4500 }],
+            months: [{ month: "2026-12", subscription: { id: expect.any(String), name: "Kids 2x" }, days: null, amount: 4500 }],
             total: 4500,
           },
           {
             id: leo,
             name: "Test",
             surname: "Perić",
-            months: [{ month: "2026-12", subscription: { id: expect.any(String), name: "Kids 2x" }, price: 4500 }],
+            months: [{ month: "2026-12", subscription: { id: expect.any(String), name: "Kids 2x" }, days: null, amount: 4500 }],
             total: 4500,
           },
         ],
@@ -202,6 +216,80 @@ describe("payments", () => {
       await setMonthSubscription(prisma, actor, { groupId, month: "2026-11", memberId: leo }, kids?.id ?? "");
       const overdue = await listOverduePayments(prisma, actor.orgId, TODAY);
       expect(overdue.items.flatMap((item) => item.months.map((entry) => entry.month))).toEqual(["2026-12", "2026-12"]);
+    });
+  });
+
+  describe("a daily subscription", () => {
+    const daily = { billing: "daily" as const, name: "Daily", sessionsPerWeek: null, price: 800 };
+    let subscriptionId: string;
+
+    beforeEach(async () => {
+      await pay(leo, "2026-12");
+      await pay(nora, "2026-12");
+      subscriptionId = (await createSubscription(prisma, actor, daily)).id;
+      await setMonthSubscription(prisma, actor, { groupId, month: "2026-12", memberId: mia }, subscriptionId);
+    });
+
+    const attend = async (memberId: string, date: string, inGroup = groupId) => {
+      const { sessions } = await getGroupAttendance(prisma, actor.orgId, inGroup, "2026-12");
+      const sessionId = sessions.find((session) => session.date === date)?.id ?? "";
+      await markAttendance(prisma, actor, { groupId: inGroup, sessionId, memberId }, TODAY);
+    };
+    const miaOnSheet = async () =>
+      (await getGroupAttendance(prisma, actor.orgId, groupId, "2026-12")).members.find((member) => member.id === mia);
+    const dailySummary = async () =>
+      (await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).bySubscription.find(
+        (row) => row.id === subscriptionId,
+      );
+
+    it("costs nothing without an attended day", async () => {
+      expect((await miaOnSheet())?.subscription).toMatchObject({ billing: "daily", price: 800, days: 0, amount: 0 });
+      expect(await dailySummary()).toBeUndefined();
+      expect(await listOverduePayments(prisma, actor.orgId, TODAY)).toEqual({ items: [], total: 0 });
+    });
+
+    it("costs the price for each attended day of that month", async () => {
+      await attend(mia, "2026-12-07");
+      await attend(mia, "2026-12-14");
+
+      expect((await miaOnSheet())?.subscription).toMatchObject({ days: 2, amount: 1600 });
+      expect(await dailySummary()).toMatchObject({ members: 1, paid: 0, expected: 1600, collected: 0 });
+      const overdue = await listOverduePayments(prisma, actor.orgId, TODAY);
+      expect(overdue.items).toMatchObject([{ id: mia, months: [{ month: "2026-12", days: 2, amount: 1600 }], total: 1600 }]);
+      const history = await getMemberHistory(prisma, actor.orgId, mia);
+      expect(history.months.map((row) => [row.month, row.subscription?.days])).toEqual([
+        ["2027-01", undefined],
+        ["2026-12", 2],
+      ]);
+    });
+
+    it("counts two trainings on one day, in different groups, as one day", async () => {
+      const trainerId = String((await createLoginMember(prisma, orgId, "trainer", "second@example.com")).userId);
+      const second = await createGroup(prisma, actor, {
+        ownerId: trainerId,
+        days: ["monday"],
+        from: "18:00",
+        to: "19:00",
+        ageFrom: null,
+        ageTo: null,
+        maxMembers: null,
+      });
+      await addGroupMember(prisma, actor, second.id, mia, "2026-12-01");
+      await createMonthSessions(prisma, actor, second.id, "2026-12", "2026-12-01");
+      await attend(mia, "2026-12-07");
+      await attend(mia, "2026-12-07", second.id);
+      await attend(mia, "2026-12-14", second.id);
+
+      expect((await miaOnSheet())?.subscription).toMatchObject({ days: 2, amount: 1600 });
+    });
+
+    it("stays paid when the member attends another day", async () => {
+      await pay(mia, "2026-12");
+      await attend(mia, "2026-12-07");
+
+      expect(await miaOnSheet()).toMatchObject({ paid: true, subscription: { days: 1, amount: 800 } });
+      expect(await dailySummary()).toMatchObject({ paid: 1, expected: 800, collected: 800 });
+      expect(await listOverduePayments(prisma, actor.orgId, TODAY)).toEqual({ items: [], total: 0 });
     });
   });
 });

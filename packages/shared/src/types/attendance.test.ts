@@ -51,7 +51,7 @@ describe("groupAttendanceResponse", () => {
           name: "Nora",
           surname: "Jurić",
           attendedSessionIds: [],
-          subscription: { id: "3", name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
+          subscription: { id: "3", billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500, days: null, amount: 4500 },
           paid: true,
           comment: "Injured knee",
           isNew: true,

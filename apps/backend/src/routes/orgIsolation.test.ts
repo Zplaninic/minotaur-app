@@ -40,7 +40,7 @@ import { createSubscription } from "../services/subscriptions.js";
 // records belong to the other club and must stay out of reach.
 const today = isoDateIn(new Date(), config.GYM_TIME_ZONE);
 const month = monthOf(today);
-const kids = { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
+const kids = { billing: "monthly" as const, name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
 
 type Club = {
   actor: Actor;

@@ -30,6 +30,7 @@ const admin: MeResponse = {
 const kids: SubscriptionResponse = {
   id: "1",
   name: "Kids 2x",
+  billing: "monthly",
   sessionsPerWeek: 2,
   price: 4550,
   createdAt: "2026-11-16T10:00:00.000Z",
@@ -137,7 +138,7 @@ describe("SubscriptionsPage", () => {
     renderPage();
     const row = (await screen.findByRole("rowheader", { name: "Kids 2x" })).closest("tr") as HTMLElement;
     expect(within(row).getByRole("cell", { name: "2" })).toBeInTheDocument();
-    expect(within(row).getByRole("cell", { name: "€45.50" })).toBeInTheDocument();
+    expect(within(row).getByRole("cell", { name: "€45.50 per month" })).toBeInTheDocument();
   });
 
   it("shows the empty state when there are no subscriptions", async () => {
@@ -176,10 +177,31 @@ describe("SubscriptionsPage", () => {
       expect.anything(),
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ name: "Adults 3x", sessionsPerWeek: 3, price: 6000 }),
+        body: JSON.stringify({ billing: "monthly", name: "Adults 3x", sessionsPerWeek: 3, price: 6000 }),
       }),
     );
     expect(await screen.findByRole("rowheader", { name: "Adults 3x" })).toBeInTheDocument();
+  });
+
+  it("adds a daily subscription, without sessions per week", async () => {
+    renderPage();
+    const dialog = await openAddDialog();
+    fireEvent.click(within(dialog).getByRole("radio", { name: t("subscriptionForm.billing.daily") }));
+    expect(within(dialog).queryByLabelText(t("subscriptionForm.sessionsPerWeek"))).not.toBeInTheDocument();
+    fill(dialog, { name: "Daily" });
+    fireEvent.change(within(dialog).getByLabelText(t("subscriptionForm.pricePerDay")), { target: { value: "8" } });
+    save(dialog);
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/subscriptions",
+      expect.anything(),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ billing: "daily", name: "Daily", sessionsPerWeek: null, price: 800 }),
+      }),
+    );
+    expect(await screen.findByRole("cell", { name: "€8.00 per day" })).toBeInTheDocument();
   });
 
   it("edits a subscription starting from its current values", async () => {
@@ -187,6 +209,7 @@ describe("SubscriptionsPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: t("subscriptions.editLabel", { name: "Kids 2x" }) }));
     const dialog = screen.getByRole("dialog", { name: t("subscriptionForm.editTitle") });
     expect(within(dialog).getByLabelText(t("subscriptionForm.price"))).toHaveValue("45.50");
+    expect(within(dialog).queryByRole("radio")).not.toBeInTheDocument();
 
     fill(dialog, { sessionsPerWeek: "1", price: "30" });
     save(dialog);
@@ -197,10 +220,10 @@ describe("SubscriptionsPage", () => {
       expect.anything(),
       expect.objectContaining({
         method: "PUT",
-        body: JSON.stringify({ name: "Kids 2x", sessionsPerWeek: 1, price: 3000 }),
+        body: JSON.stringify({ billing: "monthly", name: "Kids 2x", sessionsPerWeek: 1, price: 3000 }),
       }),
     );
-    expect(await screen.findByRole("cell", { name: "€30.00" })).toBeInTheDocument();
+    expect(await screen.findByRole("cell", { name: "€30.00 per month" })).toBeInTheDocument();
   });
 
   it("shows a taken name next to the name field", async () => {
@@ -248,8 +271,8 @@ describe("SubscriptionsPage, payments", () => {
           name: "Leo",
           surname: "Perić",
           months: [
-            { month: "2026-12", subscription: { id: "1", name: "Kids 2x" }, price: 4500 },
-            { month: "2027-01", subscription: { id: "1", name: "Kids 2x" }, price: 4500 },
+            { month: "2026-12", subscription: { id: "1", name: "Kids 2x" }, days: null, amount: 4500 },
+            { month: "2027-01", subscription: { id: "1", name: "Kids 2x" }, days: null, amount: 4500 },
           ],
           total: 9000,
         },

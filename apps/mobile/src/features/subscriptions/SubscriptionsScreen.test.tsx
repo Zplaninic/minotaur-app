@@ -17,6 +17,7 @@ const fetchMock = jest.mocked(api.fetch);
 const kids: SubscriptionResponse = {
   id: "1",
   name: "Kids 2x",
+  billing: "monthly",
   sessionsPerWeek: 2,
   price: 4550,
   createdAt: "2026-11-16T10:00:00.000Z",

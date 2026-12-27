@@ -131,8 +131,6 @@ export const monthRosterCandidates = <Member extends Pick<MemberResponse, "id" |
 export const memberHasAttendance = (member: { attendedSessionIds: readonly string[] }): boolean =>
   member.attendedSessionIds.length > 0;
 
-export const keysToInvalidateAfterAttendanceChange = [attendanceKeys.all] as const;
-
 // The local month of a Date, as YYYY-MM.
 export const toMonth = (date: Date): Month =>
   `${String(date.getFullYear()).padStart(4, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}`;

@@ -32,7 +32,7 @@ describe("overduePaymentsResponse", () => {
           id: "4",
           name: "Leo",
           surname: "Perić",
-          months: [{ month: "2026-12", subscription: { id: "1", name: "Kids 1x" }, price: 3000 }],
+          months: [{ month: "2026-12", subscription: { id: "1", name: "Kids 1x" }, days: null, amount: 3000 }],
           total: 3000,
         },
       ],

@@ -85,7 +85,7 @@ const november = (): GroupAttendanceResponse => ({
       name: "Leo",
       surname: "Perić",
       attendedSessionIds: ["11"],
-      subscription: { id: "1", name: "Kids 1x", sessionsPerWeek: 1, price: 3000 },
+      subscription: { id: "1", billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000, days: null, amount: 3000 },
       paid: true,
       comment: "Injured knee",
       isNew: true,
@@ -109,6 +109,7 @@ const subscriptions: SubscriptionResponse[] = [
   {
     id: "1",
     name: "Kids 1x",
+    billing: "monthly",
     sessionsPerWeek: 1,
     price: 3000,
     createdAt: "2026-11-01T17:00:00.000Z",
@@ -117,6 +118,7 @@ const subscriptions: SubscriptionResponse[] = [
   {
     id: "2",
     name: "Kids 2x",
+    billing: "monthly",
     sessionsPerWeek: 2,
     price: 4500,
     createdAt: "2026-11-01T17:00:00.000Z",
@@ -214,7 +216,7 @@ beforeEach(() => {
             id: "4",
             name: "Leo",
             surname: "Perić",
-            months: [{ month: "2026-10", subscription: { id: "1", name: "Kids 1x" }, price: 3000 }],
+            months: [{ month: "2026-10", subscription: { id: "1", name: "Kids 1x" }, days: null, amount: 3000 }],
             total: 3000,
           },
         ],
@@ -236,7 +238,15 @@ beforeEach(() => {
             ? {
                 ...member,
                 subscription: chosen
-                  ? { id: chosen.id, name: chosen.name, sessionsPerWeek: chosen.sessionsPerWeek, price: chosen.price }
+                  ? {
+                      id: chosen.id,
+                      name: chosen.name,
+                      billing: chosen.billing,
+                      sessionsPerWeek: chosen.sessionsPerWeek,
+                      price: chosen.price,
+                      days: null,
+                      amount: chosen.price,
+                    }
                   : null,
               }
             : member,
@@ -352,6 +362,22 @@ describe("AttendancePage, wide screens", () => {
       ),
     );
     await waitFor(() => expect(nora).toHaveValue(""));
+  });
+
+  it("shows the days and the amount of a daily subscription, and lets it be paid", async () => {
+    const daily = { id: "3", name: "Daily", billing: "daily" as const, sessionsPerWeek: null, price: 800 };
+    attendance = {
+      ...attendance,
+      members: attendance.members.map((member) =>
+        member.id === "5" ? { ...member, subscription: { ...daily, days: 0, amount: 0 } } : { ...member, subscription: { ...daily, days: 3, amount: 2400 } },
+      ),
+    };
+    renderAt("/groups/1/attendance?month=2026-11");
+    expect(await screen.findByText(t("attendance.dailyAmount", { days: "3", amount: "€24.00" }))).toBeInTheDocument();
+    expect(screen.getByText(t("attendance.dailyAmount", { days: "0", amount: "€0.00" }))).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: t("attendance.paidLabel", { name: "Nora Jurić", month: "November 2026" }) }),
+    ).toBeEnabled();
   });
 
   it("explains that a paid month keeps its subscription", async () => {

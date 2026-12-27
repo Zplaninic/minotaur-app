@@ -83,7 +83,7 @@ describe("PaymentsScreen", () => {
           id: "4",
           name: "Leo",
           surname: "Perić",
-          months: [{ month: "2026-12", subscription: { id: "1", name: "Kids 2x" }, price: 4500 }],
+          months: [{ month: "2026-12", subscription: { id: "1", name: "Kids 2x" }, days: null, amount: 4500 }],
           total: 4500,
         },
       ],

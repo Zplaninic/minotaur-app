@@ -72,7 +72,7 @@ describe("getDashboard", () => {
     const climbing = await groupWith(["monday", "wednesday"], [leo, nora, mia]);
     const bouldering = await groupWith(["wednesday"], [nora]);
 
-    const kids = await createSubscription(prisma, actor, { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 });
+    const kids = await createSubscription(prisma, actor, { billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500 });
     await setMonthSubscription(prisma, actor, { groupId: climbing, month: "2026-11", memberId: leo }, kids.id);
 
     const [first, second, , , sixteenth, eighteenth] = await sessionIds(climbing);

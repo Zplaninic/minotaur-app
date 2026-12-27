@@ -3,7 +3,9 @@ import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { monthStart, toIsoDate, toTimeOfDay } from "./dates.js";
+import { toMonthMemberSubscription } from "./attendance.js";
 import { requireDbId, toApiId } from "./ids.js";
+import { loadAttendedDays } from "./monthCost.js";
 
 const groupSelect = {
   id: true,
@@ -68,7 +70,7 @@ export const getMemberHistory = async (db: Db, orgId: number, memberId: string):
           month: true,
           subscriptionPrice: true,
           subscriptionSessionsPerWeek: true,
-          subscription: { select: { id: true, name: true } },
+          subscription: { select: { id: true, name: true, billing: true } },
           paid: true,
           comment: true,
           rosters: { select: { group: { select: groupSelect } }, orderBy: groupOrder },
@@ -82,12 +84,17 @@ export const getMemberHistory = async (db: Db, orgId: number, memberId: string):
   }
 
   const groupIds = [...new Set(member.months.flatMap((row) => row.rosters.map((roster) => roster.group.id)))];
-  const [sessions, ticks] = await Promise.all([
+  const [sessions, ticks, attendedDays] = await Promise.all([
     db.trainingSession.findMany({ where: { groupId: { in: groupIds } }, select: { groupId: true, date: true } }),
     db.attendance.findMany({
       where: { memberId: memberDbId, session: { groupId: { in: groupIds } } },
       select: { session: { select: { groupId: true, date: true } } },
     }),
+    loadAttendedDays(
+      db,
+      member.months.some((row) => row.subscription?.billing === "daily") ? [memberDbId] : [],
+      { from: FIRST_MONTH },
+    ),
   ]);
   const sessionCounts = countBy(sessions.map((session) => countKey(session.groupId, session.date)));
   const attendedCounts = countBy(ticks.map(({ session }) => countKey(session.groupId, session.date)));
@@ -96,15 +103,7 @@ export const getMemberHistory = async (db: Db, orgId: number, memberId: string):
     groups: member.groupMemberships.map(({ group }) => toHistoryGroup(group)),
     months: member.months.map((row) => ({
       month: toIsoDate(row.month).slice(0, 7),
-      subscription:
-        row.subscription && row.subscriptionPrice !== null && row.subscriptionSessionsPerWeek !== null
-          ? {
-              id: toApiId(row.subscription.id),
-              name: row.subscription.name,
-              sessionsPerWeek: row.subscriptionSessionsPerWeek,
-              price: row.subscriptionPrice,
-            }
-          : null,
+      subscription: toMonthMemberSubscription(row, attendedDays({ memberId: memberDbId, month: row.month })),
       paid: row.paid,
       comment: row.comment,
       groups: row.rosters.map(({ group }) => ({

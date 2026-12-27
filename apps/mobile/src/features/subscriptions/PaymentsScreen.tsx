@@ -188,7 +188,7 @@ export const PaymentsScreen = ({ now }: PaymentsScreenProps) => {
                   {t("overdue.month", {
                     month: formatMonth(entry.month),
                     subscription: entry.subscription.name,
-                    price: formatMoney(entry.price),
+                    price: formatMoney(entry.amount),
                   })}
                 </Text>
               ))}

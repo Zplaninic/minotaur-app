@@ -291,6 +291,7 @@ export const hr: Record<keyof typeof en, string> = {
   "subscriptions.empty": "Još nema članarina.",
   "subscriptions.offlineTitle": "Nema veze",
   "subscriptions.detail": "{count} tjedno · {price}",
+  "subscriptions.detailDaily": "Po danu · {price}",
   "subscriptions.editLabel": "Uredi: {name}",
 
   "subscriptions.payments": "Uplate",
@@ -323,6 +324,7 @@ export const hr: Record<keyof typeof en, string> = {
   "subscriptionForm.name": "Naziv",
   "subscriptionForm.sessionsPerWeek": "Treninga tjedno",
   "subscriptionForm.price": "Mjesečna cijena (€)",
+  "subscriptionForm.pricePerDay": "Cijena po danu (€)",
   "subscriptionForm.submit": "Spremi članarinu",
   "subscriptionForm.submitting": "Spremanje…",
 

@@ -16,10 +16,12 @@ export const SubscriptionRow = ({ subscription, onEdit }: SubscriptionRowProps) 
     <>
       <Text style={styles.name}>{subscription.name}</Text>
       <Text style={styles.detail}>
-        {t("subscriptions.detail", {
-          count: formatNumber(subscription.sessionsPerWeek),
-          price: formatMoney(subscription.price),
-        })}
+        {subscription.sessionsPerWeek === null
+          ? t("subscriptions.detailDaily", { price: formatMoney(subscription.price) })
+          : t("subscriptions.detail", {
+              count: formatNumber(subscription.sessionsPerWeek),
+              price: formatMoney(subscription.price),
+            })}
       </Text>
     </>
   );

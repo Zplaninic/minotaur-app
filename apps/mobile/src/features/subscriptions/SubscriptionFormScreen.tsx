@@ -72,15 +72,17 @@ export const SubscriptionFormScreen = ({ subscription }: SubscriptionFormScreenP
         error={nameError}
         autoCapitalize="sentences"
       />
-      <OptionList
-        label={t("subscriptionForm.sessionsPerWeek")}
-        options={sessionOptions}
-        selected={draft.sessionsPerWeek}
-        onSelect={(sessionsPerWeek) => update({ sessionsPerWeek })}
-        error={fieldError("sessionsPerWeek")}
-      />
+      {draft.billing === "monthly" ? (
+        <OptionList
+          label={t("subscriptionForm.sessionsPerWeek")}
+          options={sessionOptions}
+          selected={draft.sessionsPerWeek}
+          onSelect={(sessionsPerWeek) => update({ sessionsPerWeek })}
+          error={fieldError("sessionsPerWeek")}
+        />
+      ) : null}
       <TextField
-        label={t("subscriptionForm.price")}
+        label={t(draft.billing === "daily" ? "subscriptionForm.pricePerDay" : "subscriptionForm.price")}
         value={draft.price}
         onChangeText={(price) => update({ price })}
         error={fieldError("price")}

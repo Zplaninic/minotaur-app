@@ -3,6 +3,7 @@ import {
   type ListSubscriptionsResponse,
   type Month,
   type OverduePaymentsResponse,
+  type SubscriptionBilling,
   type SubscriptionBody,
   type SubscriptionResponse,
   type SubscriptionSummaryResponse,
@@ -13,10 +14,12 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { diff, hasChanges, initial, recordEvent, type Actor } from "./audit.js";
 import { monthOf, monthStart, toIsoDate } from "./dates.js";
 import { toApiId, toDbId } from "./ids.js";
+import { loadAttendedDays, monthCost } from "./monthCost.js";
 
 const subscriptionSelect = {
   id: true,
   name: true,
+  billing: true,
   sessionsPerWeek: true,
   price: true,
   createdAt: true,
@@ -28,6 +31,7 @@ type SubscriptionRow = Prisma.SubscriptionGetPayload<{ select: typeof subscripti
 const toSubscriptionResponse = (subscription: SubscriptionRow): SubscriptionResponse => ({
   id: toApiId(subscription.id),
   name: subscription.name,
+  billing: subscription.billing,
   sessionsPerWeek: subscription.sessionsPerWeek,
   price: subscription.price,
   createdAt: subscription.createdAt.toISOString(),
@@ -45,8 +49,9 @@ export const listSubscriptions = async (db: Db, orgId: number): Promise<ListSubs
   return { items: subscriptions.map(toSubscriptionResponse) };
 };
 
-const auditFieldsOf = (subscription: SubscriptionBody) => ({
+const auditFieldsOf = (subscription: Pick<SubscriptionRow, "name" | "billing" | "sessionsPerWeek" | "price">) => ({
   name: subscription.name,
+  billing: subscription.billing,
   sessionsPerWeek: subscription.sessionsPerWeek,
   price: subscription.price,
 });
@@ -71,7 +76,8 @@ export const createSubscription = async (
     return toSubscriptionResponse(subscription);
   });
 
-// Replaces every field. A taken name fails with CONFLICT.
+// Replaces every field but billing, which cannot change: months already set
+// would change what they cost. A taken name fails with CONFLICT.
 export const updateSubscription = async (
   db: Db,
   actor: Actor,
@@ -87,6 +93,9 @@ export const updateSubscription = async (
     if (!before) {
       throw subscriptionNotFound();
     }
+    if (before.billing !== body.billing) {
+      throw new AppError("VALIDATION_ERROR", 400, "A subscription cannot change between monthly and daily");
+    }
     const subscription = await tx.subscription.update({ where: { id }, data: body, select: subscriptionSelect });
     const changes = diff(auditFieldsOf(before), auditFieldsOf(body));
     if (hasChanges(changes)) {
@@ -98,20 +107,25 @@ export const updateSubscription = async (
 
 const sum = (values: readonly number[]): number => values.reduce((total, value) => total + value, 0);
 
-type SummaryRow = { subscriptionId: number; name: string; price: number; paid: boolean };
+type SummaryRow = { subscriptionId: number; name: string; amount: number; paid: boolean };
 
 const totals = (rows: readonly SummaryRow[]) => {
   const paid = rows.filter((row) => row.paid);
   return {
     members: rows.length,
     paid: paid.length,
-    expected: sum(rows.map((row) => row.price)),
-    collected: sum(paid.map((row) => row.price)),
+    expected: sum(rows.map((row) => row.amount)),
+    collected: sum(paid.map((row) => row.amount)),
   };
 };
 
+const dailyMemberIds = (
+  rows: readonly { memberId: number; subscription: { billing: SubscriptionBilling } | null }[],
+): number[] => [...new Set(rows.filter((row) => row.subscription?.billing === "daily").map((row) => row.memberId))];
+
 // One month's money over the members who have a subscription that month,
-// at the prices copied when it was set.
+// at the prices copied when it was set. A daily subscription costs nothing
+// until the member attends, so members without a day are left out.
 export const getSubscriptionSummary = async (
   db: Db,
   orgId: number,
@@ -119,13 +133,24 @@ export const getSubscriptionSummary = async (
 ): Promise<SubscriptionSummaryResponse> => {
   const memberMonths = await db.memberMonth.findMany({
     where: { month: monthStart(month), subscriptionId: { not: null }, member: { orgId } },
-    select: { subscriptionPrice: true, paid: true, subscription: { select: { id: true, name: true } } },
+    select: {
+      memberId: true,
+      month: true,
+      subscriptionPrice: true,
+      paid: true,
+      subscription: { select: { id: true, name: true, billing: true } },
+    },
   });
-  const rows = memberMonths.flatMap((row): SummaryRow[] =>
-    row.subscription && row.subscriptionPrice !== null
-      ? [{ subscriptionId: row.subscription.id, name: row.subscription.name, price: row.subscriptionPrice, paid: row.paid }]
-      : [],
-  );
+  const attendedDays = await loadAttendedDays(db, dailyMemberIds(memberMonths), { from: month, to: month });
+  const rows = memberMonths.flatMap((row): SummaryRow[] => {
+    if (!row.subscription || row.subscriptionPrice === null) {
+      return [];
+    }
+    const { days, amount } = monthCost(row.subscription.billing, row.subscriptionPrice, attendedDays(row));
+    return days === 0
+      ? []
+      : [{ subscriptionId: row.subscription.id, name: row.subscription.name, amount, paid: row.paid }];
+  });
 
   const all = totals(rows);
   const groups = new Map<number, { name: string; rows: SummaryRow[] }>();
@@ -148,7 +173,8 @@ export const getSubscriptionSummary = async (
 };
 
 // Past months, from FIRST_MONTH to before the current one at the gym, that a member had a
-// subscription for and did not pay. Archived members are left out.
+// subscription for and did not pay. A daily month without an attended day owes
+// nothing. Archived members are left out.
 // today is YYYY-MM-DD at the gym.
 export const listOverduePayments = async (db: Db, orgId: number, today: string): Promise<OverduePaymentsResponse> => {
   const unpaid = await db.memberMonth.findMany({
@@ -159,17 +185,24 @@ export const listOverduePayments = async (db: Db, orgId: number, today: string):
       member: { orgId, deletedAt: null },
     },
     select: {
+      memberId: true,
       month: true,
       subscriptionPrice: true,
-      subscription: { select: { id: true, name: true } },
+      subscription: { select: { id: true, name: true, billing: true } },
       member: { select: { id: true, name: true, surname: true } },
     },
     orderBy: [{ member: { name: "asc" } }, { member: { surname: "asc" } }, { memberId: "asc" }, { month: "asc" }],
   });
 
+  const attendedDays = await loadAttendedDays(db, dailyMemberIds(unpaid), { from: FIRST_MONTH });
+
   const items: OverduePaymentsResponse["items"] = [];
   for (const row of unpaid) {
     if (!row.subscription || row.subscriptionPrice === null) {
+      continue;
+    }
+    const { days, amount } = monthCost(row.subscription.billing, row.subscriptionPrice, attendedDays(row));
+    if (days === 0) {
       continue;
     }
     const memberId = toApiId(row.member.id);
@@ -181,9 +214,10 @@ export const listOverduePayments = async (db: Db, orgId: number, today: string):
     item.months.push({
       month: monthOf(toIsoDate(row.month)),
       subscription: { id: toApiId(row.subscription.id), name: row.subscription.name },
-      price: row.subscriptionPrice,
+      days,
+      amount,
     });
-    item.total += row.subscriptionPrice;
+    item.total += amount;
   }
   return { items, total: sum(items.map((item) => item.total)) };
 };

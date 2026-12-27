@@ -34,7 +34,7 @@ describe("GET /audit-events", () => {
     await app.inject({
       method: "POST",
       url: "/subscriptions",
-      payload: { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
+      payload: { billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
       headers: admin,
     });
 

@@ -91,7 +91,7 @@ beforeEach(() => {
             id: "5",
             name: "Nora",
             surname: "Jurić",
-            months: [{ month: "2026-10", subscription: { id: "1", name: "Kids 1x" }, price: 3000 }],
+            months: [{ month: "2026-10", subscription: { id: "1", name: "Kids 1x" }, days: null, amount: 3000 }],
             total: 3000,
           },
         ],
@@ -232,7 +232,7 @@ describe("AttendanceScreen", () => {
       ...attendance,
       members: attendance.members.map((member) =>
         member.id === "4"
-          ? { ...member, subscription: { id: "1", name: "Kids 1x", sessionsPerWeek: 1, price: 3000 }, paid: true }
+          ? { ...member, subscription: { id: "1", billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000, days: null, amount: 3000 }, paid: true }
           : member,
       ),
     };

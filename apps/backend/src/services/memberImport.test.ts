@@ -129,6 +129,7 @@ describe("importMembers", () => {
   it("sets the subscription on the member's current month", async () => {
     const subscription = await createSubscription(prisma, actor, {
       name: "Kids 2x",
+      billing: "monthly",
       sessionsPerWeek: 2,
       price: 4500,
     });

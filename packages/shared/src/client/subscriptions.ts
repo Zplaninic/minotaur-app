@@ -54,6 +54,13 @@ export const updateSubscription = (
 // A new name shows on the attendance sheets too.
 export const keysToInvalidateAfterSubscriptionChange = [subscriptionKeys.all, attendanceKeys.all] as const;
 
+// A tick changes what members on a daily subscription owe.
+export const keysToInvalidateAfterAttendanceChange = [
+  attendanceKeys.all,
+  subscriptionKeys.all,
+  memberKeys.all,
+] as const;
+
 // A member's subscription or Paid for a month: the sheets, the summary, the
 // overdue list and the members filtered by unpaid months.
 export const keysToInvalidateAfterMonthPaymentChange = [

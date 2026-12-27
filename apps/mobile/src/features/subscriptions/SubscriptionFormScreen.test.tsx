@@ -18,6 +18,7 @@ const fetchMock = jest.mocked(api.fetch);
 const kids: SubscriptionResponse = {
   id: "1",
   name: "Kids 2x",
+  billing: "monthly",
   sessionsPerWeek: 2,
   price: 4550,
   createdAt: "2026-11-16T10:00:00.000Z",
@@ -80,7 +81,7 @@ describe("SubscriptionFormScreen", () => {
     expect(sent).toEqual({
       path: "/subscriptions",
       method: "POST",
-      body: { name: "Adults 3x", sessionsPerWeek: 3, price: 6000 },
+      body: { billing: "monthly", name: "Adults 3x", sessionsPerWeek: 3, price: 6000 },
     });
   });
 
@@ -114,7 +115,7 @@ describe("EditSubscriptionScreen", () => {
     expect(sent).toEqual({
       path: "/subscriptions/1",
       method: "PUT",
-      body: { name: "Kids 2x", sessionsPerWeek: 2, price: 3000 },
+      body: { billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 3000 },
     });
   });
 

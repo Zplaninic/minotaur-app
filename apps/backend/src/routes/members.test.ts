@@ -298,7 +298,7 @@ describe("GET /members?unpaid=true", () => {
     const subscription = await createSubscription(
       app.db,
       systemActor(Number(orgId)),
-      { name: "Adults 2x", sessionsPerWeek: 2, price: 5000 },
+      { billing: "monthly", name: "Adults 2x", sessionsPerWeek: 2, price: 5000 },
     );
     const month = (memberId: string, paid: boolean) => ({
       memberId: Number(memberId),
@@ -387,7 +387,7 @@ describe("GET /members/:id/history", () => {
     const first = await addTrainingSession(app.db, actor, group.id, "2026-12-07", TODAY);
     await addTrainingSession(app.db, actor, group.id, "2026-12-14", TODAY);
     await markAttendance(app.db, actor, { groupId: group.id, sessionId: first.id, memberId: member.id }, TODAY);
-    const subscription = await createSubscription(app.db, actor, { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 });
+    const subscription = await createSubscription(app.db, actor, { billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500 });
     const target = { groupId: group.id, month: "2026-12", memberId: member.id };
     await setMonthSubscription(app.db, actor, target, subscription.id);
     await setMonthPaid(app.db, actor, target, true);
@@ -410,7 +410,7 @@ describe("GET /members/:id/history", () => {
       months: [
         {
           month: "2026-12",
-          subscription: { id: subscription.id, name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
+          subscription: { id: subscription.id, billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500, days: null, amount: 4500 },
           paid: true,
           comment: "Borrowed shoes",
           groups: [{ group: historyGroup, sessions: 2, attended: 1 }],

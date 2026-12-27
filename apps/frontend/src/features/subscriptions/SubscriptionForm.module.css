@@ -22,3 +22,42 @@
   justify-content: flex-end;
   gap: var(--space-3);
 }
+
+.billing {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.billing legend {
+  padding: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.billingOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-6);
+}
+
+.billingOption {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-12);
+  cursor: pointer;
+}
+
+.billingOption input {
+  width: var(--space-4);
+  height: var(--space-4);
+  margin: 0;
+  accent-color: var(--color-green-dark);
+}
+
+.hint {
+  font-size: var(--text-sm);
+}

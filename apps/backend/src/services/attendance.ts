@@ -3,6 +3,7 @@ import {
   type GroupAttendanceResponse,
   type Month,
   type MonthMemberSubscription,
+  type SubscriptionBilling,
   type TrainingSessionResponse,
 } from "@repo/shared";
 import type { Db } from "../db/client.js";
@@ -11,6 +12,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { recordEvent, type Actor, type StoredChanges } from "./audit.js";
 import { monthOf, monthRange, monthStart, nextMonth, toDbDate, toIsoDate, trainingDates } from "./dates.js";
 import { requireDbId, toApiId, toDbId } from "./ids.js";
+import { loadAttendedDays, monthCost } from "./monthCost.js";
 
 type DbClient = Db | Prisma.TransactionClient;
 
@@ -47,16 +49,21 @@ const toSessionResponse = (session: { id: number; date: Date }): TrainingSession
 type MonthSubscriptionRow = {
   subscriptionPrice: number | null;
   subscriptionSessionsPerWeek: number | null;
-  subscription: { id: number; name: string } | null;
+  subscription: { id: number; name: string; billing: SubscriptionBilling } | null;
 };
 
-const toMonthMemberSubscription = (row: MonthSubscriptionRow): MonthMemberSubscription | null =>
-  row.subscription && row.subscriptionPrice !== null && row.subscriptionSessionsPerWeek !== null
+export const toMonthMemberSubscription = (
+  row: MonthSubscriptionRow,
+  attendedDays: number,
+): MonthMemberSubscription | null =>
+  row.subscription && row.subscriptionPrice !== null
     ? {
         id: toApiId(row.subscription.id),
         name: row.subscription.name,
+        billing: row.subscription.billing,
         sessionsPerWeek: row.subscriptionSessionsPerWeek,
         price: row.subscriptionPrice,
+        ...monthCost(row.subscription.billing, row.subscriptionPrice, attendedDays),
       }
     : null;
 
@@ -77,7 +84,7 @@ const noSubscription: MonthSubscriptionFields = {
 export const subscriptionFields = (subscription: {
   id: number;
   price: number;
-  sessionsPerWeek: number;
+  sessionsPerWeek: number | null;
 }): MonthSubscriptionFields => ({
   subscriptionId: subscription.id,
   subscriptionPrice: subscription.price,
@@ -145,7 +152,7 @@ export const getGroupAttendance = async (
             select: {
               subscriptionPrice: true,
               subscriptionSessionsPerWeek: true,
-              subscription: { select: { id: true, name: true } },
+              subscription: { select: { id: true, name: true, billing: true } },
               paid: true,
               comment: true,
             },
@@ -172,6 +179,11 @@ export const getGroupAttendance = async (
     sessionIdsByMember.set(tick.memberId, sessionIds);
   }
 
+  const dailyMemberIds = group.monthMembers
+    .filter((row) => row.memberMonth.subscription?.billing === "daily")
+    .map((row) => row.member.id);
+  const attendedDays = await loadAttendedDays(db, dailyMemberIds, { from: month, to: month });
+
   return {
     sessions: group.sessions.map(toSessionResponse),
     members: group.monthMembers.map((row) => ({
@@ -179,7 +191,10 @@ export const getGroupAttendance = async (
       name: row.member.name,
       surname: row.member.surname,
       attendedSessionIds: sessionIdsByMember.get(row.member.id) ?? [],
-      subscription: toMonthMemberSubscription(row.memberMonth),
+      subscription: toMonthMemberSubscription(
+        row.memberMonth,
+        attendedDays({ memberId: row.member.id, month: monthStart(month) }),
+      ),
       paid: row.memberMonth.paid,
       comment: row.memberMonth.comment,
       isNew: row.member.isNew,
