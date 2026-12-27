@@ -75,14 +75,14 @@ describe("updateSubscription", () => {
 });
 
 describe("payments", () => {
-  const TODAY = "2026-11-16";
+  const TODAY = "2027-01-18";
   let groupId: string;
   let adminId: string;
   let leo: string;
   let nora: string;
   let mia: string;
 
-  // Leo and Nora have Kids 2x in October and November, Mia has none.
+  // Leo and Nora have Kids 2x in December and January, Mia has none.
   beforeEach(async () => {
     adminId = String((await createLoginMember(prisma, orgId, "admin")).userId);
     const trainerId = String((await createLoginMember(prisma, orgId, "trainer")).userId);
@@ -100,7 +100,7 @@ describe("payments", () => {
     const child = async (surname: string) => {
       const id = String((await createClubMember(prisma, orgId, `${surname}@example.com`)).memberId);
       await prisma.member.update({ where: { id: Number(id) }, data: { surname } });
-      await addGroupMember(prisma, actor, groupId, id, "2026-10-01");
+      await addGroupMember(prisma, actor, groupId, id, "2026-12-01");
       return id;
     };
     leo = await child("Perić");
@@ -108,11 +108,11 @@ describe("payments", () => {
     mia = await child("Novak");
 
     const kids = await createSubscription(prisma, actor, kids2x);
-    await createMonthSessions(prisma, actor, groupId, "2026-10", "2026-10-01");
+    await createMonthSessions(prisma, actor, groupId, "2026-12", "2026-12-01");
     for (const memberId of [leo, nora]) {
-      await setMonthSubscription(prisma, actor, { groupId, month: "2026-10", memberId }, kids.id);
+      await setMonthSubscription(prisma, actor, { groupId, month: "2026-12", memberId }, kids.id);
     }
-    await createMonthSessions(prisma, actor, groupId, "2026-11", TODAY);
+    await createMonthSessions(prisma, actor, groupId, "2027-01", TODAY);
   });
 
   const kids2x = { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
@@ -125,16 +125,16 @@ describe("payments", () => {
 
   describe("getSubscriptionSummary", () => {
     it("counts members with a subscription and sums the money", async () => {
-      await pay(leo, "2026-10");
+      await pay(leo, "2026-12");
       const adults = await createSubscription(
         prisma,
         actor,
         { name: "Adults 3x", sessionsPerWeek: 3, price: 6000 },
       );
-      await setMonthSubscription(prisma, actor, { groupId, month: "2026-10", memberId: mia }, adults.id);
+      await setMonthSubscription(prisma, actor, { groupId, month: "2026-12", memberId: mia }, adults.id);
 
-      expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-10")).toEqual({
-        month: "2026-10",
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).toEqual({
+        month: "2026-12",
         members: 3,
         paid: 1,
         unpaid: 2,
@@ -151,31 +151,31 @@ describe("payments", () => {
     it("keeps the prices a month was set with", async () => {
       const [kids] = (await listSubscriptions(prisma, actor.orgId)).items;
       await updateSubscription(prisma, actor, kids?.id ?? "", { ...kids2x, price: 9900 });
-      expect((await getSubscriptionSummary(prisma, actor.orgId, "2026-10")).expected).toBe(9000);
+      expect((await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).expected).toBe(9000);
     });
 
     it("is empty for a month without subscriptions", async () => {
-      expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-09")).toMatchObject({ members: 0, expected: 0, bySubscription: [] });
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2027-02")).toMatchObject({ members: 0, expected: 0, bySubscription: [] });
     });
   });
 
   describe("listOverduePayments", () => {
     it("lists unpaid past months with a subscription, by surname", async () => {
-      await pay(nora, "2026-11");
+      await pay(nora, "2027-01");
       expect(await listOverduePayments(prisma, actor.orgId, TODAY)).toEqual({
         items: [
           {
             id: nora,
             name: "Test",
             surname: "Jurić",
-            months: [{ month: "2026-10", subscription: { id: expect.any(String), name: "Kids 2x" }, price: 4500 }],
+            months: [{ month: "2026-12", subscription: { id: expect.any(String), name: "Kids 2x" }, price: 4500 }],
             total: 4500,
           },
           {
             id: leo,
             name: "Test",
             surname: "Perić",
-            months: [{ month: "2026-10", subscription: { id: expect.any(String), name: "Kids 2x" }, price: 4500 }],
+            months: [{ month: "2026-12", subscription: { id: expect.any(String), name: "Kids 2x" }, price: 4500 }],
             total: 4500,
           },
         ],
@@ -184,16 +184,24 @@ describe("payments", () => {
     });
 
     it("leaves out paid months, the current month and archived members", async () => {
-      await pay(leo, "2026-10");
+      await pay(leo, "2026-12");
       await archiveMember(prisma, { orgId: actor.orgId, userId: Number(adminId) }, nora, new Date(), TODAY);
       expect(await listOverduePayments(prisma, actor.orgId, TODAY)).toEqual({ items: [], total: 0 });
     });
 
     it("lists the current month once it has passed", async () => {
-      await pay(leo, "2026-10");
-      await pay(nora, "2026-10");
-      const overdue = await listOverduePayments(prisma, actor.orgId, "2026-12-01");
-      expect(overdue.items.map((item) => item.months.map((entry) => entry.month))).toEqual([["2026-11"], ["2026-11"]]);
+      await pay(leo, "2026-12");
+      await pay(nora, "2026-12");
+      const overdue = await listOverduePayments(prisma, actor.orgId, "2027-02-01");
+      expect(overdue.items.map((item) => item.months.map((entry) => entry.month))).toEqual([["2027-01"], ["2027-01"]]);
+    });
+
+    it("leaves out months before December 2026", async () => {
+      const [kids] = (await listSubscriptions(prisma, actor.orgId)).items;
+      await createMonthSessions(prisma, actor, groupId, "2026-11", "2026-11-01");
+      await setMonthSubscription(prisma, actor, { groupId, month: "2026-11", memberId: leo }, kids?.id ?? "");
+      const overdue = await listOverduePayments(prisma, actor.orgId, TODAY);
+      expect(overdue.items.flatMap((item) => item.months.map((entry) => entry.month))).toEqual(["2026-12", "2026-12"]);
     });
   });
 });

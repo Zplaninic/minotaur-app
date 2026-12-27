@@ -42,7 +42,7 @@ let conflict: boolean;
 let overdue: OverduePaymentsResponse;
 
 const summaryFor = (month: string): SubscriptionSummaryResponse =>
-  month === "2026-10"
+  month === "2026-12"
     ? {
         month,
         members: 3,
@@ -67,7 +67,7 @@ afterEach(() => {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(2026, 10, 16, 18, 30));
+  vi.setSystemTime(new Date(2027, 0, 18, 18, 30));
   overdue = { items: [], total: 0 };
   me = admin;
   subscriptions = [kids];
@@ -217,7 +217,7 @@ describe("SubscriptionsPage", () => {
 describe("SubscriptionsPage, payments", () => {
   it("shows a month's totals and steps between months", async () => {
     renderPage();
-    expect(await screen.findByText(t("payments.empty", { month: "November 2026" }))).toBeInTheDocument();
+    expect(await screen.findByText(t("payments.empty", { month: "January 2027" }))).toBeInTheDocument();
     expect(screen.getByRole("button", { name: t("payments.nextMonth") })).toBeEnabled();
 
     fireEvent.click(screen.getByRole("button", { name: t("payments.previousMonth") }));
@@ -232,12 +232,11 @@ describe("SubscriptionsPage, payments", () => {
     expect(within(row).getByText("€45.00 of €135.00")).toBeInTheDocument();
   });
 
-  it("does not go back before September 2026", async () => {
+  it("does not go back before December 2026", async () => {
     renderPage();
     const previous = await screen.findByRole("button", { name: t("payments.previousMonth") });
     fireEvent.click(previous);
-    fireEvent.click(previous);
-    expect(await screen.findByText("September 2026")).toBeInTheDocument();
+    expect(await screen.findByText("December 2026")).toBeInTheDocument();
     expect(previous).toBeDisabled();
   });
 
@@ -249,8 +248,8 @@ describe("SubscriptionsPage, payments", () => {
           name: "Leo",
           surname: "Perić",
           months: [
-            { month: "2026-09", subscription: { id: "1", name: "Kids 2x" }, price: 4500 },
-            { month: "2026-10", subscription: { id: "1", name: "Kids 2x" }, price: 4500 },
+            { month: "2026-12", subscription: { id: "1", name: "Kids 2x" }, price: 4500 },
+            { month: "2027-01", subscription: { id: "1", name: "Kids 2x" }, price: 4500 },
           ],
           total: 9000,
         },
@@ -259,8 +258,8 @@ describe("SubscriptionsPage, payments", () => {
     };
     renderPage();
     const row = (await screen.findByRole("rowheader", { name: "Leo Perić" })).closest("tr") as HTMLElement;
-    expect(within(row).getByText("September 2026: Kids 2x, €45.00")).toBeInTheDocument();
-    expect(within(row).getByText("October 2026: Kids 2x, €45.00")).toBeInTheDocument();
+    expect(within(row).getByText("December 2026: Kids 2x, €45.00")).toBeInTheDocument();
+    expect(within(row).getByText("January 2027: Kids 2x, €45.00")).toBeInTheDocument();
     expect(within(row).getByText("€90.00")).toBeInTheDocument();
     expect(screen.getByText(t("overdue.total", { total: "€90.00" }))).toBeInTheDocument();
   });

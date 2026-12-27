@@ -18,7 +18,7 @@ import {
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { authHeaders, createLoginMember, createOrg, createUser, resetDb } from "../../test/db.js";
 import { fakeJpeg } from "../../test/jpeg.js";
 import { multipartFile } from "../../test/multipart.js";
@@ -26,7 +26,7 @@ import { config } from "../config.js";
 import { buildServer } from "../server.js";
 import { createMonthSessions, getGroupAttendance, setMonthSubscription } from "../services/attendance.js";
 import { systemActor, type Actor } from "../services/audit.js";
-import { isoDateIn, monthOf } from "../services/dates.js";
+import { isoDateIn, monthOf, monthRange } from "../services/dates.js";
 import { createEnrollmentRequest } from "../services/enrollmentRequests.js";
 import { addGroupMember, createGroup } from "../services/groups.js";
 import { createGradeBand } from "../services/gradeBands.js";
@@ -40,8 +40,6 @@ import { createSubscription } from "../services/subscriptions.js";
 // records belong to the other club and must stay out of reach.
 const today = isoDateIn(new Date(), config.GYM_TIME_ZONE);
 const month = monthOf(today);
-// The day before the first of this month.
-const lastMonth = monthOf(new Date(Date.parse(`${month}-01T00:00:00.000Z`) - 86_400_000).toISOString().slice(0, 10));
 const kids = { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
 
 type Club = {
@@ -60,6 +58,7 @@ type Club = {
 };
 
 let app: FastifyInstance;
+let adminId: number;
 let admin: { authorization: string };
 let ours: Club;
 let theirs: Club;
@@ -140,8 +139,13 @@ beforeEach(async () => {
   const our = await createClub("Ours", "our");
   ours = our.club;
   theirs = (await createClub("Theirs", "their")).club;
-  admin = await authHeaders(app.db, (await createLoginMember(app.db, our.orgId, "admin")).userId);
+  adminId = (await createLoginMember(app.db, our.orgId, "admin")).userId;
+  admin = await authHeaders(app.db, adminId);
   await createLoginMember(app.db, String(theirs.actor.orgId), "admin", "their-admin@example.com");
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 afterAll(async () => {
@@ -206,17 +210,10 @@ describe("lists hold only the org's own records", () => {
   });
 
   it("overdue payments", async () => {
-    for (const club of [ours, theirs]) {
-      await app.db.memberMonth.create({
-        data: {
-          memberId: Number(club.childId),
-          month: new Date(`${lastMonth}-01T00:00:00.000Z`),
-          subscriptionId: Number(club.subscriptionId),
-          subscriptionPrice: kids.price,
-          subscriptionSessionsPerWeek: kids.sessionsPerWeek,
-        },
-      });
-    }
+    // Both clubs' children have this month unpaid; it is overdue once it has passed.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(monthRange(month).lt.getTime() + 86_400_000));
+    admin = await authHeaders(app.db, adminId);
     const { items } = overduePaymentsResponse.parse((await call("GET", "/subscriptions/overdue")).json());
     expect(items.map((item) => item.id)).toEqual([ours.childId]);
   });

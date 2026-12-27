@@ -1,8 +1,8 @@
-import { weekday, type MemberHistoryGroup, type MemberHistoryResponse } from "@repo/shared";
+import { FIRST_MONTH, weekday, type MemberHistoryGroup, type MemberHistoryResponse } from "@repo/shared";
 import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
-import { toIsoDate, toTimeOfDay } from "./dates.js";
+import { monthStart, toIsoDate, toTimeOfDay } from "./dates.js";
 import { requireDbId, toApiId } from "./ids.js";
 
 const groupSelect = {
@@ -50,8 +50,8 @@ const countBy = (keys: readonly string[]): Map<string, number> => {
   return counts;
 };
 
-// A member's current groups and every month they were on a roster, newest
-// first, with how many of each group's sessions they attended.
+// A member's current groups and every month from FIRST_MONTH on that
+// they were on a roster, newest first, with how many of each group's sessions they attended.
 export const getMemberHistory = async (db: Db, orgId: number, memberId: string): Promise<MemberHistoryResponse> => {
   const memberDbId = requireDbId(memberId, "Member not found");
   const member = await db.member.findUnique({
@@ -63,6 +63,7 @@ export const getMemberHistory = async (db: Db, orgId: number, memberId: string):
         orderBy: groupOrder,
       },
       months: {
+        where: { month: { gte: monthStart(FIRST_MONTH) } },
         select: {
           month: true,
           subscriptionPrice: true,

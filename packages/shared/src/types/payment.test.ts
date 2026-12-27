@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 import { overduePaymentsResponse, subscriptionSummaryQuery, subscriptionSummaryResponse } from "./payment.js";
 
 describe("subscriptionSummaryQuery", () => {
-  it("takes a month from September 2026 on", () => {
-    expect(subscriptionSummaryQuery.parse({ month: "2026-11" })).toEqual({ month: "2026-11" });
-    expect(subscriptionSummaryQuery.safeParse({ month: "2026-08" }).success).toBe(false);
+  it("takes a month from December 2026 on", () => {
+    expect(subscriptionSummaryQuery.parse({ month: "2026-12" })).toEqual({ month: "2026-12" });
+    expect(subscriptionSummaryQuery.safeParse({ month: "2026-11" }).success).toBe(false);
   });
 });
 
 describe("subscriptionSummaryResponse", () => {
   it("allows totals above a single price's maximum", () => {
     const value = {
-      month: "2026-11",
+      month: "2026-12",
       members: 2,
       paid: 1,
       unpaid: 1,
@@ -32,7 +32,7 @@ describe("overduePaymentsResponse", () => {
           id: "4",
           name: "Leo",
           surname: "Perić",
-          months: [{ month: "2026-10", subscription: { id: "1", name: "Kids 1x" }, price: 3000 }],
+          months: [{ month: "2026-12", subscription: { id: "1", name: "Kids 1x" }, price: 3000 }],
           total: 3000,
         },
       ],

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { id, MAX_PAGE_SIZE } from "./common.js";
 import { groupOwnerResponse, timeOfDay, weekday } from "./group.js";
-import { month } from "./attendance.js";
+import { calendarMonth } from "./attendance.js";
 
 // Mirrored by the Postgres enum audit_action.
 export const auditAction = z.enum([
@@ -93,7 +93,8 @@ export const auditEventResponse = z.object({
   enrollmentRequestId: id.nullable(),
   // The child of the request the event is about, while the request exists.
   enrollmentChild: z.object({ id, name: z.string() }).nullable(),
-  month: month.nullable(),
+  // Also months before FIRST_MONTH: the log keeps everything that happened.
+  month: calendarMonth.nullable(),
   // The training session's date, for session and attendance events.
   date: z.iso.date().nullable(),
   changes: z.record(z.string(), auditChange),

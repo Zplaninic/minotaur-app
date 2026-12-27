@@ -11,6 +11,7 @@ import { createClubMember, createLoginMember, createOrg, loggedInAs, resetDb } f
 import { buildServer } from "../server.js";
 import {
   addTrainingSession,
+  createMonthSessions,
   markAttendance,
   setMonthComment,
   setMonthPaid,
@@ -366,7 +367,7 @@ describe("POST /members/import", () => {
 });
 
 describe("GET /members/:id/history", () => {
-  const TODAY = "2026-11-16";
+  const TODAY = "2026-12-16";
   const history = (id: string, as = headers) => app.inject({ method: "GET", url: `/members/${id}/history`, headers: as });
 
   it("lists the member's groups and months with subscription, payment and attendance", async () => {
@@ -383,11 +384,11 @@ describe("GET /members/:id/history", () => {
     });
     const member = memberResponse.parse((await post(body())).json());
     await addGroupMember(app.db, actor, group.id, member.id, TODAY);
-    const first = await addTrainingSession(app.db, actor, group.id, "2026-11-02", TODAY);
-    await addTrainingSession(app.db, actor, group.id, "2026-11-09", TODAY);
+    const first = await addTrainingSession(app.db, actor, group.id, "2026-12-07", TODAY);
+    await addTrainingSession(app.db, actor, group.id, "2026-12-14", TODAY);
     await markAttendance(app.db, actor, { groupId: group.id, sessionId: first.id, memberId: member.id }, TODAY);
     const subscription = await createSubscription(app.db, actor, { name: "Kids 2x", sessionsPerWeek: 2, price: 4500 });
-    const target = { groupId: group.id, month: "2026-11", memberId: member.id };
+    const target = { groupId: group.id, month: "2026-12", memberId: member.id };
     await setMonthSubscription(app.db, actor, target, subscription.id);
     await setMonthPaid(app.db, actor, target, true);
     await setMonthComment(app.db, actor, target, "Borrowed shoes");
@@ -408,7 +409,7 @@ describe("GET /members/:id/history", () => {
       groups: [historyGroup],
       months: [
         {
-          month: "2026-11",
+          month: "2026-12",
           subscription: { id: subscription.id, name: "Kids 2x", sessionsPerWeek: 2, price: 4500 },
           paid: true,
           comment: "Borrowed shoes",
@@ -416,6 +417,12 @@ describe("GET /members/:id/history", () => {
         },
       ],
     });
+
+    // A month before December 2026 stays in the database but is not listed.
+    await createMonthSessions(app.db, actor, group.id, "2026-11", "2026-11-01");
+    expect(await app.db.memberMonth.count({ where: { memberId: Number(member.id) } })).toBe(2);
+    const listed = memberHistoryResponse.parse((await history(member.id)).json());
+    expect(listed.months.map((row) => row.month)).toEqual(["2026-12"]);
 
     // An archived group leaves the current groups but stays in the months.
     await archiveGroup(app.db, actor, group.id, new Date());

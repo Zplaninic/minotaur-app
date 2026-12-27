@@ -142,7 +142,7 @@ beforeEach(() => {
     if (path === "/groups/1/attendance?month=2026-11") {
       return attendance;
     }
-    if (path === "/groups/1/attendance?month=2026-09") {
+    if (path === "/groups/1/attendance?month=2026-12") {
       return { sessions: [], members: [] };
     }
     const tick = /^\/groups\/1\/sessions\/(\d+)\/attendance\/(\d+)$/.exec(path);
@@ -610,9 +610,10 @@ describe("AttendancePage, wide screens", () => {
   });
 
   it("explains that sessions cannot be created for an earlier month", async () => {
-    renderAt("/groups/1/attendance?month=2026-09");
+    vi.setSystemTime(new Date(2027, 1, 16, 18, 30));
+    renderAt("/groups/1/attendance?month=2026-12");
     expect(await screen.findByText(t("attendance.createOnlyNearMonths"))).toBeInTheDocument();
-    // September 2026 is the first month: nothing before it.
+    // December 2026 is the first month: nothing before it.
     expect(screen.getByRole("button", { name: t("attendance.previousMonth") })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Create sessions/ })).not.toBeInTheDocument();
   });
@@ -631,9 +632,10 @@ describe("AttendancePage, wide screens", () => {
     expect(fetchMock).not.toHaveBeenCalledWith("/groups/1/sessions", expect.anything(), expect.anything());
   });
 
-  it("opens the current month instead of one before September 2026", async () => {
-    renderAt("/groups/1/attendance?month=2026-08");
-    expect(await screen.findByText("November 2026")).toBeInTheDocument();
+  it("opens the current month instead of one before December 2026", async () => {
+    vi.setSystemTime(new Date(2026, 11, 16, 18, 30));
+    renderAt("/groups/1/attendance?month=2026-10");
+    expect(await screen.findByText("December 2026")).toBeInTheDocument();
   });
 
   it("shows an error when the month cannot be loaded", async () => {

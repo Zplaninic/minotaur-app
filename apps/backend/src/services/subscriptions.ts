@@ -1,10 +1,11 @@
-import type {
-  ListSubscriptionsResponse,
-  Month,
-  OverduePaymentsResponse,
-  SubscriptionBody,
-  SubscriptionResponse,
-  SubscriptionSummaryResponse,
+import {
+  FIRST_MONTH,
+  type ListSubscriptionsResponse,
+  type Month,
+  type OverduePaymentsResponse,
+  type SubscriptionBody,
+  type SubscriptionResponse,
+  type SubscriptionSummaryResponse,
 } from "@repo/shared";
 import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
@@ -146,13 +147,13 @@ export const getSubscriptionSummary = async (
   };
 };
 
-// Past months, before the current one at the gym, that a member had a
+// Past months, from FIRST_MONTH to before the current one at the gym, that a member had a
 // subscription for and did not pay. Archived members are left out.
 // today is YYYY-MM-DD at the gym.
 export const listOverduePayments = async (db: Db, orgId: number, today: string): Promise<OverduePaymentsResponse> => {
   const unpaid = await db.memberMonth.findMany({
     where: {
-      month: { lt: monthStart(monthOf(today)) },
+      month: { gte: monthStart(FIRST_MONTH), lt: monthStart(monthOf(today)) },
       subscriptionId: { not: null },
       paid: false,
       member: { orgId, deletedAt: null },

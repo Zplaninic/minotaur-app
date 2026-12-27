@@ -51,6 +51,17 @@ describe("GET /audit-events", () => {
     });
   });
 
+  it("still lists events about months before December 2026", async () => {
+    const { orgId } = await app.db.user.findUniqueOrThrow({ where: { id: adminId }, select: { orgId: true } });
+    await app.db.auditEvent.create({
+      data: { orgId, action: "month_sessions_created", month: new Date("2026-10-01T00:00:00.000Z") },
+    });
+
+    const response = await get("/audit-events?action=month_sessions_created");
+    expect(response.statusCode).toBe(200);
+    expect(listAuditEventsResponse.parse(response.json()).items.map((event) => event.month)).toEqual(["2026-10"]);
+  });
+
   it.each(["limit=0", "limit=101", "action=nope", "from=yesterday"])("rejects %s", async (query) => {
     const response = await get(`/audit-events?${query}`);
     expect(response.statusCode).toBe(400);

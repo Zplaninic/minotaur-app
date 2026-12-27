@@ -80,7 +80,7 @@ describe("GET /groups/:id/attendance", () => {
     expect(body.members.map((member) => member.id)).toEqual([childId]);
   });
 
-  it.each(["2026-13", "2026-08"])("rejects the month %s", async (month) => {
+  it.each(["2026-13", "2026-11"])("rejects the month %s", async (month) => {
     const response = await getMonth(month);
     expect(response.statusCode).toBe(400);
     expect(errorResponse.parse(response.json()).code).toBe("VALIDATION_ERROR");

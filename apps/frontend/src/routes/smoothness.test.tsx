@@ -103,6 +103,19 @@ describe("moving between pages", () => {
     expect(screen.getByRole("link", { name: "Prvi korak" })).toBeInTheDocument();
   });
 
+  it("loads the months beside an attendance sheet, but none before December 2026", async () => {
+    me = { ...climber, role: "trainer" };
+    const answer = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (path, schema, init) =>
+      path.startsWith("/groups/1/attendance") ? { sessions: [], members: [] } : answer?.(path, schema, init),
+    );
+    const router = renderApp("/routes");
+    await screen.findByRole("link", { name: "Prvi korak" });
+    await router.navigate({ to: "/groups/$groupId/attendance", params: { groupId: "1" }, search: { month: "2026-12" } });
+    await waitFor(() => expect(paths()).toContain("/groups/1/attendance?month=2027-01"));
+    expect(paths()).not.toContain("/groups/1/attendance?month=2026-11");
+  });
+
   it("asks for nothing a climber may not see", async () => {
     renderApp("/");
     await screen.findByRole("link", { name: "Prvi korak" });

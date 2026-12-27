@@ -142,25 +142,25 @@ describe("PUT /subscriptions/:id", () => {
 
 describe("GET /subscriptions/summary", () => {
   it("lets an admin read a month's totals", async () => {
-    const response = await app.inject({ method: "GET", url: "/subscriptions/summary?month=2026-11", headers: admin });
+    const response = await app.inject({ method: "GET", url: "/subscriptions/summary?month=2026-12", headers: admin });
     expect(response.statusCode).toBe(200);
-    expect(subscriptionSummaryResponse.parse(response.json())).toMatchObject({ month: "2026-11", members: 0 });
+    expect(subscriptionSummaryResponse.parse(response.json())).toMatchObject({ month: "2026-12", members: 0 });
   });
 
   it("answers FORBIDDEN for a trainer", async () => {
-    const response = await app.inject({ method: "GET", url: "/subscriptions/summary?month=2026-11", headers: trainer });
+    const response = await app.inject({ method: "GET", url: "/subscriptions/summary?month=2026-12", headers: trainer });
     expect(response.statusCode).toBe(403);
     expect(errorCode(response)).toBe("FORBIDDEN");
   });
 
-  it.each(["", "?month=2026-8", "?month=2026-08"])("rejects %j", async (query) => {
+  it.each(["", "?month=2026-8", "?month=2026-11"])("rejects %j", async (query) => {
     const response = await app.inject({ method: "GET", url: `/subscriptions/summary${query}`, headers: admin });
     expect(response.statusCode).toBe(400);
     expect(errorCode(response)).toBe("VALIDATION_ERROR");
   });
 
   it("answers UNAUTHORIZED without a session", async () => {
-    const response = await app.inject({ method: "GET", url: "/subscriptions/summary?month=2026-11" });
+    const response = await app.inject({ method: "GET", url: "/subscriptions/summary?month=2026-12" });
     expect(response.statusCode).toBe(401);
   });
 });

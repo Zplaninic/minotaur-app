@@ -155,18 +155,18 @@ describe("creating sessions", () => {
 
 describe("the first month", () => {
   it("has no month before it", () => {
-    expect(hasPreviousMonth("2026-09")).toBe(false);
-    expect(hasPreviousMonth("2026-10")).toBe(true);
+    expect(hasPreviousMonth("2026-12")).toBe(false);
+    expect(hasPreviousMonth("2027-01")).toBe(true);
   });
 
   it("has no session before its first one", () => {
-    const september = [
-      { id: "1", date: "2026-09-02" },
-      { id: "2", date: "2026-09-07" },
+    const december = [
+      { id: "1", date: "2026-12-02" },
+      { id: "2", date: "2026-12-07" },
     ];
-    expect(hasPreviousSession(september, "2026-09", "1")).toBe(false);
-    expect(hasPreviousSession(september, "2026-09", "2")).toBe(true);
-    expect(hasPreviousSession([], "2026-09", undefined)).toBe(false);
-    expect(hasPreviousSession([], "2026-10", undefined)).toBe(true);
+    expect(hasPreviousSession(december, "2026-12", "1")).toBe(false);
+    expect(hasPreviousSession(december, "2026-12", "2")).toBe(true);
+    expect(hasPreviousSession([], "2026-12", undefined)).toBe(false);
+    expect(hasPreviousSession([], "2027-01", undefined)).toBe(true);
   });
 });

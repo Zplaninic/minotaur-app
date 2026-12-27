@@ -1,10 +1,10 @@
-import type { Month, Weekday } from "@repo/shared";
+import { FIRST_MONTH, type Month, type Weekday } from "@repo/shared";
 import { config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { createMonthSessions, getGroupAttendance, markAttendance, removeMonthMember } from "../services/attendance.js";
 import type { Actor } from "../services/audit.js";
 import { systemActor } from "../services/audit.js";
-import { isoDateIn } from "../services/dates.js";
+import { isoDateIn, monthOf, nextMonth } from "../services/dates.js";
 import { addGroupMember, createGroup, removeGroupMember } from "../services/groups.js";
 import { createMember } from "../services/members.js";
 import { newJoinCode } from "../services/orgs.js";
@@ -19,7 +19,14 @@ import { runCommand } from "./run.js";
 // Test password of both demo trainers. Development only; also in .env.example.
 const DEMO_TRAINER_PASSWORD = "demo-trainer-2026";
 
-const SEASON: readonly Month[] = ["2026-09", "2026-10", "2026-11", "2026-12"];
+// Every month from the first one the app shows up to the current one.
+const seasonUntil = (current: Month): Month[] => {
+  const months: Month[] = [FIRST_MONTH];
+  for (let month = nextMonth(FIRST_MONTH); month <= current; month = nextMonth(month)) {
+    months.push(month);
+  }
+  return months;
+};
 
 type DemoGroup = {
   days: Weekday[];
@@ -96,7 +103,7 @@ const pick = <Item>(items: readonly Item[]): Item => items[between(0, items.leng
 
 type DemoChild = {
   memberId: string;
-  // Index into SEASON: the first and last month the child trains.
+  // Index into the season: the first and last month the child trains.
   firstMonth: number;
   lastMonth: number;
   // Chance to come to a session.
@@ -104,15 +111,16 @@ type DemoChild = {
 };
 
 // Most children train all season; some join late, some leave early.
-const seasonSpan = (): { firstMonth: number; lastMonth: number } => {
+const seasonSpan = (monthCount: number): { firstMonth: number; lastMonth: number } => {
+  const lastMonth = monthCount - 1;
   const roll = random();
-  if (roll < 0.15) {
-    return { firstMonth: between(1, 3), lastMonth: SEASON.length - 1 };
+  if (lastMonth > 0 && roll < 0.15) {
+    return { firstMonth: between(1, lastMonth), lastMonth };
   }
-  if (roll < 0.27) {
-    return { firstMonth: 0, lastMonth: between(0, 2) };
+  if (lastMonth > 0 && roll < 0.27) {
+    return { firstMonth: 0, lastMonth: between(0, lastMonth - 1) };
   }
-  return { firstMonth: 0, lastMonth: SEASON.length - 1 };
+  return { firstMonth: 0, lastMonth };
 };
 
 const usedNames = new Set<string>();
@@ -162,7 +170,7 @@ const createChild = async (db: Db, actor: Actor, birthYears: [number, number], t
   return member.id;
 };
 
-const seedGroup = async (db: Db, actor: Actor, ownerId: string, demo: DemoGroup, today: string) => {
+const seedGroup = async (db: Db, actor: Actor, ownerId: string, demo: DemoGroup, season: readonly Month[], today: string) => {
   const group = await createGroup(db, actor, {
     ownerId,
     days: demo.days,
@@ -172,12 +180,11 @@ const seedGroup = async (db: Db, actor: Actor, ownerId: string, demo: DemoGroup,
     ageTo: demo.ageTo,
     maxMembers: null,
   });
-  const currentMonth = SEASON.indexOf(today.slice(0, 7));
 
   const children: DemoChild[] = [];
   for (let index = 0; index < demo.size; index += 1) {
     const memberId = await createChild(db, actor, demo.birthYears, today);
-    children.push({ memberId, ...seasonSpan(), rate: 0.55 + random() * 0.4 });
+    children.push({ memberId, ...seasonSpan(season.length), rate: 0.55 + random() * 0.4 });
   }
 
   // Everyone joins the group first: with no sessions yet, no roster changes.
@@ -186,7 +193,7 @@ const seedGroup = async (db: Db, actor: Actor, ownerId: string, demo: DemoGroup,
   }
 
   let ticks = 0;
-  for (const [monthIndex, month] of SEASON.entries()) {
+  for (const [monthIndex, month] of season.entries()) {
     // Built as if it were the first day of that month, so past months pass
     // the "current or next month" rule.
     await createMonthSessions(db, actor, group.id, month, `${month}-01`);
@@ -213,7 +220,7 @@ const seedGroup = async (db: Db, actor: Actor, ownerId: string, demo: DemoGroup,
   }
 
   // Children who stopped before this month are no longer in the group.
-  for (const child of children.filter((item) => currentMonth !== -1 && item.lastMonth < currentMonth)) {
+  for (const child of children.filter((item) => item.lastMonth < season.length - 1)) {
     await removeGroupMember(db, actor, group.id, child.memberId, today);
   }
 
@@ -239,6 +246,8 @@ await runCommand("pnpm --filter @repo/backend db:seed", {}, async (db) => {
   const now = new Date();
   const today = isoDateIn(now, config.GYM_TIME_ZONE);
 
+  const season = seasonUntil(monthOf(today));
+
   const lines: string[] = [];
   for (const trainer of TRAINERS) {
     const trainerId = await createUser(
@@ -249,7 +258,7 @@ await runCommand("pnpm --filter @repo/backend db:seed", {}, async (db) => {
       DEMO_TRAINER_PASSWORD,
     );
     for (const group of trainer.groups) {
-      const { children, ticks } = await seedGroup(db, actor, String(trainerId), group, today);
+      const { children, ticks } = await seedGroup(db, actor, String(trainerId), group, season, today);
       lines.push(
         `${trainer.name} ${trainer.surname}, ${group.days.join("/")} ${group.from}–${group.to}: ${children} children, ${ticks} ticks`,
       );
@@ -257,7 +266,7 @@ await runCommand("pnpm --filter @repo/backend db:seed", {}, async (db) => {
   }
 
   return [
-    `Demo data added to org ${org.id} (season ${SEASON[0]} to ${SEASON.at(-1)}, attendance up to ${today}):`,
+    `Demo data added to org ${org.id} (season ${season[0]} to ${season.at(-1)}, attendance up to ${today}):`,
     ...lines,
     `Trainer logins: ${TRAINERS.map((trainer) => trainer.email).join(", ")}. Password: see DEMO_TRAINER_PASSWORD in src/cli/seed.ts.`,
   ].join("\n");
