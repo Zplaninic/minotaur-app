@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { GROUP_OWNER_ROLE } from "../types/group.js";
 import {
   listTeamResponse,
   teamMemberResponse,
@@ -17,26 +16,15 @@ import { memberKeys } from "./members.js";
 export const teamKeys = {
   all: ["team"] as const,
   list: () => [...teamKeys.all, "list"] as const,
-  trainers: () => [...teamKeys.all, "trainers"] as const,
 };
 
 export const fetchTeam = (api: ApiClient): Promise<ListTeamResponse> => api.fetch("/team", listTeamResponse);
-
-// The users who can own a group.
-export const fetchTrainers = async (api: ApiClient): Promise<ListTeamResponse> => {
-  const team = await fetchTeam(api);
-  return { items: team.items.filter((member) => member.role === GROUP_OWNER_ROLE) };
-};
 
 // Query options for TanStack Query: useQuery(teamQueries.list(api)).
 export const teamQueries = {
   list: (api: ApiClient) => ({
     queryKey: teamKeys.list(),
     queryFn: () => fetchTeam(api),
-  }),
-  trainers: (api: ApiClient) => ({
-    queryKey: teamKeys.trainers(),
-    queryFn: () => fetchTrainers(api),
   }),
 };
 
@@ -65,6 +53,6 @@ export const setTeamMemberPassword = (api: ApiClient, userId: string, body: SetU
 export const removeTeamMember = (api: ApiClient, userId: string): Promise<undefined> =>
   api.fetch(userPath(userId), z.undefined(), { method: "DELETE" });
 
-// A role change shows in the members list and the trainer pickers, a member
+// A role change shows in the members list and the group owner pickers, a member
 // who joins the team leaves their groups, and climbers join or leave the team.
 export const keysToInvalidateAfterTeamChange = [teamKeys.all, memberKeys.all, groupKeys.all, climberKeys.all] as const;

@@ -74,8 +74,14 @@ describe("createGroup", () => {
     expect(created.days).toEqual(["monday", "friday"]);
   });
 
-  it.each(["admin", "climber"] as const)("rejects a %s as owner", async (role) => {
-    const { userId } = await createLoginMember(prisma, orgId, role);
+  it("accepts an admin as owner", async () => {
+    const { userId } = await createLoginMember(prisma, orgId, "admin");
+    const created = await createGroup(prisma, actor, group({ ownerId: String(userId) }));
+    expect(created.owner.id).toBe(String(userId));
+  });
+
+  it("rejects a climber as owner", async () => {
+    const { userId } = await createLoginMember(prisma, orgId, "climber");
     await expect(createGroup(prisma, actor, group({ ownerId: String(userId) }))).rejects.toMatchObject({
       code: "VALIDATION_ERROR",
     });
@@ -137,9 +143,9 @@ describe("updateGroup", () => {
     expect((await getGroup(prisma, actor.orgId, created.id)).memberCount).toBe(3);
   });
 
-  it("rejects an owner who is not a trainer", async () => {
+  it("rejects an owner who is not on the team", async () => {
     const created = await createGroup(prisma, actor, group());
-    const { userId } = await createLoginMember(prisma, orgId, "admin", "admin@example.com");
+    const { userId } = await createLoginMember(prisma, orgId, "climber", "climber@example.com");
     await expect(
       updateGroup(prisma, actor, created.id, group({ ownerId: String(userId) })),
     ).rejects.toMatchObject({

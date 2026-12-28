@@ -7,9 +7,6 @@ import type { UserRole } from "./user.js";
 export const weekday = z.enum(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]);
 export type Weekday = z.infer<typeof weekday>;
 
-// The role a group's owner must have.
-export const GROUP_OWNER_ROLE = "trainer" satisfies UserRole;
-
 // Whether a member may train in groups: everyone but the team. Members
 // without an account and climbers may.
 export const canTrainInGroups = (member: { user: { role: UserRole } | null }): boolean =>

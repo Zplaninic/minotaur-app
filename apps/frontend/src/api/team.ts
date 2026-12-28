@@ -11,11 +11,8 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
-// The trainers and admins.
+// The trainers and admins, who can also own groups.
 export const useTeam = () => useQuery(teamQueries.list(api));
-
-// The trainers, who can own a group.
-export const useTrainers = () => useQuery(teamQueries.trainers(api));
 
 const useTeamChange = <Input>(change: (input: Input) => Promise<unknown>) => {
   const queryClient = useQueryClient();

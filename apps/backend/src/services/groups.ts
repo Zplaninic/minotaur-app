@@ -1,5 +1,4 @@
 import {
-  GROUP_OWNER_ROLE,
   canTrainInGroups,
   weekday,
   type CreateGroupBody,
@@ -9,6 +8,7 @@ import {
   type UpdateGroupBody,
   type Weekday,
 } from "@repo/shared";
+import { isStaffRole } from "@repo/shared/auth";
 import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -64,8 +64,8 @@ export const listGroups = async (db: Db, orgId: number): Promise<ListGroupsRespo
 
 const ownerNotFound = (): AppError => new AppError("NOT_FOUND", 404, "Owner not found");
 
-// Returns the owner's database id once they are known to be a trainer of the org.
-const requireTrainer = async (tx: Prisma.TransactionClient, orgId: number, ownerId: string): Promise<number> => {
+// Returns the owner's database id once they are known to be on the org's team.
+const requireOwner = async (tx: Prisma.TransactionClient, orgId: number, ownerId: string): Promise<number> => {
   const id = toDbId(ownerId);
   if (id === undefined) {
     throw ownerNotFound();
@@ -74,8 +74,8 @@ const requireTrainer = async (tx: Prisma.TransactionClient, orgId: number, owner
   if (!owner) {
     throw ownerNotFound();
   }
-  if (owner.role !== GROUP_OWNER_ROLE) {
-    throw new AppError("VALIDATION_ERROR", 400, "The owner of a group must be a trainer");
+  if (!isStaffRole(owner.role)) {
+    throw new AppError("VALIDATION_ERROR", 400, "The owner of a group must be a trainer or an admin");
   }
   return id;
 };
@@ -121,7 +121,7 @@ const auditSelect = {
 
 export const createGroup = async (db: Db, actor: Actor, body: CreateGroupBody): Promise<GroupResponse> =>
   db.$transaction(async (tx) => {
-    const ownerId = await requireTrainer(tx, actor.orgId, body.ownerId);
+    const ownerId = await requireOwner(tx, actor.orgId, body.ownerId);
     const data = toGroupData(body, ownerId);
     const group = await tx.group.create({ data: { ...data, orgId: actor.orgId }, select: groupSelect });
     await recordEvent(tx, actor, { action: "group_created", groupId: group.id, changes: initial(auditFieldsOf(data)) });
@@ -164,7 +164,7 @@ export const updateGroup = async (
     if (!before) {
       throw groupNotFound();
     }
-    const ownerId = await requireTrainer(tx, actor.orgId, body.ownerId);
+    const ownerId = await requireOwner(tx, actor.orgId, body.ownerId);
     const data = toGroupData(body, ownerId);
     const group = await tx.group.update({ where: { id }, data, select: groupSelect });
     const changes = diff(auditFieldsOf(before), auditFieldsOf(data));

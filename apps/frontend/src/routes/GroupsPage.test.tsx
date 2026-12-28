@@ -49,7 +49,12 @@ beforeEach(() => {
       return me;
     }
     if (path === "/team") {
-      return { items: [{ id: "2", name: "Petra", surname: "Kovač", email: "petra@example.com", role: "trainer" }] };
+      return {
+        items: [
+          { id: "2", name: "Petra", surname: "Kovač", email: "petra@example.com", role: "trainer" },
+          { id: "3", name: "Luka", surname: "Babić", email: "luka@example.com", role: "admin" },
+        ],
+      };
     }
     if (path === "/groups" && init?.method === "POST") {
       groups = [...groups, fridayGroup];
@@ -123,6 +128,13 @@ describe("GroupsPage", () => {
     expect(within(dialog).getByText(t("groupForm.error.from"))).toBeInTheDocument();
     expect(within(dialog).getByText(t("groupForm.error.to"))).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalledWith("/groups", expect.anything(), expect.anything());
+  });
+
+  it("offers trainers and admins as the trainer", async () => {
+    renderPage();
+    const owner = within(await openDialog()).getByLabelText(t("groupForm.owner"));
+    expect(within(owner).getByRole("option", { name: "Petra Kovač" })).toBeInTheDocument();
+    expect(within(owner).getByRole("option", { name: "Luka Babić" })).toBeInTheDocument();
   });
 
   it("asks for an end time after the start time", async () => {
