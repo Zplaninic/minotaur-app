@@ -11,7 +11,7 @@ import {
 import { systemActor, type Actor } from "./audit.js";
 import { addGroupMember, createGroup } from "./groups.js";
 import { getMemberHistory } from "./memberHistory.js";
-import { archiveMember } from "./members.js";
+import { archiveMember, listMembers } from "./members.js";
 import {
   createSubscription,
   getSubscriptionSummary,
@@ -32,6 +32,10 @@ beforeEach(async () => {
 afterAll(async () => {
   await prisma.$disconnect();
 });
+
+// Who the "unpaid" filter of the members list shows.
+const unpaidMemberIds = async (today: string) =>
+  (await listMembers(prisma, actor.orgId, { page: 1, pageSize: 100, unpaid: true }, today)).items.map((member) => member.id);
 
 const kids = { billing: "monthly" as const, name: "Kids 2x", sessionsPerWeek: 2, price: 4500 };
 
@@ -221,6 +225,12 @@ describe("payments", () => {
       const overdue = await listOverduePayments(prisma, actor.orgId, TODAY);
       expect(overdue.items.flatMap((item) => item.months.map((entry) => entry.month))).toEqual(["2026-12", "2026-12"]);
     });
+
+    it("lists the same members as the unpaid filter of the members list", async () => {
+      expect(await unpaidMemberIds(TODAY)).toEqual([nora, leo]);
+      await pay(leo, "2026-12");
+      expect(await unpaidMemberIds(TODAY)).toEqual([nora]);
+    });
   });
 
   describe("a daily subscription", () => {
@@ -251,6 +261,7 @@ describe("payments", () => {
       expect(await dailySummary()).toBeUndefined();
       expect((await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).unpaidMembers.map((row) => row.id)).not.toContain(mia);
       expect(await listOverduePayments(prisma, actor.orgId, TODAY)).toEqual({ items: [], total: 0 });
+      expect(await unpaidMemberIds(TODAY)).toEqual([]);
     });
 
     it("costs the price for each attended day of that month", async () => {
@@ -261,6 +272,7 @@ describe("payments", () => {
       expect(await dailySummary()).toMatchObject({ members: 1, paid: 0, expected: 1600, collected: 0 });
       const overdue = await listOverduePayments(prisma, actor.orgId, TODAY);
       expect(overdue.items).toMatchObject([{ id: mia, months: [{ month: "2026-12", days: 2, amount: 1600 }], total: 1600 }]);
+      expect(await unpaidMemberIds(TODAY)).toEqual([mia]);
       const history = await getMemberHistory(prisma, actor.orgId, mia);
       expect(history.months.map((row) => [row.month, row.subscription?.days])).toEqual([
         ["2027-01", undefined],
