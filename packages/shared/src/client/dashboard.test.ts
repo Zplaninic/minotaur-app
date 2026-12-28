@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GroupResponse, Weekday } from "../types/group.js";
-import { attendanceRate, groupsTrainingOn, weekdayOfDate } from "./dashboard.js";
+import { attendanceRate, groupsTrainingToday } from "./dashboard.js";
 
 const group = (id: string, ownerId: string, days: Weekday[], from: string): GroupResponse => ({
   id,
@@ -16,28 +16,21 @@ const group = (id: string, ownerId: string, days: Weekday[], from: string): Grou
   updatedAt: "2026-11-15T17:00:22.251Z",
 });
 
-describe("weekdayOfDate", () => {
-  it("names the weekday of a calendar date", () => {
-    expect(weekdayOfDate("2026-11-16")).toBe("monday");
-    expect(weekdayOfDate("2026-11-22")).toBe("sunday");
-  });
-});
-
-describe("groupsTrainingOn", () => {
-  it("keeps the groups training that day, the owner's own first, then by start time", () => {
+describe("groupsTrainingToday", () => {
+  it("keeps the groups with a session today, the owner's own first, then by start time", () => {
     const groups = [
       group("1", "9", ["monday"], "17:00"),
       group("2", "5", ["monday", "wednesday"], "18:00"),
       group("3", "9", ["monday"], "16:00"),
-      group("4", "5", ["tuesday"], "10:00"),
+      group("4", "5", ["monday"], "10:00"),
       group("5", "5", ["monday"], "19:00"),
     ];
-    expect(groupsTrainingOn(groups, "2026-11-16", "5").map((g) => g.id)).toEqual(["2", "5", "3", "1"]);
+    expect(groupsTrainingToday(groups, ["1", "2", "3", "5"], "5").map((g) => g.id)).toEqual(["2", "5", "3", "1"]);
   });
 
   it("sorts by start time when the viewer owns no group", () => {
     const groups = [group("1", "9", ["monday"], "17:00"), group("2", "8", ["monday"], "16:00")];
-    expect(groupsTrainingOn(groups, "2026-11-16", undefined).map((g) => g.id)).toEqual(["2", "1"]);
+    expect(groupsTrainingToday(groups, ["1", "2"], undefined).map((g) => g.id)).toEqual(["2", "1"]);
   });
 });
 

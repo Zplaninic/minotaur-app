@@ -1,7 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
-import { createMonthSessions, getGroupAttendance, markAttendance, setMonthSubscription } from "./attendance.js";
+import {
+  createMonthSessions,
+  deleteTrainingSession,
+  getGroupAttendance,
+  markAttendance,
+  setMonthSubscription,
+} from "./attendance.js";
 import { systemActor, type Actor } from "./audit.js";
 import { getDashboard } from "./dashboard.js";
 import { addGroupMember, archiveGroup, createGroup } from "./groups.js";
@@ -59,6 +65,7 @@ describe("getDashboard", () => {
     expect(await getDashboard(prisma, actor.orgId, TODAY)).toEqual({
       today: TODAY,
       month: "2026-11",
+      todayGroupIds: [],
       activeMembers: 0,
       withoutSubscription: [],
       attendance: { expected: 0, attended: 0 },
@@ -96,11 +103,21 @@ describe("getDashboard", () => {
     expect(await getDashboard(prisma, actor.orgId, TODAY)).toEqual({
       today: TODAY,
       month: "2026-11",
+      todayGroupIds: [climbing],
       activeMembers: 2,
       withoutSubscription: [{ id: nora, name: "Test", surname: "Jurić", groupIds: [climbing, bouldering] }],
       // Climbing: 5 sessions x 2 active members. Bouldering: 2 sessions (4, 11) x 1.
       attendance: { expected: 12, attended: 3 },
     });
+  });
+
+  it("leaves a group out of today when today's session was removed", async () => {
+    const climbing = await groupWith(["monday"], []);
+    expect((await getDashboard(prisma, actor.orgId, TODAY)).todayGroupIds).toEqual([climbing]);
+
+    const [, , today] = await sessionIds(climbing);
+    await deleteTrainingSession(prisma, actor, climbing, today ?? "");
+    expect((await getDashboard(prisma, actor.orgId, TODAY)).todayGroupIds).toEqual([]);
   });
 
   it("leaves out archived groups", async () => {
@@ -109,6 +126,7 @@ describe("getDashboard", () => {
     await archiveGroup(prisma, actor, climbing, new Date());
 
     expect(await getDashboard(prisma, actor.orgId, TODAY)).toMatchObject({
+      todayGroupIds: [],
       activeMembers: 1,
       withoutSubscription: [],
       attendance: { expected: 0, attended: 0 },

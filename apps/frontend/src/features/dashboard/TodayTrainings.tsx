@@ -1,4 +1,4 @@
-import { groupsTrainingOn } from "@repo/shared/client";
+import { groupsTrainingToday } from "@repo/shared/client";
 import { Link } from "@tanstack/react-router";
 import { useMe } from "../../api/auth";
 import { useDashboard } from "../../api/dashboard";
@@ -31,8 +31,8 @@ export const TodayTrainings = () => {
         />
       );
     }
-    const { today, month } = dashboard.data;
-    const trainings = groupsTrainingOn(groups.data.items, today, me.data?.userId);
+    const { todayGroupIds, month } = dashboard.data;
+    const trainings = groupsTrainingToday(groups.data.items, todayGroupIds, me.data?.userId);
     if (trainings.length === 0) {
       return <p>{t("dashboard.today.empty")}</p>;
     }

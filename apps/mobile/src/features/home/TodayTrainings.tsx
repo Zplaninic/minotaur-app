@@ -1,4 +1,4 @@
-import { groupsTrainingOn } from "@repo/shared/client";
+import { groupsTrainingToday } from "@repo/shared/client";
 import { useRouter } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useMe } from "../../api/auth";
@@ -34,7 +34,7 @@ export const TodayTrainings = () => {
         />
       );
     }
-    const trainings = groupsTrainingOn(groups.data.items, dashboard.data.today, me.data?.userId);
+    const trainings = groupsTrainingToday(groups.data.items, dashboard.data.todayGroupIds, me.data?.userId);
     if (trainings.length === 0) {
       return <Text style={styles.text}>{t("dashboard.today.empty")}</Text>;
     }

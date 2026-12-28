@@ -1,4 +1,4 @@
-import { weekday, type GroupResponse, type Weekday } from "../types/group.js";
+import type { GroupResponse } from "../types/group.js";
 import { dashboardResponse } from "../types/dashboard.js";
 import type { ApiClient } from "./apiClient.js";
 
@@ -14,24 +14,16 @@ export const dashboardQueries = {
   }),
 };
 
-// The weekday of a YYYY-MM-DD date. weekday lists Monday first; getUTCDay counts from Sunday.
-export const weekdayOfDate = (isoDate: string): Weekday => {
-  const day = weekday.options[(new Date(`${isoDate}T00:00:00.000Z`).getUTCDay() + 6) % 7];
-  // The index is always 0..6.
-  return day ?? "monday";
-};
-
-// The groups that train on a date: the owner's own first, then by start time.
-export const groupsTrainingOn = (
+// The groups with a session today: the owner's own first, then by start time.
+export const groupsTrainingToday = (
   groups: readonly GroupResponse[],
-  isoDate: string,
+  todayGroupIds: readonly string[],
   ownerId: string | undefined,
 ): GroupResponse[] => {
-  const day = weekdayOfDate(isoDate);
   const isMine = (group: GroupResponse): number => (group.owner.id === ownerId ? 0 : 1);
   // filter returns a new array, so sorting it in place is safe; Hermes has no toSorted.
   return groups
-    .filter((group) => group.days.includes(day))
+    .filter((group) => todayGroupIds.includes(group.id))
     .sort((a, b) => isMine(a) - isMine(b) || a.from.localeCompare(b.from));
 };
 

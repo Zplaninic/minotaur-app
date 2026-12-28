@@ -57,6 +57,7 @@ beforeEach(() => {
   dashboard = {
     today: "2026-11-16",
     month: "2026-11",
+    todayGroupIds: ["1", "2"],
     activeMembers: 42,
     withoutSubscription: [{ id: "31", name: "Nora", surname: "Jurić", groupIds: ["2", "3"] }],
     attendance: { expected: 8, attended: 6 },
