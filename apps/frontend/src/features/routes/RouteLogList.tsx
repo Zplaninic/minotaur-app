@@ -1,4 +1,5 @@
 import { toErrorCode } from "@repo/shared/client";
+import { useState } from "react";
 import { useMe } from "../../api/auth";
 import { useDeleteRouteLog, useRouteLogs } from "../../api/routes";
 import { Button } from "../../components/Button";
@@ -7,13 +8,17 @@ import { formatCalendarDate, formatNumber, formatPersonName } from "../../lib/fo
 import { ascentStatusKey, useMessages } from "../../lib/messages";
 import styles from "./RouteLogList.module.css";
 
-// Everyone's sends and the member's own attempts, newest climb first.
+// Enough to see who climbed it lately; the rest open on request.
+const LOGS_SHOWN = 3;
+
+// Everyone's sends, then the member's own attempts, each newest climb first.
 // Members delete their own logs.
 export const RouteLogList = ({ routeId }: { routeId: string }) => {
   const { errorMessage, t } = useMessages();
   const me = useMe();
   const logs = useRouteLogs(routeId);
   const deleteLog = useDeleteRouteLog(routeId);
+  const [showAll, setShowAll] = useState(false);
 
   if (logs.isPending) {
     return <LoadingState label={t("routeLog.loading")} />;
@@ -34,11 +39,18 @@ export const RouteLogList = ({ routeId }: { routeId: string }) => {
     return <p className={styles.state}>{t("routeLog.empty")}</p>;
   }
 
+  // The member's own attempts come last, so they never push out who climbed it.
+  const items = [
+    ...logs.data.items.filter((log) => log.status !== "attempt"),
+    ...logs.data.items.filter((log) => log.status === "attempt"),
+  ];
+  const shown = showAll ? items : items.slice(0, LOGS_SHOWN);
+
   return (
     <>
       {deleteLog.error ? <p role="alert">{errorMessage(toErrorCode(deleteLog.error))}</p> : null}
       <ul className={styles.list}>
-        {logs.data.items.map((log) => (
+        {shown.map((log) => (
           <li key={log.id} className={styles.item}>
             <span className={styles.who}>{formatPersonName(log.user)}</span>
             <span className={[styles.status, styles[log.status]].join(" ")}>{t(ascentStatusKey(log.status))}</span>
@@ -53,7 +65,7 @@ export const RouteLogList = ({ routeId }: { routeId: string }) => {
             <span className={styles.date}>{formatCalendarDate(log.climbedOn)}</span>
             {log.user.id === me.data?.userId ? (
               <Button
-                variant="secondary"
+                variant="quiet"
                 className={styles.delete}
                 pending={deleteLog.isPending && deleteLog.variables === log.id}
                 onClick={() => deleteLog.mutate(log.id)}
@@ -65,6 +77,13 @@ export const RouteLogList = ({ routeId }: { routeId: string }) => {
           </li>
         ))}
       </ul>
+      {items.length > LOGS_SHOWN ? (
+        <div>
+          <Button variant="secondary" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+            {t(showAll ? "routeLog.showFewer" : "routeLog.showAll")}
+          </Button>
+        </div>
+      ) : null}
     </>
   );
 };

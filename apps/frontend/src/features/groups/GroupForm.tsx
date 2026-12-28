@@ -9,7 +9,7 @@ import {
 } from "@repo/shared/client";
 import { useState, type FormEvent } from "react";
 import { useSaveGroup } from "../../api/groups";
-import { useTrainers } from "../../api/team";
+import { useTeam } from "../../api/team";
 import { Button } from "../../components/Button";
 import { CheckboxGroup } from "../../components/CheckboxGroup";
 import { SelectField } from "../../components/SelectField";
@@ -28,7 +28,7 @@ type GroupFormProps = {
 
 export const GroupForm = ({ group, onCancel, onSaved }: GroupFormProps) => {
   const { errorMessage, t } = useMessages();
-  const trainers = useTrainers();
+  const team = useTeam();
   const saveGroup = useSaveGroup(group?.id);
   const [draft, setDraft] = useState<GroupDraft>(() => (group ? groupToDraft(group) : emptyGroupDraft));
   const [submitted, setSubmitted] = useState(false);
@@ -51,23 +51,23 @@ export const GroupForm = ({ group, onCancel, onSaved }: GroupFormProps) => {
     }
   };
 
-  if (trainers.isPending) {
+  if (team.isPending) {
     return <LoadingState label={t("groupForm.trainersLoading")} />;
   }
-  if (trainers.isError) {
+  if (team.isError) {
     return (
       <div className={styles.form}>
-        <p role="alert">{errorMessage(toErrorCode(trainers.error))}</p>
+        <p role="alert">{errorMessage(toErrorCode(team.error))}</p>
         <div className={styles.actions}>
           <Button variant="secondary" onClick={onCancel}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={() => void trainers.refetch()}>{t("common.retry")}</Button>
+          <Button onClick={() => void team.refetch()}>{t("common.retry")}</Button>
         </div>
       </div>
     );
   }
-  if (trainers.data.items.length === 0) {
+  if (team.data.items.length === 0) {
     return <p>{t("groupForm.trainersEmpty")}</p>;
   }
 
@@ -78,7 +78,7 @@ export const GroupForm = ({ group, onCancel, onSaved }: GroupFormProps) => {
         placeholder={t("groupForm.ownerPlaceholder")}
         value={draft.ownerId}
         onChange={(ownerId) => update({ ownerId })}
-        options={trainers.data.items.map((trainer) => ({ value: trainer.id, label: formatPersonName(trainer) }))}
+        options={team.data.items.map((person) => ({ value: person.id, label: formatPersonName(person) }))}
         error={fieldError("ownerId")}
         required
       />

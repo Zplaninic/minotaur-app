@@ -5,7 +5,9 @@ import { useAbility } from "../api/auth";
 import { useMember, useMemberHistory } from "../api/members";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
+import { EmailText } from "../components/EmailText";
 import { LoadingState } from "../components/LoadingState";
+import { NoAccess } from "../components/NoAccess";
 import { groupName } from "../features/groups/groupName";
 import { MemberForm } from "../features/members/MemberForm";
 import { MemberMonthsTable } from "../features/members/MemberMonthsTable";
@@ -28,7 +30,7 @@ export const MemberPage = () => {
   const [today] = useState(() => new Date());
 
   if (!canRead) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
 
   return (
@@ -81,7 +83,13 @@ export const MemberPage = () => {
             <div>
               <dt>{t("members.table.email")}</dt>
               <dd>
-                {member.data.email ? <a href={`mailto:${member.data.email}`}>{member.data.email}</a> : t("common.empty")}
+                {member.data.email ? (
+                  <a href={`mailto:${member.data.email}`}>
+                    <EmailText email={member.data.email} />
+                  </a>
+                ) : (
+                  t("common.empty")
+                )}
               </dd>
             </div>
             <div>
@@ -101,7 +109,13 @@ export const MemberPage = () => {
                 {member.data.guardians.map((guardian) => (
                   <li key={guardian.id} className={styles.card}>
                     <span className={styles.cardTitle}>{formatPersonName(guardian)}</span>
-                    {guardian.email ? <a href={`mailto:${guardian.email}`}>{guardian.email}</a> : null}
+                    {guardian.email ? (
+                      <a href={`mailto:${guardian.email}`}>
+                        <span>
+                          <EmailText email={guardian.email} />
+                        </span>
+                      </a>
+                    ) : null}
                     {guardian.phone ? <a href={`tel:${guardian.phone}`}>{guardian.phone}</a> : null}
                   </li>
                 ))}

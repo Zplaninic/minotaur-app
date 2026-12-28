@@ -1,0 +1,65 @@
+/* As wide as the screen: the negative margin undoes the page's padding. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-4));
+  padding: var(--space-2) var(--space-4);
+  background-color: var(--color-green-dark);
+  box-shadow: var(--shadow-raised);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-beige-10);
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-black);
+  line-height: var(--line-height-heading);
+}
+
+.count {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.arrow {
+  min-width: var(--space-12);
+  min-height: var(--space-12);
+  padding: 0;
+  border: var(--border-width) solid var(--color-green-dark-50);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.arrow:active:not(:disabled) {
+  background-color: var(--color-green-dark-80);
+}
+
+.arrow:focus-visible {
+  outline-color: var(--color-green-light);
+  outline-offset: 0;
+}
+
+.arrow:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}

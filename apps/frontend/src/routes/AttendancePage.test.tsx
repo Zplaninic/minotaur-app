@@ -7,7 +7,7 @@ import {
   type SubscriptionResponse,
 } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -497,6 +497,18 @@ describe("AttendancePage, wide screens", () => {
     expect(within(nora).queryByText(/Unpaid/)).not.toBeInTheDocument();
   });
 
+  it("keeps the header buttons in place, disabled, while the month loads", async () => {
+    me = admin;
+    const answer = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((path, schema, init) =>
+      path.startsWith("/groups/1/attendance") ? new Promise(() => {}) : (answer?.(path, schema, init) ?? Promise.reject(new Error(path))),
+    );
+    renderAt("/groups/1/attendance?month=2026-11");
+
+    expect(await screen.findByRole("button", { name: t("export.csv") })).toBeDisabled();
+    expect(screen.getByRole("button", { name: t("attendance.addMember") })).toBeDisabled();
+  });
+
   it("exports the month with attendance and payments as CSV", async () => {
     me = admin;
     renderAt("/groups/1/attendance?month=2026-11");
@@ -733,12 +745,92 @@ describe("AttendancePage, phones", () => {
     expect(screen.getByRole("checkbox", { name: "Leo Perić" })).toBeChecked();
   });
 
-  it("shows Mark as new only while editing the list", async () => {
+  it("counts who attended and keeps the count up to date", async () => {
+    renderAt("/groups/1/attendance?month=2026-11");
+    expect(await screen.findByText(t("attendance.count", { count: "0", total: "2" }))).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Nora Jurić" }));
+    expect(await screen.findByText(t("attendance.count", { count: "1", total: "2" }))).toBeInTheDocument();
+  });
+
+  it("keeps a wrong tap corrected before the server answered the first", async () => {
+    const answer = fetchMock.getMockImplementation();
+    const sent: string[] = [];
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fetchMock.mockImplementation(async (path, schema, init) => {
+      if (path === "/groups/1/sessions/16/attendance/5") {
+        sent.push(String(init?.method));
+        await held;
+      }
+      return answer?.(path, schema, init);
+    });
+    renderAt("/groups/1/attendance?month=2026-11");
+    const nora = await screen.findByRole("checkbox", { name: "Nora Jurić" });
+
+    fireEvent.click(nora);
+    await waitFor(() => expect(nora).toBeChecked());
+    fireEvent.click(nora);
+    await waitFor(() => expect(nora).not.toBeChecked());
+    // The second waits for the first, so they cannot arrive in the wrong order.
+    expect(sent).toEqual(["PUT"]);
+
+    release();
+    await waitFor(() => expect(sent).toEqual(["PUT", "DELETE"]));
+    await waitFor(() => expect(attendance.members.find((item) => item.id === "5")?.attendedSessionIds).toEqual([]));
+    expect(nora).not.toBeChecked();
+  });
+
+  it("says that ticks made without a connection are not saved yet", async () => {
+    renderAt("/groups/1/attendance?month=2026-11");
+    const nora = await screen.findByRole("checkbox", { name: "Nora Jurić" });
+    try {
+      onlineManager.setOnline(false);
+      fireEvent.click(nora);
+      expect(await screen.findByText(t("attendance.offline"))).toBeInTheDocument();
+      await waitFor(() => expect(nora).toBeChecked());
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    await waitFor(() => expect(screen.queryByText(t("attendance.offline"))).not.toBeInTheDocument());
+    expect(attendance.members.find((item) => item.id === "5")?.attendedSessionIds).toEqual(["16"]);
+  });
+
+  it("opens a member's subscription, payment, comment and New badge on request", async () => {
     renderAt("/groups/1/attendance?month=2026-11");
     await screen.findByRole("checkbox", { name: "Nora Jurić" });
-    const label = t("attendance.markNewLabel", { name: "Nora Jurić" });
-    expect(screen.queryByRole("button", { name: label })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: t("attendance.edit") }));
-    expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
+    expect(screen.getByText(t("attendance.summaryPaid", { subscription: "Kids 1x" }))).toBeInTheDocument();
+    expect(screen.getByText("Injured knee")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+
+    const details = screen.getByRole("button", { name: t("attendance.detailsLabel", { name: "Nora Jurić" }) });
+    fireEvent.click(details);
+    expect(details).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: t("attendance.markNewLabel", { name: "Nora Jurić" }) })).toBeInTheDocument();
+  });
+
+  it("saves a comment being typed when the details are closed", async () => {
+    renderAt("/groups/1/attendance?month=2026-11");
+    const details = await screen.findByRole("button", { name: t("attendance.detailsLabel", { name: "Nora Jurić" }) });
+    fireEvent.click(details);
+    const comment = screen.getByRole("textbox", {
+      name: t("attendance.commentLabel", { name: "Nora Jurić", month: "November 2026" }),
+    });
+    comment.focus();
+    fireEvent.change(comment, { target: { value: "Left early" } });
+    fireEvent.click(details);
+    expect(await screen.findByText("Left early")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("keeps the page's actions behind one button", async () => {
+    renderAt("/groups/1/attendance?month=2026-11");
+    await screen.findByRole("checkbox", { name: "Nora Jurić" });
+    expect(screen.queryByRole("button", { name: t("attendance.addSession") })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("common.more") }));
+    expect(screen.getByRole("button", { name: t("attendance.addSession") })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("attendance.addMember") })).toBeInTheDocument();
   });
 });

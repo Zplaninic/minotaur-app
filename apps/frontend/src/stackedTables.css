@@ -1,0 +1,89 @@
+/* Phone: a table marked data-stacked becomes a list. Each row shows its name,
+   with its buttons beside it, and the other cells below as "label value".
+   Cells: data-label names the value, data-empty leaves out a value that is
+   missing, data-aside sits beside the name, data-wide-only repeats what the
+   name already says. The doubled attribute outweighs the tables' own styles. */
+@media (width < 48rem) {
+  main table[data-stacked][data-stacked],
+  main table[data-stacked][data-stacked] tbody {
+    display: block;
+  }
+
+  /* The labels are in the rows; the header stays for screen readers. */
+  main table[data-stacked][data-stacked] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  main table[data-stacked][data-stacked] tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: var(--border-width) solid var(--color-green-dark-20);
+  }
+
+  main table[data-stacked][data-stacked] tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  main table[data-stacked][data-stacked] tbody tr > * {
+    grid-column: 1 / -1;
+    display: block;
+    width: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: var(--text-sm);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  main table[data-stacked][data-stacked] tbody tr > th {
+    grid-row: 1;
+    grid-column: 1;
+    font-size: var(--text-md);
+  }
+
+  /* The label floats in the cell's padding; flow-root makes the row as tall
+     as whichever wraps to more lines, the label or the value. */
+  main table[data-stacked][data-stacked] tbody tr > [data-label] {
+    --label-width: calc(var(--space-12) * 2 + var(--space-3));
+    position: relative;
+    display: flow-root;
+    padding-left: var(--label-width);
+  }
+
+  main table[data-stacked][data-stacked] tbody tr > [data-label]::before {
+    content: attr(data-label);
+    float: left;
+    width: calc(var(--label-width) - var(--space-2));
+    margin-left: calc(-1 * var(--label-width));
+    color: var(--color-green-dark-80);
+    overflow-wrap: break-word;
+  }
+
+  /* Above the name's link, which covers the whole row. */
+  main table[data-stacked][data-stacked] tbody tr > [data-aside] {
+    z-index: 1;
+    grid-row: 1;
+    grid-column: 2;
+    font-size: var(--text-md);
+    white-space: nowrap;
+  }
+
+  main table[data-stacked][data-stacked] [data-aside] button {
+    padding-inline: var(--space-3);
+    font-size: var(--text-sm);
+  }
+
+  main table[data-stacked][data-stacked] tbody tr > :is([data-empty], [data-wide-only]) {
+    display: none;
+  }
+}

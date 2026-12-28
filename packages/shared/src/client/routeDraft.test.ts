@@ -50,6 +50,7 @@ describe("newRoutesFrom", () => {
 describe("routePhotoPath", () => {
   it("carries the photo version", () => {
     expect(routePhotoPath("4", "a b")).toBe("/routes/4/photo?v=a%20b");
+    expect(routePhotoPath("4", "a", "small")).toBe("/routes/4/photo?v=a&size=small");
   });
 });
 

@@ -38,7 +38,7 @@ export const SubscriptionsTable = ({ onEdit }: SubscriptionsTableProps) => {
 
   return (
     <div className={styles.scroll}>
-      <table className={styles.table}>
+      <table className={styles.table} data-stacked>
         <caption className={styles.caption}>{t("subscriptions.table.caption")}</caption>
         <thead>
           <tr>
@@ -54,16 +54,19 @@ export const SubscriptionsTable = ({ onEdit }: SubscriptionsTableProps) => {
           {subscriptions.data.items.map((subscription) => (
             <tr key={subscription.id}>
               <th scope="row">{subscription.name}</th>
-              <td>
+              <td
+                data-label={t("subscriptions.table.sessionsPerWeek")}
+                data-empty={subscription.sessionsPerWeek === null || undefined}
+              >
                 {subscription.sessionsPerWeek === null
                   ? t("common.empty")
                   : formatNumber(subscription.sessionsPerWeek)}
               </td>
-              <td className={styles.number}>
+              <td className={styles.number} data-label={t("subscriptions.table.price")}>
                 {t(`subscriptions.price.${subscription.billing}`, { price: formatMoney(subscription.price) })}
               </td>
               {canEdit ? (
-                <td className={styles.actions}>
+                <td className={styles.actions} data-aside>
                   <Button
                     variant="secondary"
                     onClick={() => onEdit(subscription)}

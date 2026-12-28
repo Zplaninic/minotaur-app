@@ -28,9 +28,12 @@
 }
 
 .figure dd {
+  /* Level with the other amounts when a label takes two lines. */
+  align-self: end;
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--text-2xl);
+  /* An amount such as €3,807.00 has to fit in the narrowest card. */
+  font-size: var(--text-xl);
   font-weight: var(--weight-black);
   line-height: var(--line-height-heading);
 }

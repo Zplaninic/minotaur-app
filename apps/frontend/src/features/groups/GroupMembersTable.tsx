@@ -5,6 +5,7 @@ import { useAbility } from "../../api/auth";
 import { useGroupMembers, useRemoveGroupMember } from "../../api/groups";
 import { Button } from "../../components/Button";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { EmailText } from "../../components/EmailText";
 import { GuardianList } from "../../components/GuardianList";
 import { formatCalendarDate, formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
@@ -50,7 +51,7 @@ export const GroupMembersTable = ({ groupId }: GroupMembersTableProps) => {
   return (
     <div className={styles.wrapper}>
       <div className={styles.scroll}>
-        <table className={styles.table}>
+        <table className={styles.table} data-stacked>
           <caption className={styles.caption}>{t("groupMembers.table.caption")}</caption>
           <thead>
             <tr>
@@ -74,14 +75,20 @@ export const GroupMembersTable = ({ groupId }: GroupMembersTableProps) => {
                     </>
                   ) : null}
                 </th>
-                <td className={styles.nowrap}>{member.birthday ? formatCalendarDate(member.birthday) : t("common.empty")}</td>
-                <td>{member.email ?? t("common.empty")}</td>
-                <td className={styles.nowrap}>{member.phone ?? t("common.empty")}</td>
-                <td>
+                <td className={styles.nowrap} data-label={t("groupMembers.table.birthday")} data-empty={!member.birthday || undefined}>
+                  {member.birthday ? formatCalendarDate(member.birthday) : t("common.empty")}
+                </td>
+                <td data-label={t("groupMembers.table.email")} data-empty={!member.email || undefined}>
+                  {member.email ? <EmailText email={member.email} /> : t("common.empty")}
+                </td>
+                <td className={styles.nowrap} data-label={t("groupMembers.table.phone")} data-empty={!member.phone || undefined}>
+                  {member.phone ?? t("common.empty")}
+                </td>
+                <td data-label={t("groupMembers.table.guardians")} data-empty={member.guardians.length === 0 || undefined}>
                   <GuardianList guardians={member.guardians} />
                 </td>
                 {canChange ? (
-                  <td className={styles.actions}>
+                  <td className={styles.actions} data-aside>
                     <Button
                       variant="secondary"
                       onClick={() => setRemoving(member)}

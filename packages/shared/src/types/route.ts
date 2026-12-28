@@ -175,8 +175,12 @@ export type ListRoutesResponse = z.infer<typeof listRoutesResponse>;
 export const routeParams = z.object({ id });
 export type RouteParams = z.infer<typeof routeParams>;
 
+// Left out: the photo as uploaded. small: a scaled-down copy for lists.
+export const routePhotoSize = z.enum(["small"]);
+export type RoutePhotoSize = z.infer<typeof routePhotoSize>;
+
 // v only makes the photo's address change with its version, for caching.
-export const routePhotoQuery = z.object({ v: z.string().optional() });
+export const routePhotoQuery = z.object({ v: z.string().optional(), size: routePhotoSize.optional() });
 export type RoutePhotoQuery = z.infer<typeof routePhotoQuery>;
 
 // Left out: the whole team, who can set routes. onWall or stripped: only the

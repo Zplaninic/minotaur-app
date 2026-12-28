@@ -1,6 +1,6 @@
 import { toErrorCode } from "@repo/shared/client";
 import { Link, Navigate, Outlet, useLocation } from "@tanstack/react-router";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type FocusEvent } from "react";
 import { useAbility, useLogout, useMe } from "../api/auth";
 import { Button } from "../components/Button";
 import { Logo } from "../components/Logo";
@@ -21,9 +21,10 @@ export const AppLayout = () => {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
+  const main = useRef<HTMLElement>(null);
 
   // Opening the menu moves focus to its first link; Escape closes it and
-  // returns focus to the button.
+  // returns focus to the button. Going back closes it too, as it covers the page.
   useEffect(() => {
     if (!open) {
       return undefined;
@@ -35,8 +36,13 @@ export const AppLayout = () => {
         menuButton.current?.focus();
       }
     };
+    const onPopState = () => setOpen(false);
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("popstate", onPopState);
+    };
   }, [open]);
 
   const links = [
@@ -50,8 +56,14 @@ export const AppLayout = () => {
   // Settings only redirects, so its first section is loaded instead.
   useWarmUp(links.filter((link) => link.show).map((link) => (link.to === "/settings" ? "/settings/team" : link.to)));
 
-  // Picking a link closes the menu.
+  // Picking a link or tapping beside the menu closes it.
   const close = () => setOpen(false);
+  // So does tabbing on into the page, which the menu covers.
+  const closeOnLeave = (event: FocusEvent<HTMLElement>) => {
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+      close();
+    }
+  };
 
   if (me.isPending) {
     return (
@@ -81,8 +93,20 @@ export const AppLayout = () => {
   const fullName = `${me.data.name} ${me.data.surname}`;
   return (
     <>
+      <a
+        href="#content"
+        className={styles.skip}
+        onClick={(event) => {
+          // Moves the focus without adding #content to the address.
+          event.preventDefault();
+          main.current?.focus();
+        }}
+      >
+        {t("nav.skip")}
+      </a>
       <TopProgress />
-      <header className={styles.header}>
+      {open ? <div role="presentation" className={styles.backdrop} data-testid="menu-backdrop" onClick={close} /> : null}
+      <header className={styles.header} onBlur={closeOnLeave}>
         <div className={styles.bar}>
           <Link to="/" className={styles.brand}>
             <Logo variant="app" alt={t("app.name")} compact />
@@ -141,7 +165,7 @@ export const AppLayout = () => {
           </nav>
         </div>
       </header>
-      <main className={styles.main}>
+      <main ref={main} id="content" tabIndex={-1} className={styles.main}>
         <Outlet />
       </main>
     </>

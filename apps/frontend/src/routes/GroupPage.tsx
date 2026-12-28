@@ -19,6 +19,8 @@ import { useMessages, weekdayKey } from "../lib/messages";
 import { useToday } from "../lib/useToday";
 import styles from "./GroupPage.module.css";
 import { LoadingState } from "../components/LoadingState";
+import { NoAccess } from "../components/NoAccess";
+import { PageActions } from "../components/PageActions";
 
 export const GroupPage = () => {
   const { errorMessage, t } = useMessages();
@@ -46,8 +48,12 @@ export const GroupPage = () => {
   };
 
   if (!ability.can("read", "Group")) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
+
+  // In place, disabled, while the members load, so the button beside it does not move.
+  const canExport =
+    ability.can("export", "Member") && (members.isPending || (members.isSuccess && members.data.items.length > 0));
 
   return (
     <div className={styles.page} data-layout="wide">
@@ -69,8 +75,16 @@ export const GroupPage = () => {
       {group.isSuccess ? (
         <>
           <div className={styles.header}>
-            <h1>{groupName(group.data, t)}</h1>
-            <div className={styles.headerActions}>
+            <h1 className={styles.title}>{groupName(group.data, t)}</h1>
+            <PageActions
+              primary={
+                ability.can("read", "Attendance") ? (
+                  <Link to="/groups/$groupId/attendance" params={{ groupId }} search={{}} className={styles.attendance}>
+                    {t("group.attendance")}
+                  </Link>
+                ) : null
+              }
+            >
               {ability.can("update", "Group") ? (
                 <Button variant="secondary" onClick={() => setEditing(true)}>
                   {t("group.edit")}
@@ -81,12 +95,7 @@ export const GroupPage = () => {
                   {t("group.delete")}
                 </Button>
               ) : null}
-              {ability.can("read", "Attendance") ? (
-                <Link to="/groups/$groupId/attendance" params={{ groupId }} search={{}} className={styles.attendance}>
-                  {t("group.attendance")}
-                </Link>
-              ) : null}
-            </div>
+            </PageActions>
           </div>
           <dl className={styles.facts}>
             <div>
@@ -122,13 +131,14 @@ export const GroupPage = () => {
             <div className={styles.header}>
               <h2 id="group-members-title">{t("groupMembers.title")}</h2>
               <div className={styles.headerActions}>
-                {ability.can("export", "Member") && members.isSuccess && members.data.items.length > 0 ? (
+                {canExport ? (
                   <Button
                     variant="secondary"
+                    disabled={!members.isSuccess}
                     onClick={() =>
                       downloadCsv(
                         t("export.fileName.groupMembers", { group: groupId, date: today }),
-                        memberCsvRows(members.data.items, t),
+                        memberCsvRows(members.data?.items ?? [], t),
                       )
                     }
                   >

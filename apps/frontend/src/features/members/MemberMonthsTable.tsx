@@ -19,7 +19,7 @@ export const MemberMonthsTable = ({ months }: MemberMonthsTableProps) => {
 
   return (
     <div className={styles.scroll}>
-      <table className={styles.table}>
+      <table className={styles.table} data-stacked>
         <caption className={styles.caption}>{t("member.months.caption")}</caption>
         <thead>
           <tr>
@@ -34,7 +34,7 @@ export const MemberMonthsTable = ({ months }: MemberMonthsTableProps) => {
           {months.map(({ month, groups, subscription, paid, comment }) => (
             <tr key={month}>
               <th scope="row">{formatMonth(month)}</th>
-              <td>
+              <td data-label={t("member.months.attendance")} data-empty={groups.length === 0 || undefined}>
                 {groups.length === 0 ? t("common.empty") : null}
                 <ul className={styles.groups}>
                   {groups.map(({ group, sessions, attended }) => (
@@ -56,7 +56,7 @@ export const MemberMonthsTable = ({ months }: MemberMonthsTableProps) => {
                   ))}
                 </ul>
               </td>
-              <td>
+              <td data-label={t("member.months.subscription")} data-empty={subscription === null || undefined}>
                 {subscription ? (
                   <>
                     {subscription.name}
@@ -73,7 +73,11 @@ export const MemberMonthsTable = ({ months }: MemberMonthsTableProps) => {
                   t("common.empty")
                 )}
               </td>
-              <td className={styles.nowrap}>
+              <td
+                className={styles.nowrap}
+                data-label={t("member.months.payment")}
+                data-empty={subscription === null || undefined}
+              >
                 {subscription !== null && paid ? (
                   t("member.months.paid")
                 ) : subscription === null || subscription.days === 0 ? (
@@ -83,7 +87,9 @@ export const MemberMonthsTable = ({ months }: MemberMonthsTableProps) => {
                   <span className={styles.unpaid}>{t("member.months.notPaid")}</span>
                 )}
               </td>
-              <td>{comment ?? t("common.empty")}</td>
+              <td data-label={t("member.months.comment")} data-empty={!comment || undefined}>
+                {comment ?? t("common.empty")}
+              </td>
             </tr>
           ))}
         </tbody>

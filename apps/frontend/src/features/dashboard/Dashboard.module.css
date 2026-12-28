@@ -1,3 +1,15 @@
+.dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: var(--space-6);
+}
+
+/* Keeps its place in the grid, but shows only when nothing above it can grow. */
+.waiting {
+  visibility: hidden;
+}
+
 .section {
   display: grid;
   align-content: start;
@@ -21,6 +33,7 @@
 }
 
 .item {
+  position: relative;
   display: grid;
   gap: var(--space-1);
   padding: var(--space-3) var(--space-4);
@@ -30,6 +43,20 @@
 
 .item a {
   font-weight: var(--weight-semibold);
+}
+
+/* The whole card opens its link, not only the text. */
+.item > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+}
+
+.names a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-8);
 }
 
 .detail {

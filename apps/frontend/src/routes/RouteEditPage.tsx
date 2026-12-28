@@ -6,6 +6,7 @@ import { routePhotoUrl, useRoute, useStripRoute, useUnstripRoute } from "../api/
 import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { LoadingState } from "../components/LoadingState";
+import { NoAccess } from "../components/NoAccess";
 import { HoldEditor } from "../features/routes/HoldEditor";
 import { RouteForm } from "../features/routes/RouteForm";
 import { RoutePhotoUpload } from "../features/routes/RoutePhotoUpload";
@@ -35,7 +36,7 @@ export const RouteEditPage = () => {
   };
 
   if (!ability.can("update", "Route")) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
 
   return (

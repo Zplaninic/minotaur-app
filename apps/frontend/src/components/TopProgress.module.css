@@ -1,7 +1,8 @@
 .bar {
   position: fixed;
   inset: 0 0 auto;
-  z-index: 1;
+  /* Above the header, which is where people look for it. */
+  z-index: 12;
   height: var(--space-1);
   overflow: hidden;
   background-color: var(--color-green-light-30);

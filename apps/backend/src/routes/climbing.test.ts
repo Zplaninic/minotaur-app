@@ -14,12 +14,14 @@ import {
   routeResponse,
 } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
+import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { authHeaders, createLoginMember, createOrg, createUser, resetDb } from "../../test/db.js";
 import { fakeJpeg } from "../../test/jpeg.js";
 import { multipartFile } from "../../test/multipart.js";
 import { config } from "../config.js";
 import { buildServer } from "../server.js";
+import { jpegSize } from "../services/jpeg.js";
 
 let app: FastifyInstance;
 let trainer: { authorization: string };
@@ -243,6 +245,36 @@ describe("route photo and holds", () => {
       headers: trainer,
     });
     expectError(response, 400, "VALIDATION_ERROR");
+  });
+
+  it("serves a small copy of the photo, and one of the new photo once it is replaced", async () => {
+    const id = await createRoute();
+    const jpeg = (width: number, height: number) =>
+      sharp({ create: { width, height, channels: 3, background: "#87C38F" } }).jpeg().toBuffer();
+    const small = async () => {
+      const response = await app.inject({ method: "GET", url: `/routes/${id}/photo?size=small`, headers: admin });
+      expect(response.statusCode).toBe(200);
+      return jpegSize(response.rawPayload);
+    };
+    await uploadPhoto(id, await jpeg(1200, 1600));
+    expect(await small()).toEqual({ width: 600, height: 800 });
+    // The second time it comes from the stored copy.
+    expect(await small()).toEqual({ width: 600, height: 800 });
+    await uploadPhoto(id, await jpeg(1600, 1200));
+    expect(await small()).toEqual({ width: 600, height: 450 });
+  });
+
+  it("serves the photo itself when no small copy can be made of it", async () => {
+    const id = await createRoute();
+    const photo = fakeJpeg(1200, 1600);
+    await uploadPhoto(id, photo);
+    const served = await app.inject({ method: "GET", url: `/routes/${id}/photo?size=small`, headers: admin });
+    expect(served.rawPayload.equals(photo)).toBe(true);
+  });
+
+  it("rejects an unknown photo size", async () => {
+    const id = await createRoute();
+    expectError(await app.inject({ method: "GET", url: `/routes/${id}/photo?size=huge`, headers: admin }), 400, "VALIDATION_ERROR");
   });
 
   it("answers NOT_FOUND for a route without a photo", async () => {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAbility } from "../api/auth";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
+import { NoAccess } from "../components/NoAccess";
 import { GroupForm } from "../features/groups/GroupForm";
 import { GroupsTable } from "../features/groups/GroupsTable";
 import { useMessages } from "../lib/messages";
@@ -14,7 +15,7 @@ export const GroupsPage = () => {
   const close = () => setAdding(false);
 
   if (!ability.can("read", "Group")) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
 
   return (

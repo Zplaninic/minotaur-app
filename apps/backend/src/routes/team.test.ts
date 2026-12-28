@@ -5,7 +5,7 @@ import { authHeaders, createLoginMember, createOrg, createUser, resetDb, TEST_PA
 import { buildServer } from "../server.js";
 import { systemActor } from "../services/audit.js";
 import { login } from "../services/auth.js";
-import { addGroupMember, createGroup, listGroupMembers } from "../services/groups.js";
+import { addGroupMember, createGroup, getGroup, listGroupMembers } from "../services/groups.js";
 
 const NEW_PASSWORD = "a brand new password";
 const TODAY = "2026-11-16";
@@ -215,11 +215,11 @@ describe("PATCH /team/:id", () => {
     expect(errorCode(response)).toBe("FORBIDDEN");
   });
 
-  it("answers CONFLICT for a trainer who owns groups", async () => {
-    await createTrainerGroup();
+  it("lets a trainer who becomes an admin keep their groups", async () => {
+    const group = await createTrainerGroup();
     const response = await patch(trainerId, { role: "admin" });
-    expect(response.statusCode).toBe(409);
-    expect(errorCode(response)).toBe("CONFLICT");
+    expect(response.statusCode).toBe(200);
+    expect((await getGroup(app.db, Number(orgId), group.id)).owner.id).toBe(String(trainerId));
   });
 
   it("rejects a role that is not on the team", async () => {

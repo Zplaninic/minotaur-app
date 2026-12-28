@@ -1,6 +1,7 @@
 import type { GuardianResponse } from "@repo/shared";
 import { formatPersonName } from "../lib/format";
 import { useMessages } from "../lib/messages";
+import { EmailText } from "./EmailText";
 import styles from "./GuardianList.module.css";
 
 type GuardianListProps = {
@@ -18,7 +19,11 @@ export const GuardianList = ({ guardians }: GuardianListProps) => {
       {guardians.map((guardian) => (
         <li key={guardian.id}>
           {formatPersonName(guardian)}
-          {guardian.email ? <span className={styles.email}>{guardian.email}</span> : null}
+          {guardian.email ? (
+            <span className={styles.email}>
+              <EmailText email={guardian.email} />
+            </span>
+          ) : null}
         </li>
       ))}
     </ul>

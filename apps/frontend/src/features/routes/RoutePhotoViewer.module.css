@@ -1,0 +1,59 @@
+.viewer {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(var(--space-2), env(safe-area-inset-top)) var(--space-4) var(--space-2);
+}
+
+.close {
+  min-width: var(--space-12);
+  min-height: var(--space-12);
+  border: none;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-beige-10);
+  color: var(--color-green-dark);
+  font-size: var(--text-2xl);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:focus-visible,
+.viewer button:focus-visible {
+  outline-color: var(--color-green-light);
+}
+
+/* Scrolls once the photo is zoomed. Its size is what the photo is fitted to. */
+.frame {
+  container-type: size;
+  display: flex;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.photo {
+  flex: none;
+  width: calc(min(100cqw, 100cqh * var(--photo-ratio)) * var(--zoom));
+  /* Centers a photo smaller than the frame; a larger one still scrolls to its edges. */
+  margin: auto;
+  border-radius: 0;
+  /* One finger scrolls; usePhotoZoom handles pinching. */
+  touch-action: pan-x pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
+  color: var(--color-green-dark);
+}

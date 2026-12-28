@@ -1,12 +1,3 @@
-.wrapper {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.count {
-  font-size: var(--text-sm);
-}
-
 .list {
   margin: 0;
   padding: 0;
@@ -18,35 +9,133 @@
   box-shadow: var(--shadow-raised);
 }
 
-.list li + li {
+.list > li + li {
   border-top: var(--border-width) solid var(--color-green-dark-20);
 }
 
-/* Lighter than a ticked row, so a new member does not look ticked. */
-.list .newMember {
-  background-color: var(--color-green-light-10);
+/* Only new members have a colored row; a tick shows in its mark alone. */
+.list > .newMember {
+  background-color: var(--color-green-dark-40);
 }
 
-.list li:has(:checked) {
-  background-color: var(--color-green-light-20);
+/* On the darker row the empty mark needs a stronger ring. */
+.newMember .member input {
+  border-color: var(--color-green-dark);
 }
 
-.subscription {
+.member {
+  display: flex;
+}
+
+.member > label {
+  flex: 1;
+  min-width: 0;
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
-  padding: 0 var(--space-4) var(--space-3);
+  gap: 0 var(--space-2);
 }
 
-/* The paid box sits beside the select, so it needs no padding of its own. */
-.subscription label {
+.summary,
+.note {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+/* The start of a long comment; all of it is in the details. */
+.note {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: var(--space-1);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* The line keeps taps on the member and on the details apart. */
+.expand {
+  flex: none;
+  width: var(--space-12);
+  padding: 0;
+  border: none;
+  border-left: var(--border-width) solid var(--color-green-dark-20);
+  background: none;
+  color: var(--color-green-dark);
+  font: inherit;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.newMember .expand {
+  border-left-color: var(--color-green-dark-60);
+}
+
+.expand > span {
+  display: inline-block;
+  transform: rotate(90deg);
+  transition: transform var(--duration-fast) ease;
+}
+
+.expand[aria-expanded="true"] > span {
+  transform: rotate(-90deg);
+}
+
+.expand:focus-visible {
+  outline-offset: calc(-1 * var(--space-1));
+}
+
+.details {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+.details[hidden] {
+  display: none;
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.caption {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.payment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.payment label {
+  min-height: var(--space-12);
+  gap: var(--space-2);
   padding: 0;
 }
 
-.summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+/* 16px text: iPhones zoom the page into fields with smaller text. */
+.details select,
+.details input[type="text"] {
+  width: 100%;
+  font-size: var(--text-md);
+}
+
+.markNew button {
+  min-height: var(--space-12);
+  padding-inline: var(--space-4);
+  font-size: var(--text-sm);
 }

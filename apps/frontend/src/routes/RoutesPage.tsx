@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useAbility } from "../api/auth";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
+import { NoAccess } from "../components/NoAccess";
 import { RouteFilters } from "../features/routes/RouteFilters";
 import { RouteForm } from "../features/routes/RouteForm";
 import { RouteList } from "../features/routes/RouteList";
@@ -18,7 +19,7 @@ export const RoutesPage = () => {
   const close = () => setAdding(false);
 
   if (!ability.can("read", "Route")) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
 
   return (

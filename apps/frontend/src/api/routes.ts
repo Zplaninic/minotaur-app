@@ -7,6 +7,7 @@ import type {
   ListRoutesResponse,
   RouteDetailResponse,
   RouteHold,
+  RoutePhotoSize,
   RouteResponse,
   UpdateRouteLogBody,
 } from "@repo/shared";
@@ -53,8 +54,8 @@ export const useRouteSetters = (query?: ListRouteSettersQuery) => useQuery(route
 
 // The photo's full address, for an <img> or SVG <image>. The browser sends the
 // session cookie with it, as with every API call.
-export const routePhotoUrl = (routeId: string, version: string): string =>
-  `${env.VITE_API_URL}${routePhotoPath(routeId, version)}`;
+export const routePhotoUrl = (routeId: string, version: string, size?: RoutePhotoSize): string =>
+  `${env.VITE_API_URL}${routePhotoPath(routeId, version, size)}`;
 
 const useRouteChange = <Input, Output>(change: (input: Input) => Promise<Output>) => {
   const queryClient = useQueryClient();

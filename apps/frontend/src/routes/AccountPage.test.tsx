@@ -2,7 +2,7 @@ import type { MeResponse } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { translate as t } from "../lib/messages";
@@ -79,6 +79,24 @@ describe("AccountPage", () => {
     fireEvent.keyDown(screen.getByRole("link", { name: t("nav.members") }), { key: "Escape" });
     expect(menu).toHaveAttribute("aria-expanded", "false");
     expect(menu).toHaveFocus();
+  });
+
+  it("closes the menu with a tap beside it", async () => {
+    renderAt("/account");
+    const menu = await screen.findByRole("button", { name: t("nav.menu") });
+    fireEvent.click(menu);
+    fireEvent.click(screen.getByTestId("menu-backdrop"));
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("menu-backdrop")).not.toBeInTheDocument();
+  });
+
+  it("closes the menu when the focus moves on into the page", async () => {
+    renderAt("/account");
+    const menu = await screen.findByRole("button", { name: t("nav.menu") });
+    await screen.findByRole("heading", { name: t("passwordForm.title") });
+    fireEvent.click(menu);
+    act(() => field(t("passwordForm.current")).focus());
+    expect(menu).toHaveAttribute("aria-expanded", "false");
   });
 
   it("changes the password and sends only the current and new one", async () => {

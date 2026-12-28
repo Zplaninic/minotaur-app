@@ -1,6 +1,5 @@
 import {
   email as emailSchema,
-  GROUP_OWNER_ROLE,
   newPassword,
   personName,
   type ChangePasswordBody,
@@ -217,10 +216,10 @@ export const changeOwnPassword = async (
   });
 };
 
-// A group's owner must stay a trainer.
+// A group's owner must stay on the team.
 const refuseIfOwnsGroups = async (tx: Prisma.TransactionClient, userId: number): Promise<void> => {
   if ((await tx.group.count({ where: { ownerId: userId, deletedAt: null } })) > 0) {
-    throw new AppError("CONFLICT", 409, "The user owns groups; give them to another trainer first");
+    throw new AppError("CONFLICT", 409, "The user owns groups; give them to someone else first");
   }
 };
 
@@ -234,7 +233,7 @@ const changeUserRole = async (
   today: string,
 ): Promise<void> => {
   const user = await findActiveUser(tx, actor, userId);
-  if (role !== GROUP_OWNER_ROLE) {
+  if (!isStaffRole(role)) {
     await refuseIfOwnsGroups(tx, userId);
   }
   await tx.user.update({ where: { id: userId }, data: { role } });

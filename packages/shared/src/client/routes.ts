@@ -18,6 +18,7 @@ import {
   type RouteDetailResponse,
   type RouteHold,
   type RouteLogResponse,
+  type RoutePhotoSize,
   type RouteResponse,
   type UpdateRouteBody,
   type UpdateRouteLogBody,
@@ -108,8 +109,8 @@ export const uploadRoutePhoto = (api: ApiClient, routeId: string, photo: Blob): 
 
 // The photo's address below the API base URL. It changes with each new photo,
 // so the browser may cache it for good.
-export const routePhotoPath = (routeId: string, version: string): string =>
-  `${routePath(routeId)}/photo?v=${encodeURIComponent(version)}`;
+export const routePhotoPath = (routeId: string, version: string, size?: RoutePhotoSize): string =>
+  `${routePath(routeId)}/photo?v=${encodeURIComponent(version)}${size ? `&size=${size}` : ""}`;
 
 export const createRouteLog = (api: ApiClient, routeId: string, body: CreateRouteLogBody): Promise<RouteLogResponse> =>
   api.fetch(`${routePath(routeId)}/logs`, routeLogResponse, sendJson("POST", body));

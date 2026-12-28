@@ -89,6 +89,53 @@ describe("moving between pages", () => {
     expect(screen.queryByText(t("route.loading"))).not.toBeInTheDocument();
   });
 
+  it("shows a loader in place of a page that is slow to arrive", async () => {
+    const router = renderApp("/routes");
+    await screen.findByRole("heading", { level: 1, name: t("nav.routes") });
+    const account = router.routesById["/app/account"];
+    const { loader } = account.options;
+    let arrive: () => void = () => undefined;
+    account.options.loader = () => new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    try {
+      void router.navigate({ to: "/account" });
+      expect(await screen.findByText(t("nav.opening"))).toBeInTheDocument();
+      arrive();
+      expect(await screen.findByRole("heading", { level: 1, name: t("account.title") })).toBeInTheDocument();
+    } finally {
+      // The routes are shared by every test in this file.
+      account.options.loader = loader;
+    }
+  });
+
+  it("shows the wall gray from the start, so it does not change color once the holds arrive", async () => {
+    const fallback = fetchMock.getMockImplementation();
+    const listed = { ...route, photo: { version: "a.jpg", width: 1200, height: 1600 }, holdCount: 4 };
+    fetchMock.mockImplementation(async (path, schema, init) =>
+      path === "/routes" ? { items: [listed] } : fallback?.(path, schema, init),
+    );
+    renderApp("/routes");
+    fireEvent.click(await screen.findByRole("link", { name: "Prvi korak" }));
+    const photo = await screen.findByTitle(t("route.photoLabel", { title: "Prvi korak" }));
+    expect(photo.closest("svg")?.querySelector("image")).toHaveAttribute("filter");
+  });
+
+  it("names each page in the browser tab and moves the focus to its title", async () => {
+    renderApp("/routes");
+    const link = await screen.findByRole("link", { name: "Prvi korak" });
+    await waitFor(() => expect(document.title).toBe(`${t("nav.routes")} - ${t("app.name")}`));
+    fireEvent.click(link);
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Prvi korak" })).toHaveFocus());
+    expect(document.title).toBe(`${t("pageTitle.route")} - ${t("app.name")}`);
+  });
+
+  it("skips the menu with its first link", async () => {
+    renderApp("/routes");
+    fireEvent.click(await screen.findByRole("link", { name: t("nav.skip") }));
+    expect(screen.getByRole("main")).toHaveFocus();
+  });
+
   it("loads a route when its link is pointed at", async () => {
     renderApp("/routes");
     fireEvent.mouseOver(await screen.findByRole("link", { name: "Prvi korak" }));

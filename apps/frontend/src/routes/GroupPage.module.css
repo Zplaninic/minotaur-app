@@ -4,9 +4,22 @@
 }
 
 .back {
+  display: inline-flex;
+  align-items: center;
   justify-self: start;
+  /* A full touch target that takes up only the text's height. */
+  min-height: var(--space-12);
+  margin-block: calc(-1 * var(--space-3));
   font-weight: var(--weight-semibold);
   text-underline-offset: var(--space-1);
+}
+
+/* Phone: the name holds the days and times too, so it is smaller than other titles. */
+@media (width < 48rem) {
+  .title {
+    font-size: var(--text-xl);
+    text-wrap: pretty;
+  }
 }
 
 .facts {

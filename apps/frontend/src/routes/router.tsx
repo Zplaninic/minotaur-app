@@ -3,7 +3,6 @@ import {
   createRoute,
   createRouter,
   lazyRouteComponent,
-  Outlet,
   redirect,
   type RouterHistory,
 } from "@tanstack/react-router";
@@ -28,6 +27,9 @@ import {
 } from "../api/prefetch";
 import { AppLayout } from "./AppLayout";
 import { NotFoundPage } from "./NotFoundPage";
+import { PagePending } from "./PagePending";
+import { RootPage } from "./RootPage";
+import type { MessageKey } from "../lib/messages";
 import { routeListQuery, routeListSearch, ROUTE_SETTERS_QUERY } from "../features/routes/routeListSearch";
 
 type RouterContext = {
@@ -38,13 +40,14 @@ type RouterContext = {
 const today = () => toIsoDate(new Date());
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
-  component: Outlet,
+  component: RootPage,
   notFoundComponent: NotFoundPage,
 });
 
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
+  staticData: { title: "login.title" },
   validateSearch: z.object({ redirect: z.string().optional() }),
   component: lazyRouteComponent(() => import("./LoginPage"), "LoginPage"),
 });
@@ -53,6 +56,7 @@ const loginRoute = createRoute({
 const signupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/signup",
+  staticData: { title: "signup.title" },
   validateSearch: z.object({ code: z.string().optional().catch(undefined) }),
   component: lazyRouteComponent(() => import("./SignupPage"), "SignupPage"),
 });
@@ -73,6 +77,7 @@ const appRoute = createRoute({
 const homeRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/",
+  staticData: { title: "app.name" },
   loader: ({ context }) => {
     if (context.queryClient) {
       prefetchHome(context.queryClient);
@@ -84,6 +89,7 @@ const homeRoute = createRoute({
 const membersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/members",
+  staticData: { title: "nav.members" },
   loader: ({ context }) => {
     if (context.queryClient) {
       prefetchMembers(context.queryClient);
@@ -95,6 +101,7 @@ const membersRoute = createRoute({
 const memberRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/members/$memberId",
+  staticData: { title: "pageTitle.member" },
   loader: ({ context, params }) => {
     if (context.queryClient) {
       prefetchMember(context.queryClient, params.memberId);
@@ -106,6 +113,7 @@ const memberRoute = createRoute({
 const groupsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/groups",
+  staticData: { title: "nav.groups" },
   loader: ({ context }) => {
     if (context.queryClient) {
       prefetchGroups(context.queryClient);
@@ -117,6 +125,7 @@ const groupsRoute = createRoute({
 const groupRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/groups/$groupId",
+  staticData: { title: "pageTitle.group" },
   loader: ({ context, params }) => {
     if (context.queryClient) {
       prefetchGroup(context.queryClient, params.groupId);
@@ -129,6 +138,7 @@ const groupRoute = createRoute({
 const climbingRoutesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/routes",
+  staticData: { title: "nav.routes" },
   validateSearch: routeListSearch,
   loaderDeps: ({ search }) => search,
   loader: ({ context, deps }) => {
@@ -151,6 +161,7 @@ const climbingRouteSetupRoute = createRoute({
 const climbingRouteRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/routes/$routeId",
+  staticData: { title: "pageTitle.route" },
   loader: ({ context, params }) => {
     if (context.queryClient) {
       prefetchRoute(context.queryClient, params.routeId);
@@ -162,6 +173,7 @@ const climbingRouteRoute = createRoute({
 const climbingRouteEditRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/routes/$routeId/edit",
+  staticData: { title: "route.edit" },
   loader: ({ context, params }) => {
     if (context.queryClient) {
       prefetchRouteEdit(context.queryClient, params.routeId);
@@ -173,6 +185,7 @@ const climbingRouteEditRoute = createRoute({
 const subscriptionsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/subscriptions",
+  staticData: { title: "nav.subscriptions" },
   loader: ({ context }) => {
     if (context.queryClient) {
       prefetchSubscriptions(context.queryClient, today().slice(0, 7));
@@ -184,6 +197,7 @@ const subscriptionsRoute = createRoute({
 const enrollmentsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/enrollments",
+  staticData: { title: "enrollments.title" },
   loader: ({ context }) => {
     if (context.queryClient) {
       prefetchEnrollments(context.queryClient);
@@ -196,6 +210,7 @@ const enrollmentsRoute = createRoute({
 const attendanceRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/groups/$groupId/attendance",
+  staticData: { title: "attendance.title" },
   validateSearch: z.object({ month: month.optional().catch(undefined) }),
   loaderDeps: ({ search }) => ({ month: search.month }),
   loader: ({ context, params, deps }) => {
@@ -210,6 +225,7 @@ const attendanceRoute = createRoute({
 const accountRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/account",
+  staticData: { title: "account.title" },
   component: lazyRouteComponent(() => import("./AccountPage"), "AccountPage"),
 });
 
@@ -217,6 +233,7 @@ const accountRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/settings",
+  staticData: { title: "settings.title" },
   component: lazyRouteComponent(() => import("./SettingsPage"), "SettingsPage"),
 });
 
@@ -231,6 +248,7 @@ const settingsIndexRoute = createRoute({
 const settingsTeamRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "team",
+  staticData: { title: "settings.team" },
   loader: ({ context }) => {
     if (context.queryClient) {
       prefetchTeam(context.queryClient);
@@ -242,24 +260,28 @@ const settingsTeamRoute = createRoute({
 const settingsClimbersRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "climbers",
+  staticData: { title: "settings.climbers" },
   component: lazyRouteComponent(() => import("./SettingsClimbersPage"), "SettingsClimbersPage"),
 });
 
 const settingsActivityRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "activity",
+  staticData: { title: "settings.activity" },
   component: lazyRouteComponent(() => import("./ActivityPage"), "ActivityPage"),
 });
 
 const settingsSignupRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "signup",
+  staticData: { title: "settings.signup" },
   component: lazyRouteComponent(() => import("./SettingsSignupPage"), "SettingsSignupPage"),
 });
 
 const settingsGradeColorsRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "grade-colors",
+  staticData: { title: "settings.gradeColors" },
   component: lazyRouteComponent(() => import("./SettingsGradeColorsPage"), "SettingsGradeColorsPage"),
 });
 
@@ -292,6 +314,10 @@ export const createAppRouter = ({ history, queryClient }: AppRouterOptions = {})
     context: { queryClient },
     // Pointing at a link, or touching it, already loads its page.
     defaultPreload: "intent",
+    // A page whose code takes longer than this shows a loader instead of the old page.
+    defaultPendingComponent: PagePending,
+    defaultPendingMs: 500,
+    defaultPendingMinMs: 300,
     // The query cache decides what is still fresh, so loaders always run.
     defaultPreloadStaleTime: 0,
     // A new page starts at the top; going back returns to where the list was.
@@ -304,5 +330,9 @@ export const createAppRouter = ({ history, queryClient }: AppRouterOptions = {})
 declare module "@tanstack/react-router" {
   interface Register {
     router: ReturnType<typeof createAppRouter>;
+  }
+  interface StaticDataRouteOption {
+    // The page's name in the browser tab and history. Never a person's name.
+    title?: MessageKey;
   }
 }

@@ -64,18 +64,34 @@ main h1:not(:has(img))::after {
   outline-offset: var(--space-1);
 }
 
-/* Phone: a table's first column, usually the name, stays in view while the
+/* Focused by the app, not reached with Tab: nothing to press there. */
+[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+/* Phone: a table's first column, if it is not stacked (see stackedTables.css), stays in view while the
    rest of the row scrolls sideways in its box. */
 @media (width < 48rem) {
-  main table tr > :first-child {
+  main table:not([data-stacked]) tr > :first-child {
     position: sticky;
     left: 0;
     z-index: 1;
+    /* Long names wrap, so they never cover the columns beside them. */
+    min-width: calc(var(--space-8) * 5);
+    white-space: normal;
+    overflow-wrap: anywhere;
     box-shadow: inset calc(-1 * var(--border-width)) 0 var(--color-green-dark-20);
   }
 
-  main table tbody tr > :first-child {
+  main table:not([data-stacked]) tbody tr > :first-child {
     background-color: var(--color-beige-10);
+  }
+
+  /* The whole name cell, or the whole row of a stacked table, opens its link. */
+  main table tbody tr > :first-child > a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
   }
 }
 
@@ -104,7 +120,20 @@ select {
 /* One page fades into the next. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: var(--duration-fast);
+  animation-duration: var(--duration-page);
+}
+
+/* A route's photo grows from the list to its place on the route's page. */
+::view-transition-group(route-photo) {
+  animation-duration: var(--duration-page);
+}
+
+::view-transition-old(route-photo),
+::view-transition-new(route-photo) {
+  height: 100%;
+  overflow: clip;
+  object-fit: cover;
+  animation-duration: var(--duration-page);
 }
 
 /* The header is the same on both pages, so it does not fade. */

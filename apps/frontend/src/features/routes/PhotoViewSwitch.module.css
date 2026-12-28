@@ -18,9 +18,8 @@
   white-space: nowrap;
 }
 
-/* With the group's padding the pill reaches the --space-12 touch height. */
 .option {
-  min-height: calc(var(--space-12) - 2 * var(--space-1));
+  min-height: var(--space-12);
   padding: 0 var(--space-4);
   border: none;
   border-radius: var(--radius-pill);

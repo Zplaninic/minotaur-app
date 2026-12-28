@@ -6,7 +6,7 @@ import {
   memberResponse,
 } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClubMember, createLoginMember, createOrg, loggedInAs, resetDb } from "../../test/db.js";
 import { buildServer } from "../server.js";
 import {
@@ -287,10 +287,15 @@ describe("PUT /members/:id/new", () => {
 });
 
 describe("GET /members?unpaid=true", () => {
-  // September 2026 is the first month, so it is always in the past.
-  const september = new Date("2026-09-01T00:00:00.000Z");
+  // December 2026 is the first month that counts, so the test runs in January.
+  const december = new Date("2026-12-01T00:00:00.000Z");
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it("lists only members with an unpaid past month", async () => {
+    vi.useFakeTimers({ now: new Date("2027-01-15T12:00:00.000Z"), toFake: ["Date"] });
     const created = async (name: string) => memberResponse.parse((await post({ ...body(), name })).json()).id;
     const ana = await created("Ana");
     const ivo = await created("Ivo");
@@ -302,7 +307,7 @@ describe("GET /members?unpaid=true", () => {
     );
     const month = (memberId: string, paid: boolean) => ({
       memberId: Number(memberId),
-      month: september,
+      month: december,
       subscriptionId: Number(subscription.id),
       subscriptionPrice: 5000,
       subscriptionSessionsPerWeek: 2,

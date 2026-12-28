@@ -12,10 +12,11 @@ import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { diff, hasChanges, recordEvent, type Actor } from "./audit.js";
-import { monthOf, monthStart, toDbDate, toIsoDate } from "./dates.js";
+import { toDbDate, toIsoDate } from "./dates.js";
 import { leaveGroups } from "./groups.js";
 import { guardianSelect, toGuardianResponse } from "./guardians.js";
 import { requireDbId, toApiId } from "./ids.js";
+import { listOverduePayments } from "./subscriptions.js";
 import { syncUserFromMember } from "./users.js";
 
 const memberSelect = {
@@ -93,8 +94,12 @@ const searchWhere = async (db: Db, orgId: number, search: string | undefined): P
   return { id: { in: matches.map((member) => member.id) } };
 };
 
-// With unpaid, only members who had a subscription in a month before the
-// current one and did not pay for it. today is YYYY-MM-DD at the gym.
+// With unpaid, only members who owe money for a past month, the same ones that
+// listOverduePayments lists. today is YYYY-MM-DD at the gym.
+const unpaidWhere = async (db: Db, orgId: number, today: string): Promise<Prisma.MemberWhereInput> => {
+  const { items } = await listOverduePayments(db, orgId, today);
+  return { id: { in: items.map((item) => requireDbId(item.id, "Member not found")) } };
+};
 
 export const listMembers = async (
   db: Db,
@@ -105,14 +110,10 @@ export const listMembers = async (
   const where: Prisma.MemberWhereInput = {
     orgId,
     deletedAt: null,
-    ...(await searchWhere(db, orgId, query.search)),
-    ...(query.unpaid
-      ? {
-          months: {
-            some: { month: { lt: monthStart(monthOf(today)) }, subscriptionId: { not: null }, paid: false },
-          },
-        }
-      : {}),
+    AND: [
+      await searchWhere(db, orgId, query.search),
+      ...(query.unpaid ? [await unpaidWhere(db, orgId, today)] : []),
+    ],
   };
   const [total, members] = await db.$transaction([
     db.member.count({ where }),

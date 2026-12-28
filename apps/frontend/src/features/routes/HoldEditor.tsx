@@ -14,15 +14,15 @@ import {
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useSaveRouteHolds } from "../../api/routes";
 import { Button } from "../../components/Button";
-import { formatPercent } from "../../lib/format";
 import { holdRoleKey, useMessages } from "../../lib/messages";
 import { useAutosave } from "../../lib/useAutosave";
 import { useNarrowScreen } from "../../lib/useNarrowScreen";
 import styles from "./HoldEditor.module.css";
 import { holdAt, isOnHandle } from "./holdTouch";
+import { PhotoZoomControls } from "./PhotoZoomControls";
 import { RoutePhoto } from "./RoutePhoto";
 import { RouteSetupProblems } from "./RouteSetupProblems";
-import { MAX_ZOOM, MIN_ZOOM, usePhotoZoom } from "./usePhotoZoom";
+import { MIN_ZOOM, usePhotoZoom } from "./usePhotoZoom";
 
 type HoldEditorProps = {
   routeId: string;
@@ -63,7 +63,6 @@ const MAX_UNDO = 50;
 // How far a pointer may wander during a click before it counts as a drag.
 const CLICK_SLOP_PX = 4;
 const TOUCH_SLOP_PX = 10;
-const ZOOM_STEP = 1.6;
 // Resize handle size, as a share of the photo's long side.
 const HANDLE_RADIUS = 0.009;
 const HANDLE_GRAB_RADIUS = 0.02;
@@ -394,29 +393,6 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
       {t("holdEditor.done")}
     </Button>
   );
-  const zoomControls = (
-    <fieldset className={styles.zoom} aria-label={t("holdEditor.zoom")}>
-      <Button
-        variant="secondary"
-        className={styles.zoomButton}
-        disabled={zoom <= MIN_ZOOM}
-        aria-label={t("holdEditor.zoomOut")}
-        onClick={() => zoomPhoto(1 / ZOOM_STEP)}
-      >
-        −
-      </Button>
-      <output>{formatPercent(zoom)}</output>
-      <Button
-        variant="secondary"
-        className={styles.zoomButton}
-        disabled={zoom >= MAX_ZOOM}
-        aria-label={t("holdEditor.zoomIn")}
-        onClick={() => zoomPhoto(ZOOM_STEP)}
-      >
-        +
-      </Button>
-    </fieldset>
-  );
   const saveError =
     status === "error" ? (
       <div role="alert" className={styles.error}>
@@ -449,7 +425,9 @@ export const HoldEditor = ({ routeId, src, size, holds: savedHolds, label, onDon
   return (
     <div className={styles.editor}>
       <p className={styles.hint}>{t(narrow ? "holdEditor.touchHint" : "holdEditor.hint")}</p>
-      <div className={styles.photoActions}>{zoomControls}</div>
+      <div className={styles.photoActions}>
+        <PhotoZoomControls zoom={zoom} onZoom={zoomPhoto} />
+      </div>
 
       <div ref={frameRef} className={styles.frame} data-zoomed={zoom > MIN_ZOOM}>
         <RoutePhoto

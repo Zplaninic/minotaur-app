@@ -2,6 +2,7 @@ import type { ClimberResponse } from "@repo/shared";
 import { toErrorCode } from "@repo/shared/client";
 import { useClimbers } from "../../api/climbers";
 import { Button } from "../../components/Button";
+import { EmailText } from "../../components/EmailText";
 import { TableSkeleton } from "../../components/TableSkeleton";
 import { formatDateTime, formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
@@ -37,7 +38,7 @@ export const ClimbersTable = ({ onManage }: ClimbersTableProps) => {
 
   return (
     <div className={styles.scroll}>
-      <table className={styles.table}>
+      <table className={styles.table} data-stacked>
         <caption className={styles.caption}>{t("climbers.table.caption")}</caption>
         <thead>
           <tr>
@@ -52,8 +53,8 @@ export const ClimbersTable = ({ onManage }: ClimbersTableProps) => {
           {climbers.data.items.map((climber) => (
             <tr key={climber.id}>
               <th scope="row">{formatPersonName(climber)}</th>
-              <td>{climber.email}</td>
-              <td>
+              <td data-label={t("climbers.table.email")}><EmailText email={climber.email} /></td>
+              <td data-label={t("climbers.table.member")}>
                 {climber.member ? (
                   formatPersonName(climber.member)
                 ) : climber.suggestedMembers.length > 0 ? (
@@ -62,8 +63,8 @@ export const ClimbersTable = ({ onManage }: ClimbersTableProps) => {
                   t("climbers.notLinked")
                 )}
               </td>
-              <td>{formatDateTime(climber.createdAt)}</td>
-              <td className={styles.actions}>
+              <td data-label={t("climbers.table.signedUp")}>{formatDateTime(climber.createdAt)}</td>
+              <td className={styles.actions} data-aside>
                 <Button
                   variant="secondary"
                   onClick={() => onManage(climber)}

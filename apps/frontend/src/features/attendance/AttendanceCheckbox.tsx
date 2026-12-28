@@ -10,7 +10,7 @@ type AttendanceCheckboxProps = {
   memberId: string;
   checked: boolean;
   disabled: boolean;
-  // Read by screen readers. Set children to show text next to the box instead.
+  // Read by screen readers. Children are shown next to the box.
   label: string;
   children?: ReactNode;
   layout: "cell" | "row";
@@ -27,16 +27,16 @@ export const AttendanceCheckbox = ({
   children,
   layout,
 }: AttendanceCheckboxProps) => {
-  const setAttendance = useSetAttendance(groupId, month);
+  const setAttendance = useSetAttendance(groupId, month, sessionId, memberId);
   return (
     <label className={styles[layout]}>
       <input
         type="checkbox"
-        className={styles.box}
+        className={layout === "row" ? styles.mark : styles.box}
         checked={checked}
-        disabled={disabled || setAttendance.isPending}
-        aria-label={children ? undefined : label}
-        onChange={(event) => setAttendance.mutate({ sessionId, memberId, attended: event.target.checked })}
+        disabled={disabled}
+        aria-label={label}
+        onChange={(event) => setAttendance.mutate(event.target.checked)}
       />
       {children}
     </label>

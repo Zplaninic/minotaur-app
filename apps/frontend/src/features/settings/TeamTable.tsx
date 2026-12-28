@@ -3,6 +3,7 @@ import { toErrorCode } from "@repo/shared/client";
 import { useMe } from "../../api/auth";
 import { useTeam } from "../../api/team";
 import { Button } from "../../components/Button";
+import { EmailText } from "../../components/EmailText";
 import { TableSkeleton } from "../../components/TableSkeleton";
 import { formatPersonName } from "../../lib/format";
 import { teamRoleKey, useMessages } from "../../lib/messages";
@@ -39,7 +40,7 @@ export const TeamTable = ({ onManage }: TeamTableProps) => {
 
   return (
     <div className={styles.scroll}>
-      <table className={styles.table}>
+      <table className={styles.table} data-stacked>
         <caption className={styles.caption}>{t("team.table.caption")}</caption>
         <thead>
           <tr>
@@ -56,9 +57,9 @@ export const TeamTable = ({ onManage }: TeamTableProps) => {
                 {formatPersonName(member)}
                 {member.id === me.data?.userId ? <span className={styles.you}>{t("team.you")}</span> : null}
               </th>
-              <td>{member.email}</td>
-              <td>{t(teamRoleKey(member.role))}</td>
-              <td className={styles.actions}>
+              <td data-label={t("team.table.email")}><EmailText email={member.email} /></td>
+              <td data-label={t("team.table.role")}>{t(teamRoleKey(member.role))}</td>
+              <td className={styles.actions} data-aside>
                 <Button
                   variant="secondary"
                   onClick={() => onManage(member)}

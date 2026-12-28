@@ -57,23 +57,24 @@ export const useDeleteTrainingSession = (groupId: string) => {
   });
 };
 
-type AttendanceChange = { sessionId: string; memberId: string; attended: boolean };
-
-// The checkbox flips at once; the server answer follows. Several boxes can be
-// in flight, so the month is refetched only after the last one settles.
-export const useSetAttendance = (groupId: string, month: Month) => {
+// One member's tick in one session. The checkbox flips at once; the server
+// answer follows. Several boxes can be in flight, so the month is refetched
+// only after the last one settles.
+export const useSetAttendance = (groupId: string, month: Month, sessionId: string, memberId: string) => {
   const queryClient = useQueryClient();
   const queryKey = attendanceKeys.month(groupId, month);
   return useMutation({
     mutationKey: attendanceMutationKey(groupId, month),
-    mutationFn: ({ sessionId, memberId, attended }: AttendanceChange) =>
+    // A quick second tap on the same box is sent after the first, so the last tap wins.
+    scope: { id: `attendance-${sessionId}-${memberId}` },
+    mutationFn: (attended: boolean) =>
       attended
         ? markAttendance(api, groupId, sessionId, memberId)
         : unmarkAttendance(api, groupId, sessionId, memberId),
-    onMutate: async (change) => {
+    onMutate: async (attended) => {
       await queryClient.cancelQueries({ queryKey });
       queryClient.setQueryData<GroupAttendanceResponse>(queryKey, (data) =>
-        data ? applyAttendanceChange(data, change) : data,
+        data ? applyAttendanceChange(data, { sessionId, memberId, attended }) : data,
       );
     },
     onSettled: async () => {

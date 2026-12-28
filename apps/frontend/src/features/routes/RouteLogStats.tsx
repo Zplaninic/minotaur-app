@@ -5,12 +5,11 @@ import styles from "./RouteLogStats.module.css";
 
 const SENDS = ["flash", "redpoint"] as const;
 
-// Everyone's sends of the route: one bar split into flashes and redpoints,
-// its legend, then the total. Attempts are private, so they are not counted.
+// Everyone's sends of the route: one bar split into flashes and redpoints
+// and its legend. Attempts are private, so they are not counted.
 export const RouteLogStats = ({ counts }: { counts: RouteLogCounts }) => {
   const { t } = useMessages();
   const total = counts.flash + counts.redpoint;
-  const totals = [{ label: t("route.stats.climbed"), value: total }];
 
   return (
     <div className={styles.stats}>
@@ -31,14 +30,6 @@ export const RouteLogStats = ({ counts }: { counts: RouteLogCounts }) => {
           </li>
         ))}
       </ul>
-      <dl className={styles.totals}>
-        {totals.map((item) => (
-          <div key={item.label} className={styles.total}>
-            <dt>{item.label}</dt>
-            <dd>{formatNumber(item.value)}</dd>
-          </div>
-        ))}
-      </dl>
     </div>
   );
 };

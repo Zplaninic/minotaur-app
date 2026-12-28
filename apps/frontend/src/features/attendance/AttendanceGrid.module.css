@@ -141,9 +141,9 @@
 }
 
 .table tbody .newMember > * {
-  background-color: var(--color-green-light-20);
+  background-color: var(--color-green-dark-40);
 }
 
 .table tbody .newMember:hover > * {
-  background-color: var(--color-green-light-30);
+  background-color: var(--color-green-dark-30);
 }

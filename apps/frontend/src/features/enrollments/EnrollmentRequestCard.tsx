@@ -5,6 +5,7 @@ import { useDeleteEnrollmentRequest } from "../../api/enrollmentRequests";
 import { Button } from "../../components/Button";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
+import { EmailText } from "../../components/EmailText";
 import { formatDateTime } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { DraftEmail } from "./DraftEmail";
@@ -54,7 +55,7 @@ export const EnrollmentRequestCard = ({ request, groups, waitingByGroup }: Enrol
         </div>
         <div>
           <dt>{t("enrollmentForm.parentEmail")}</dt>
-          <dd>{request.parentEmail ?? t("common.empty")}</dd>
+          <dd>{request.parentEmail ? <EmailText email={request.parentEmail} /> : t("common.empty")}</dd>
         </div>
       </dl>
 

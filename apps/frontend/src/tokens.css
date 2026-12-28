@@ -80,10 +80,17 @@
     0 0.5rem 1.5rem color-mix(in srgb, var(--color-green-dark) 6%, transparent);
   --shadow-overlay: 0 1rem 3rem color-mix(in srgb, var(--color-green-dark) 24%, transparent);
   --duration-fast: 150ms;
+  /* One page turning into the next. */
+  --duration-page: 250ms;
   --duration-spin: 800ms;
   --duration-shimmer: 1400ms;
   /* Loaders wait this long before showing, so quick requests do not flash. */
   --delay-loader: 200ms;
+  /* The kinds of send: deep mixes of the brand colors. Text on them is beige-10. */
+  --color-flash: #306E52;
+  --color-flash-hover: #266348;
+  --color-redpoint: #8D3516;
+  --color-redpoint-hover: #7A2C10;
   --color-backdrop: color-mix(in srgb, var(--color-green-dark) 50%, transparent);
 
   --width-dialog: 40rem;

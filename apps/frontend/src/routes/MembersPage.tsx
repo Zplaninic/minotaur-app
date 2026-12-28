@@ -5,6 +5,8 @@ import { useAbility } from "../api/auth";
 import { useExportMembers } from "../api/members";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
+import { NoAccess } from "../components/NoAccess";
+import { PageActions } from "../components/PageActions";
 import { TextField } from "../components/TextField";
 import { groupName } from "../features/groups/groupName";
 import { ImportMembers } from "../features/members/ImportMembers";
@@ -32,7 +34,7 @@ export const MembersPage = () => {
   const closeEdit = () => setEditing(undefined);
 
   if (!ability.can("read", "Member")) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
 
   // The members the table lists: the same search and filter, every page.
@@ -54,7 +56,11 @@ export const MembersPage = () => {
     <div className={styles.page}>
       <div className={styles.header}>
         <h1>{t("members.title")}</h1>
-        <div className={styles.headerActions}>
+        <PageActions
+          primary={
+            ability.can("create", "Member") ? <Button onClick={() => setAdding(true)}>{t("members.add")}</Button> : null
+          }
+        >
           {ability.can("export", "Member") ? (
             <Button variant="secondary" onClick={exportCsv} pending={exportMembers.isPending}>
               {t(exportMembers.isPending ? "export.exporting" : "export.csv")}
@@ -66,8 +72,7 @@ export const MembersPage = () => {
               {t("membersImport.open")}
             </Button>
           ) : null}
-          {ability.can("create", "Member") ? <Button onClick={() => setAdding(true)}>{t("members.add")}</Button> : null}
-        </div>
+        </PageActions>
       </div>
       {exportMembers.isError ? <p role="alert">{errorMessage(toErrorCode(exportMembers.error))}</p> : null}
       <div className={styles.filters}>

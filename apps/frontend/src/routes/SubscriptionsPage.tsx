@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useAbility } from "../api/auth";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
+import { NoAccess } from "../components/NoAccess";
 import { OverduePayments } from "../features/subscriptions/OverduePayments";
 import { PaymentSummary } from "../features/subscriptions/PaymentSummary";
 import { SubscriptionForm } from "../features/subscriptions/SubscriptionForm";
@@ -19,7 +20,7 @@ export const SubscriptionsPage = () => {
   const closeEdit = () => setEditing(undefined);
 
   if (!ability.can("read", "Subscription")) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
 
   return (

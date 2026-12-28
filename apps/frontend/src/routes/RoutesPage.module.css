@@ -19,6 +19,9 @@
 }
 
 .setup {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-12);
   font-weight: var(--weight-semibold);
   text-underline-offset: var(--space-1);
 }

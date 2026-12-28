@@ -1,3 +1,8 @@
+/* About as tall as the form, so what is below stays where it is. */
+.loading {
+  min-height: calc(var(--space-16) * 6);
+}
+
 .form {
   display: grid;
   gap: var(--space-6);
@@ -53,6 +58,16 @@
   color: var(--color-beige-10);
 }
 
+.status:has(input[value="flash"]:checked) {
+  border-color: var(--color-flash);
+  background-color: var(--color-flash);
+}
+
+.status:has(input[value="redpoint"]:checked) {
+  border-color: var(--color-redpoint);
+  background-color: var(--color-redpoint);
+}
+
 .status:has(input:disabled) {
   cursor: not-allowed;
   opacity: 0.5;
@@ -63,6 +78,20 @@
 .noRating:has(input:focus-visible) {
   outline: var(--space-1) solid var(--color-green-dark);
   outline-offset: var(--space-1);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.attempts {
+  justify-self: start;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-green-dark-10);
+  font-weight: var(--weight-semibold);
 }
 
 .hint {
@@ -92,7 +121,7 @@
   width: var(--space-12);
   height: var(--space-12);
   border-radius: var(--radius-sm);
-  color: var(--color-green-dark-20);
+  color: var(--color-green-dark-60);
   font-size: var(--text-2xl);
   line-height: 1;
   cursor: pointer;
@@ -108,12 +137,12 @@
 /* While pointing, preview the stars up to the pointer instead. */
 @media (hover: hover) {
   .stars:has(.star:hover) .star {
-    color: var(--color-green-dark-20);
+    color: var(--color-green-dark-60);
   }
 
   .stars:has(.star:hover) .star:hover,
   .stars:has(.star:hover) .star:has(~ .star:hover) {
-    color: var(--color-green-dark-70);
+    color: var(--color-green-dark-90);
   }
 }
 

@@ -185,11 +185,11 @@ export const routeRoutes: FastifyPluginAsync = async (app) => {
       schema: {
         params: routeParams,
         querystring: routePhotoQuery,
-        response: { 200: z.instanceof(Buffer), ...guardedErrorResponses(404) },
+        response: { 200: z.instanceof(Buffer), ...guardedErrorResponses(400, 404) },
       },
     },
     async (request, reply) => {
-      const photo = await readRoutePhoto(app.db, orgIdOf(request), config.UPLOAD_DIR, request.params.id);
+      const photo = await readRoutePhoto(app.db, orgIdOf(request), config.UPLOAD_DIR, request.params.id, request.query.size);
       // The address carries the photo's version, so a cached copy never goes stale.
       return reply
         .header("Content-Type", "image/jpeg")

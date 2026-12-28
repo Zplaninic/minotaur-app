@@ -7,7 +7,7 @@
 .email {
   min-height: calc(var(--space-16) * 2);
   resize: vertical;
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
 }
 
 .fieldset {

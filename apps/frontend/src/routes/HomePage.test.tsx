@@ -8,9 +8,10 @@ import type {
 import { ApiError } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
+import styles from "../features/dashboard/Dashboard.module.css";
 import { translate as t } from "../lib/messages";
 import { createAppRouter } from "./router";
 
@@ -183,6 +184,37 @@ describe("HomePage", () => {
     expect(within(overview).getByText("75%")).toBeInTheDocument();
     expect(within(overview).getByText("€45.00")).toBeInTheDocument();
     expect(within(overview).getByText("of €135.00")).toBeInTheDocument();
+  });
+
+  it("shows a section only once those above it have settled, so nothing is pushed down", async () => {
+    me = admin;
+    let answerOverdue: () => void = () => undefined;
+    const waiting = new Promise<void>((resolve) => {
+      answerOverdue = resolve;
+    });
+    const answer = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (path, schema, init) => {
+      if (path === "/subscriptions/overdue") {
+        await waiting;
+      }
+      return answer?.(path, schema, init);
+    });
+    renderPage();
+    const attention = await section(t("dashboard.attention.title"));
+    const overview = await section(t("dashboard.overview.title"));
+    await waitFor(() => expect(attention.parentElement).not.toHaveClass(styles.waiting ?? ""));
+    expect(overview.parentElement).toHaveClass(styles.waiting ?? "");
+
+    answerOverdue();
+    await waitFor(() => expect(overview.parentElement).not.toHaveClass(styles.waiting ?? ""));
+  });
+
+  it("does not hold sections back when the dashboard fails to load", async () => {
+    me = admin;
+    dashboardFails = true;
+    renderPage();
+    const overview = await section(t("dashboard.overview.title"));
+    await waitFor(() => expect(overview.parentElement).not.toHaveClass(styles.waiting ?? ""));
   });
 
   it("shows an error with a retry when the dashboard fails to load", async () => {
