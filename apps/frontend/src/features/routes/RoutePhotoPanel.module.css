@@ -1,0 +1,37 @@
+.open {
+  /* Grows out of its photo in the list, see RouteThumb. */
+  view-transition-name: route-photo;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: none;
+  cursor: zoom-in;
+}
+
+/* Phone: from edge to edge, as large as the screen allows. */
+@media (width < 48rem) {
+  .open {
+    width: auto;
+    margin-inline: calc(-1 * var(--space-4));
+    border-radius: 0;
+  }
+
+  .photo {
+    border-radius: 0;
+  }
+}
+
+@media (min-width: 48rem) {
+  .open {
+    width: min(100%, calc((100vh - var(--space-16) * 3) * var(--photo-ratio)));
+  }
+}
+
+.state {
+  padding: var(--space-6);
+  border: var(--border-width) dashed var(--color-green-dark-30);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-beige-10);
+}

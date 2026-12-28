@@ -48,7 +48,7 @@ export const RouteCommentList = ({ routeId }: { routeId: string }) => {
               </time>
               {canRemoveAny || comment.user.id === me.data?.userId ? (
                 <Button
-                  variant="secondary"
+                  variant="quiet"
                   className={styles.delete}
                   pending={deleteComment.isPending && deleteComment.variables === comment.id}
                   onClick={() => deleteComment.mutate(comment.id)}

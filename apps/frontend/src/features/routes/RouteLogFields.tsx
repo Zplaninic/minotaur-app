@@ -1,6 +1,5 @@
 import {
   ascentStatus,
-  climbDateBounds,
   createRouteLogBody,
   FRENCH_GRADES,
   isSend,
@@ -10,14 +9,15 @@ import {
   type RouteLogResponse,
   type RouteResponse,
 } from "@repo/shared";
-import { toErrorCode, toIsoDate } from "@repo/shared/client";
+import { toErrorCode } from "@repo/shared/client";
 import { useState, type FormEvent } from "react";
 import { Button } from "../../components/Button";
 import { SelectField } from "../../components/SelectField";
 import { TextField } from "../../components/TextField";
-import { formatCalendarDate } from "../../lib/format";
+import { formatCalendarDate, formatNumber } from "../../lib/format";
 import { ascentStatusKey, useMessages } from "../../lib/messages";
 import { useToday } from "../../lib/useToday";
+import { climbDays } from "./climbDays";
 import styles from "./RouteLogForm.module.css";
 
 const RATINGS = [1, 2, 3, 4, 5] as const;
@@ -28,8 +28,13 @@ type RouteLogFieldsProps = {
   route: Pick<RouteResponse, "setOn" | "strippedAt">;
   send: RouteLogResponse | null;
   flashAllowed: boolean;
+  // The member's own attempts so far.
+  attempts: number;
   initialVote: { grade: FrenchGrade | null; rating: number | null };
   onSave: (body: CreateRouteLogBody) => void;
+  // Only for a send that is already saved.
+  onDelete: (() => void) | undefined;
+  deleting: boolean;
   pending: boolean;
   error: Error | null;
   saved: boolean;
@@ -41,25 +46,25 @@ export const RouteLogFields = ({
   route,
   send,
   flashAllowed,
+  attempts,
   initialVote,
   onSave,
+  onDelete,
+  deleting,
   pending,
   error,
   saved,
 }: RouteLogFieldsProps) => {
   const { errorMessage, t } = useMessages();
   const today = useToday();
-  const bounds = climbDateBounds(
-    { setOn: route.setOn, strippedOn: route.strippedAt ? toIsoDate(new Date(route.strippedAt)) : null },
-    today,
-  );
+  const bounds = climbDays(route, today);
   const statuses = ascentStatus.options.filter((option) => !send || isSend(option));
   const [chosenStatus, setStatus] = useState<AscentStatus>(send?.status ?? "redpoint");
   // A flash chosen before the first log was saved turns into a redpoint.
   const status = chosenStatus === "flash" && !flashAllowed ? "redpoint" : chosenStatus;
   const [chosenDay, setClimbedOn] = useState<string | null>(send?.climbedOn ?? null);
   // Today until a day is chosen, kept inside the days the route can be climbed on.
-  const climbedOn = chosenDay ?? (today > bounds.max ? bounds.max : today);
+  const climbedOn = chosenDay ?? bounds.initial;
   // A send's own grade and rating, or the member's vote so far on a new log.
   const [chosenGrade, setGrade] = useState<FrenchGrade | null>(send ? send.grade : initialVote.grade);
   // Only a send gives a grade; one chosen before switching away is kept for switching back.
@@ -89,6 +94,9 @@ export const RouteLogFields = ({
   return (
     <form className={styles.form} onSubmit={onSubmit} noValidate>
       {send ? <p className={styles.hint}>{t("routeLog.editHint")}</p> : null}
+      {attempts > 0 ? (
+        <p className={styles.attempts}>{t("routeLog.myAttempts", { count: formatNumber(attempts) })}</p>
+      ) : null}
       <fieldset className={styles.group}>
         <legend className={styles.legend}>{t("routeLog.status")}</legend>
         <div className={styles.statuses}>
@@ -163,7 +171,12 @@ export const RouteLogFields = ({
       </fieldset>
       {error ? <p role="alert">{errorMessage(toErrorCode(error))}</p> : null}
       {saved ? <output>{t("routeLog.saved")}</output> : null}
-      <div>
+      <div className={styles.actions}>
+        {onDelete ? (
+          <Button variant="secondary" pending={deleting} onClick={onDelete}>
+            {t("routeLog.delete")}
+          </Button>
+        ) : null}
         <Button type="submit" pending={pending}>
           {pending ? t("routeLog.submitting") : send ? t("routeLog.submitEdit") : t("routeLog.submit")}
         </Button>

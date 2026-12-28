@@ -21,6 +21,13 @@
   font-weight: var(--weight-semibold);
 }
 
+/* Wide: one line per log, with its Delete at the end. */
+@media (min-width: 48rem) {
+  .who {
+    flex-basis: auto;
+  }
+}
+
 .status {
   padding: 0 var(--space-3);
   border-radius: var(--radius-pill);
@@ -30,14 +37,14 @@
 
 /* The same colors as the statuses in the logs bar above. */
 .flash {
-  background-color: var(--color-green-dark);
+  background-color: var(--color-flash);
   color: var(--color-beige-10);
 }
 
 .redpoint {
-  background-color: var(--color-green-light-60);
+  background-color: var(--color-redpoint);
+  color: var(--color-beige-10);
 }
-
 
 .attempt {
   background-color: var(--color-green-dark-10);

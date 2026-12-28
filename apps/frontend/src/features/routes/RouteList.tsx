@@ -1,12 +1,12 @@
 import { isRouteSent, toErrorCode } from "@repo/shared/client";
 import { Link } from "@tanstack/react-router";
 import { useAbility } from "../../api/auth";
-import { routePhotoUrl, useRoutes } from "../../api/routes";
+import { useRoutes } from "../../api/routes";
 import { Button } from "../../components/Button";
 import { formatCalendarDate, formatNumber, formatPersonName, formatRating } from "../../lib/format";
 import { ascentStatusKey, useMessages } from "../../lib/messages";
 import { useToday } from "../../lib/useToday";
-import { QuickLog } from "./QuickLog";
+import { RouteThumb } from "./RouteThumb";
 import { RouteTag } from "./RouteTag";
 import { RouteListSkeleton } from "./RouteListSkeleton";
 import styles from "./RouteList.module.css";
@@ -24,7 +24,6 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
   const routes = useRoutes(routeListQuery(search, today));
   const ability = useAbility();
   const canSet = ability.can("update", "Route");
-  const canLog = ability.can("create", "RouteLog");
 
   if (routes.isPending) {
     return <RouteListSkeleton label={t("routes.loading")} />;
@@ -71,20 +70,11 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
       <ul className={styles.list}>
         {shown.map((route) => {
           const title = routeTitle(route, t);
-          const sent = isRouteSent(route);
           return (
             <li key={route.id} className={styles.card}>
               <div className={styles.media}>
                 {route.photo ? (
-                  <img
-                    className={styles.thumb}
-                    src={routePhotoUrl(route.id, route.photo.version)}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    width={route.photo.width}
-                    height={route.photo.height}
-                  />
+                  <RouteThumb routeId={route.id} photo={route.photo} />
                 ) : (
                   <div className={styles.noPhoto}>{t("routes.noPhoto")}</div>
                 )}
@@ -108,7 +98,7 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
                 </p>
                 <ul className={styles.stats}>
                   {route.myBestStatus ? (
-                    <li className={[styles.mine, sent ? styles.sent : ""].join(" ")}>
+                    <li className={[styles.mine, styles[route.myBestStatus]].filter(Boolean).join(" ")}>
                       {t("routes.mine", { status: t(ascentStatusKey(route.myBestStatus)) })}
                     </li>
                   ) : null}
@@ -126,7 +116,6 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
                   ) : null}
                 </ul>
               </div>
-              {canLog && route.strippedAt === null && !sent ? <QuickLog route={route} title={title} /> : null}
             </li>
           );
         })}

@@ -3,7 +3,7 @@ import { ApiError, toIsoDate } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { formatCalendarDate } from "../lib/format";
 import { translate as t } from "../lib/messages";
@@ -117,7 +117,7 @@ describe("RoutePage", () => {
     renderPage();
     expect(await screen.findByRole("heading", { name: /Prvi korak/ })).toBeInTheDocument();
     const photo = screen.getByTitle(photoLabel).closest("svg") as SVGSVGElement;
-    expect(photo.querySelector("image")?.getAttribute("href")).toBe("/api/routes/1/photo?v=abc.jpg");
+    expect(photo.querySelector('image[href="/api/routes/1/photo?v=abc.jpg"]')).toBeInTheDocument();
     // The clip path keeps one ellipse per hold in color.
     expect(photo.querySelectorAll("clipPath ellipse")).toHaveLength(2);
     expect(screen.getByRole("list", { name: t("route.legend") })).toBeInTheDocument();
@@ -135,12 +135,18 @@ describe("RoutePage", () => {
     expect(highlight).toHaveAttribute("aria-pressed", "true");
     expect(photo.querySelector("image")).toHaveAttribute("filter");
 
+    // The small copy stands in until the photo itself has loaded.
+    const [preview, full] = photo.querySelectorAll("image");
+    expect(preview?.getAttribute("href")).toContain("size=small");
+    expect(full?.getAttribute("href")).not.toContain("size=small");
+    fireEvent.load(full as SVGImageElement);
+
     fireEvent.click(fullColor);
     expect(fullColor).toHaveAttribute("aria-pressed", "true");
     expect(photo.querySelectorAll("image")).toHaveLength(1);
     expect(photo.querySelector("image")).not.toHaveAttribute("filter");
     // The holds stay outlined on the color photo.
-    expect(photo.querySelectorAll(":scope > ellipse")).toHaveLength(2);
+    expect(photo.querySelectorAll(":scope > g > ellipse")).toHaveLength(2);
 
     fireEvent.click(highlight);
     expect(photo.querySelector("image")).toHaveAttribute("filter");
@@ -250,6 +256,7 @@ describe("RoutePage", () => {
             gradeVotes: 2,
             averageRating: 3.5,
             ratingCount: 2,
+            sendCount: 3,
             logCounts: { flash: 1, redpoint: 2 },
           }
         : fallback?.(path, schema, init),
@@ -262,8 +269,7 @@ describe("RoutePage", () => {
     expect(within(rating).getByText(t("route.ratingOutOf", { rating: "3.5" }))).toBeInTheDocument();
     const bars = screen.getByRole("list", { name: t("route.stats.chart") });
     expect(within(bars).getByText(t("route.stats.bar", { status: t("ascentStatus.redpoint"), count: "2" }))).toBeInTheDocument();
-    const climbed = screen.getByText(t("route.stats.climbed")).closest("div") as HTMLElement;
-    expect(within(climbed).getByText("3")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: t("routeLog.listTitle", { count: "3" }) })).toBeInTheDocument();
     expect(await screen.findByText(t("routeLog.ratingValue", { rating: "3" }))).toBeInTheDocument();
   });
 
@@ -294,5 +300,134 @@ describe("RoutePage", () => {
     expect(edit).toHaveAttribute("href", "/routes/1/edit");
     expect(screen.queryByRole("button", { name: t("holdEditor.done") })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: t("route.strip") })).not.toBeInTheDocument();
+  });
+
+  it("shows the first climbers and the rest on request", async () => {
+    const fallback = fetchMock.getMockImplementation();
+    const items = ["Ana", "Borna", "Cvita", "Dora"].map((name, index) => ({
+      ...otherLog,
+      id: String(20 + index),
+      user: { id: String(20 + index), name, surname: "Proba" },
+    }));
+    fetchMock.mockImplementation(async (path, schema, init) =>
+      path === "/routes/1/logs" ? { items } : fallback?.(path, schema, init),
+    );
+    renderPage();
+    expect(await screen.findByText("Cvita Proba")).toBeInTheDocument();
+    expect(screen.queryByText("Dora Proba")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("routeLog.showAll") }));
+    expect(screen.getByText("Dora Proba")).toBeInTheDocument();
+  });
+
+  it("opens the photo on the whole screen and closes it", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("route.openPhoto", { title: "Prvi korak" }) }));
+    const viewer = screen.getByRole("dialog", { name: photoLabel });
+    fireEvent.click(within(viewer).getByRole("button", { name: t("holdEditor.zoomIn") }));
+    expect(within(viewer).getByText("160%")).toBeInTheDocument();
+    fireEvent.click(within(viewer).getByRole("button", { name: t("common.close") }));
+    expect(screen.queryByRole("dialog", { name: photoLabel })).not.toBeInTheDocument();
+  });
+
+  it("offers no editing of a route that does not exist", async () => {
+    fetchMock.mockImplementation(async (path) => {
+      if (path === "/me") {
+        return me;
+      }
+      throw new ApiError("NOT_FOUND", 404);
+    });
+    renderPage();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: t("route.edit") })).not.toBeInTheDocument();
+  });
+
+  it("shows the member's own attempts in the log form", async () => {
+    const fallback = fetchMock.getMockImplementation();
+    const attempt = { ...otherLog, status: "attempt", rating: null, user: { id: me.userId, name: me.name, surname: me.surname } };
+    fetchMock.mockImplementation(async (path, schema, init) =>
+      path === "/routes/1/logs"
+        ? { items: [{ ...attempt, id: "10" }, { ...attempt, id: "11" }, otherLog] }
+        : fallback?.(path, schema, init),
+    );
+    renderPage();
+    expect(await screen.findByText(t("routeLog.myAttempts", { count: "2" }))).toBeInTheDocument();
+    // The attempts are newer in the list, but who climbed the route comes first.
+    const rows = within(screen.getByRole("region", { name: t("routeLog.listTitle", { count: "0" }) })).getAllByRole("listitem");
+    expect(rows.find((row) => row.textContent?.includes("Dec"))).toHaveTextContent("Petra Kovač");
+  });
+});
+
+describe("RoutePage on a phone", () => {
+  type Log = Omit<typeof otherLog, "status" | "grade" | "rating"> & {
+    status: "flash" | "redpoint" | "attempt";
+    grade: string | null;
+    rating: number | null;
+  };
+  let logs: Log[];
+
+  beforeEach(() => {
+    document.documentElement.style.setProperty("--breakpoint-narrow", "48rem");
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    logs = [otherLog];
+    const fallback = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (path, schema, init) => {
+      if (path === "/routes/1/logs" && init?.method === "POST") {
+        const mine: Log = {
+          ...otherLog,
+          grade: null,
+          rating: null,
+          ...JSON.parse(String(init.body)),
+          id: "6",
+          user: { id: me.userId, name: me.name, surname: me.surname },
+        };
+        logs = [mine, ...logs];
+        return mine;
+      }
+      if (path === "/routes/1/logs/6" && init?.method === "DELETE") {
+        logs = logs.filter((log) => log.id !== "6");
+        return undefined;
+      }
+      return path === "/routes/1/logs" ? { items: logs } : fallback?.(path, schema, init);
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.documentElement.style.removeProperty("--breakpoint-narrow");
+  });
+
+  const bar = async () => within(await screen.findByRole("region", { name: t("routeLog.title") }));
+
+  it("logs a send for today with one tap, then offers a grade and stars", async () => {
+    renderPage();
+    fireEvent.click((await bar()).getByRole("button", { name: t("ascentStatus.redpoint") }));
+    fireEvent.click(await (await bar()).findByRole("button", { name: t("routeLog.addOpinion") }));
+    expect(logs[0]).toMatchObject({ status: "redpoint", climbedOn: toIsoDate(new Date()) });
+
+    const popup = screen.getByRole("dialog", { name: t("routeLog.editTitle") });
+    expect(within(popup).getByLabelText(t("routeLog.stars", { count: "5" }))).toBeInTheDocument();
+    fireEvent.click(within(popup).getByRole("button", { name: t("routeLog.delete") }));
+    expect(await (await bar()).findByRole("button", { name: t("ascentStatus.redpoint") })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: t("routeLog.editTitle") })).not.toBeInTheDocument();
+  });
+
+  it("undoes an attempt logged by mistake", async () => {
+    renderPage();
+    fireEvent.click((await bar()).getByRole("button", { name: t("ascentStatus.attempt") }));
+    fireEvent.click(await (await bar()).findByRole("button", { name: t("routeLog.undo") }));
+    await waitFor(() => expect(logs).toEqual([otherLog]));
+    await waitFor(() => expect(screen.queryByText(t("routeLog.attemptSaved"))).not.toBeInTheDocument());
+  });
+
+  it("counts the member's own attempts, before and after the send", async () => {
+    const mine = { ...otherLog, status: "attempt" as const, rating: null, user: { id: me.userId, name: me.name, surname: me.surname } };
+    logs = [{ ...mine, id: "10" }, { ...mine, id: "11" }, otherLog];
+    renderPage();
+    const counted = await (await bar()).findByRole("button", { name: /Your attempts: 2/ });
+    fireEvent.click(counted);
+    expect(await (await bar()).findByRole("button", { name: /Your attempts: 3/ })).toBeInTheDocument();
+    fireEvent.click((await bar()).getByRole("button", { name: t("ascentStatus.redpoint") }));
+    expect(await (await bar()).findByRole("button", { name: t("routeLog.addOpinion") })).toBeInTheDocument();
+    expect((await bar()).getByText(t("routeLog.myAttempts", { count: "3" }))).toBeInTheDocument();
   });
 });

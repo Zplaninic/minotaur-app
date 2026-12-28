@@ -1,15 +1,20 @@
 import type { RouteHold } from "@repo/shared";
-import { useId, type ReactNode, type Ref, type SVGProps } from "react";
+import { useId, useState, type ReactNode, type Ref, type SVGProps } from "react";
 import styles from "./RoutePhoto.module.css";
 
 type RoutePhotoProps = Omit<SVGProps<SVGSVGElement>, "children" | "ref"> & {
   src: string;
+  // A small copy, shown until the photo itself has loaded.
+  previewSrc?: string;
   width: number;
   height: number;
   holds: readonly RouteHold[];
   label: string;
   // Shows the whole photo in color instead of graying out all but the holds.
   fullColor?: boolean;
+  // The route has holds, but they are still loading: the wall is already gray,
+  // so it does not change color once they arrive.
+  holdsPending?: boolean;
   // Drawn above the holds, in photo pixels: the editor's handles.
   children?: ReactNode;
   ref?: Ref<SVGSVGElement>;
@@ -20,11 +25,13 @@ type RoutePhotoProps = Omit<SVGProps<SVGSVGElement>, "children" | "ref"> & {
 // photo pixels; holds are stored as shares of the photo's size.
 export const RoutePhoto = ({
   src,
+  previewSrc,
   width,
   height,
   holds,
   label,
   fullColor = false,
+  holdsPending = false,
   children,
   ref,
   className,
@@ -35,13 +42,16 @@ export const RoutePhoto = ({
   const grayId = `${id}-gray`;
   const clipId = `${id}-holds`;
   const titleId = `${id}-title`;
-  const highlight = holds.length > 0 && !fullColor;
+  const highlight = (holds.length > 0 || holdsPending) && !fullColor;
+  const [loadedSrc, setLoadedSrc] = useState<string | undefined>();
+  const loading = loadedSrc !== src;
+  const settled = () => setLoadedSrc(src);
 
   return (
     <svg
       ref={ref}
       viewBox={`0 0 ${width} ${height}`}
-      className={[styles.photo, className].filter(Boolean).join(" ")}
+      className={[styles.photo, loading ? styles.loading : undefined, className].filter(Boolean).join(" ")}
       aria-labelledby={titleId}
       {...svgProps}
     >
@@ -56,15 +66,30 @@ export const RoutePhoto = ({
           ))}
         </clipPath>
       </defs>
-      <image href={src} width={width} height={height} filter={highlight ? `url(#${grayId})` : undefined} />
+      {loading && previewSrc ? (
+        <image
+          href={previewSrc}
+          width={width}
+          height={height}
+          filter={highlight ? `url(#${grayId})` : undefined}
+        />
+      ) : null}
+      <image
+        href={src}
+        width={width}
+        height={height}
+        filter={highlight ? `url(#${grayId})` : undefined}
+        onLoad={settled}
+        onError={settled}
+      />
       {highlight ? (
         <>
           <rect width={width} height={height} className={styles.dim} />
-          <image href={src} width={width} height={height} clipPath={`url(#${clipId})`} />
+          <image href={loading && previewSrc ? previewSrc : src} width={width} height={height} clipPath={`url(#${clipId})`} className={styles.appear} />
         </>
       ) : null}
       {holds.length > 0 ? (
-        <>
+        <g className={styles.appear}>
           {holds.map((hold, index) => (
             <ellipse
               key={index}
@@ -76,7 +101,7 @@ export const RoutePhoto = ({
               vectorEffect="non-scaling-stroke"
             />
           ))}
-        </>
+        </g>
       ) : null}
       {children}
     </svg>

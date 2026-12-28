@@ -6,6 +6,29 @@
   background-color: var(--color-green-dark-10);
 }
 
+/* While the photo is on its way over a slow network. */
+.loading {
+  background: linear-gradient(
+      90deg,
+      var(--color-green-dark-10) 0%,
+      var(--color-beige-10) 50%,
+      var(--color-green-dark-10) 100%
+    )
+    0 0 / 200% 100%;
+  animation: shimmer var(--duration-shimmer) ease-in-out var(--delay-loader) infinite;
+}
+
+/* The holds come in on the gray wall instead of popping up. */
+.appear {
+  animation: appear var(--duration-page) ease both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Pushes the grayscale wall back so the holds stand out. */
 .dim {
   fill: var(--color-green-dark);
@@ -29,4 +52,13 @@
 .finish {
   stroke: var(--color-red);
   stroke-width: 4;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
 }

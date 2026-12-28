@@ -8,6 +8,11 @@
   pointer-events: none;
 }
 
+/* A page with buttons along the foot of the screen keeps them free. */
+:root:has([data-bottom-bar]) .notices {
+  margin-bottom: var(--space-16);
+}
+
 .notice {
   display: flex;
   flex-wrap: wrap;

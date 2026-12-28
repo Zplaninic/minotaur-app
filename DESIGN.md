@@ -122,3 +122,7 @@ titles carry a short `red` accent bar below them. The login page sits on
 Borders on inputs use `green-dark-60`; table lines use `green-dark-30`. A
 field with an error has a `red` border and its message in `green-dark` text
 on `red-10`.
+
+A flash is always `flash` (`#306E52`) and a redpoint `redpoint` (`#8D3516`),
+deep mixes of the brand colors, on buttons, tags and charts. Text on them is
+`beige-10`, and the word always stands next to the color.

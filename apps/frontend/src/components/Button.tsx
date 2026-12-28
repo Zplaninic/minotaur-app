@@ -3,7 +3,8 @@ import { Spinner } from "./Spinner";
 import styles from "./Button.module.css";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary";
+  // quiet: only underlined text, for actions that must not compete with the content.
+  variant?: "primary" | "secondary" | "quiet";
   // While the action runs: disabled, with a spinner before the label.
   pending?: boolean;
 };

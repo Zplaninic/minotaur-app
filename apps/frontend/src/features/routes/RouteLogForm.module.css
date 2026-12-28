@@ -1,3 +1,8 @@
+/* About as tall as the form, so what is below stays where it is. */
+.loading {
+  min-height: calc(var(--space-16) * 6);
+}
+
 .form {
   display: grid;
   gap: var(--space-6);
@@ -53,6 +58,16 @@
   color: var(--color-beige-10);
 }
 
+.status:has(input[value="flash"]:checked) {
+  border-color: var(--color-flash);
+  background-color: var(--color-flash);
+}
+
+.status:has(input[value="redpoint"]:checked) {
+  border-color: var(--color-redpoint);
+  background-color: var(--color-redpoint);
+}
+
 .status:has(input:disabled) {
   cursor: not-allowed;
   opacity: 0.5;
@@ -63,6 +78,20 @@
 .noRating:has(input:focus-visible) {
   outline: var(--space-1) solid var(--color-green-dark);
   outline-offset: var(--space-1);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.attempts {
+  justify-self: start;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-green-dark-10);
+  font-weight: var(--weight-semibold);
 }
 
 .hint {

@@ -22,9 +22,7 @@
   position: relative;
   display: grid;
   grid-template-columns: calc(var(--space-16) + var(--space-8)) 1fr;
-  grid-template-areas:
-    "media body"
-    "log log";
+  grid-template-areas: "media body";
   overflow: hidden;
   border-radius: var(--radius-lg);
   background-color: var(--color-beige-10);
@@ -47,15 +45,9 @@
   padding: var(--space-3) var(--space-4);
 }
 
-.thumb,
 .noPhoto {
-  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-}
-
-.noPhoto {
   display: grid;
   place-items: center;
   padding: var(--space-2);
@@ -78,14 +70,12 @@
 @media (min-width: 48rem) {
   .card {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto 1fr;
     grid-template-areas:
       "media"
-      "body"
-      "log";
+      "body";
   }
 
-  .thumb,
   .noPhoto {
     height: auto;
     aspect-ratio: 4 / 3;
@@ -160,8 +150,14 @@
   font-weight: var(--weight-semibold);
 }
 
-.sent {
-  background-color: var(--color-green-light-40);
+.flash {
+  background-color: var(--color-flash);
+  color: var(--color-beige-10);
+}
+
+.redpoint {
+  background-color: var(--color-redpoint);
+  color: var(--color-beige-10);
 }
 
 .incomplete {

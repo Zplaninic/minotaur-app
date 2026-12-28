@@ -67,9 +67,6 @@ beforeEach(() => {
     if (path === "/routes" && init?.method === "POST") {
       return { ...spray, id: "7" };
     }
-    if (path === "/routes/2/logs" && init?.method === "POST") {
-      return { id: "11", user: krompir.setter, status: "redpoint", climbedOn: "2026-12-20", grade: null, rating: null, createdAt: "2026-12-20T10:00:00.000Z" };
-    }
     if (path.startsWith("/routes?") || path === "/routes") {
       return { items: path.includes("gradeFrom=7a") ? [spray] : [krompir, spray] };
     }
@@ -141,18 +138,11 @@ describe("RoutesPage", () => {
     expect(screen.getByRole("link", { name: t("routes.clearAll") })).toBeInTheDocument();
   });
 
-  it("logs a send or a flash from the card, only on routes not yet sent", async () => {
+  it("shows the member's own result but leaves logging to the route page", async () => {
     renderPage();
-    const sprayTitle = t("routes.unnamed", { grade: "7a" });
-    await screen.findByRole("link", { name: "Prvi korak" });
-    expect(screen.queryByRole("button", { name: t("routes.quick.redpointLabel", { title: "Prvi korak" }) })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: t("routes.quick.flashLabel", { title: sprayTitle }) })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: t("routes.quick.redpointLabel", { title: sprayTitle }) }));
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith("/routes/2/logs", expect.anything(), expect.objectContaining({ method: "POST" })),
-    );
-    const [, , init] = fetchMock.mock.calls.find(([path, , call]) => path === "/routes/2/logs" && call?.method === "POST") ?? [];
-    expect(JSON.parse(String(init?.body))).toMatchObject({ status: "redpoint" });
+    expect(await screen.findByText(t("routes.mine", { status: t("ascentStatus.flash") }))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("ascentStatus.redpoint") })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("ascentStatus.flash") })).not.toBeInTheDocument();
   });
 
   it("filters by a grade color's range with a chip, not counted as a panel filter", async () => {
