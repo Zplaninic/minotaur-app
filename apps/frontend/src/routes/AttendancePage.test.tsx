@@ -497,6 +497,18 @@ describe("AttendancePage, wide screens", () => {
     expect(within(nora).queryByText(/Unpaid/)).not.toBeInTheDocument();
   });
 
+  it("keeps the header buttons in place, disabled, while the month loads", async () => {
+    me = admin;
+    const answer = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((path, schema, init) =>
+      path.startsWith("/groups/1/attendance") ? new Promise(() => {}) : (answer?.(path, schema, init) ?? Promise.reject(new Error(path))),
+    );
+    renderAt("/groups/1/attendance?month=2026-11");
+
+    expect(await screen.findByRole("button", { name: t("export.csv") })).toBeDisabled();
+    expect(screen.getByRole("button", { name: t("attendance.addMember") })).toBeDisabled();
+  });
+
   it("exports the month with attendance and payments as CSV", async () => {
     me = admin;
     renderAt("/groups/1/attendance?month=2026-11");

@@ -51,6 +51,10 @@ export const GroupPage = () => {
     return <NoAccess />;
   }
 
+  // In place, disabled, while the members load, so the button beside it does not move.
+  const canExport =
+    ability.can("export", "Member") && (members.isPending || (members.isSuccess && members.data.items.length > 0));
+
   return (
     <div className={styles.page} data-layout="wide">
       <Link to="/groups" className={styles.back}>
@@ -127,13 +131,14 @@ export const GroupPage = () => {
             <div className={styles.header}>
               <h2 id="group-members-title">{t("groupMembers.title")}</h2>
               <div className={styles.headerActions}>
-                {ability.can("export", "Member") && members.isSuccess && members.data.items.length > 0 ? (
+                {canExport ? (
                   <Button
                     variant="secondary"
+                    disabled={!members.isSuccess}
                     onClick={() =>
                       downloadCsv(
                         t("export.fileName.groupMembers", { group: groupId, date: today }),
-                        memberCsvRows(members.data.items, t),
+                        memberCsvRows(members.data?.items ?? [], t),
                       )
                     }
                   >

@@ -100,22 +100,26 @@ export const AttendancePage = () => {
           <h1>{t("attendance.title")}</h1>
           {group.isSuccess ? <p className={styles.group}>{groupName(group.data, t)}</p> : null}
         </div>
+        {/* In place, disabled, while the month loads, so the buttons do not move. */}
         <PageActions>
-          {ability.can("export", "Attendance") && attendance.isSuccess && attendance.data.members.length > 0 ? (
+          {ability.can("export", "Attendance") && (attendance.isPending || members.length > 0) ? (
             <Button
               variant="secondary"
-              onClick={() =>
-                downloadCsv(
-                  t("export.fileName.attendance", { group: groupId, month }),
-                  attendanceCsvRows(attendance.data, t, ability.can("read", "Subscription")),
-                )
-              }
+              disabled={!attendance.data}
+              onClick={() => {
+                if (attendance.data) {
+                  downloadCsv(
+                    t("export.fileName.attendance", { group: groupId, month }),
+                    attendanceCsvRows(attendance.data, t, ability.can("read", "Subscription")),
+                  );
+                }
+              }}
             >
               {t("export.csv")}
             </Button>
           ) : null}
-          {ability.can("update", "Attendance") && sessions.length > 0 ? (
-            <Button variant="secondary" onClick={() => setDialog("member")}>
+          {ability.can("update", "Attendance") && (attendance.isPending || sessions.length > 0) ? (
+            <Button variant="secondary" disabled={!attendance.data} onClick={() => setDialog("member")}>
               {t("attendance.addMember")}
             </Button>
           ) : null}

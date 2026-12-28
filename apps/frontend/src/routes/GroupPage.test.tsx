@@ -313,6 +313,16 @@ describe("GroupPage", () => {
     expect(fetchMock).not.toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ method: "DELETE" }));
   });
 
+  it("keeps the export button in place, disabled, while the members load", async () => {
+    const answer = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((path, schema, init) =>
+      path.startsWith("/groups/1/members") ? new Promise(() => {}) : (answer?.(path, schema, init) ?? Promise.reject(new Error(path))),
+    );
+    renderAt("/groups/1");
+
+    expect(await screen.findByRole("button", { name: t("export.csv") })).toBeDisabled();
+  });
+
   it("exports the group's members as CSV", async () => {
     renderAt("/groups/1");
     await screen.findByRole("rowheader", { name: /^Ana Horvat/ });
