@@ -55,6 +55,7 @@ beforeEach(() => {
   dashboard = {
     today: "2026-11-16",
     month: "2026-11",
+    todayGroupIds: ["1", "2"],
     activeMembers: 42,
     withoutSubscription: [{ id: "31", name: "Nora", surname: "Jurić", groupIds: ["2", "3"] }],
     attendance: { expected: 8, attended: 6 },
@@ -141,6 +142,14 @@ describe("HomePage", () => {
     expect(links.map((link) => link.textContent)).toEqual(["6:00 PM – 8:00 PM, Ana Kovač", "5:00 PM – 8:00 PM, Ana Babić"]);
     expect(links[0]).toHaveAttribute("href", "/groups/2/attendance?month=2026-11");
     expect(within(today).getByText(t("dashboard.today.mine"))).toBeInTheDocument();
+  });
+
+  it("leaves out a group that has no session today, though today is one of its days", async () => {
+    dashboard = { ...dashboard, todayGroupIds: ["2"] };
+    renderPage();
+    const today = await section(t("dashboard.today.title"));
+    const links = await within(today).findAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/groups/2/attendance?month=2026-11"]);
   });
 
   it("lists unpaid months and members without a subscription", async () => {

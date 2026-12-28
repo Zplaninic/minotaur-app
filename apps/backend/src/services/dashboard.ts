@@ -1,6 +1,6 @@
 import type { DashboardResponse } from "@repo/shared";
 import type { Db } from "../db/client.js";
-import { monthOf, monthStart, toDbDate } from "./dates.js";
+import { monthOf, monthStart, toDbDate, toIsoDate } from "./dates.js";
 import { toApiId } from "./ids.js";
 import { traineeWhere } from "./members.js";
 
@@ -25,7 +25,7 @@ export const getDashboard = async (db: Db, orgId: number, today: string): Promis
     db.groupMonthMember.groupBy({ by: ["groupId"], where: rosterOfThisMonth, _count: { _all: true } }),
     db.trainingSession.findMany({
       where: { date: { gte: monthStart(month), lte: toDbDate(today) }, group: { orgId, deletedAt: null } },
-      select: { groupId: true, _count: { select: { attendance: { where: { member: { deletedAt: null } } } } } },
+      select: { groupId: true, date: true, _count: { select: { attendance: { where: { member: { deletedAt: null } } } } } },
     }),
   ]);
 
@@ -44,6 +44,9 @@ export const getDashboard = async (db: Db, orgId: number, today: string): Promis
   return {
     today,
     month,
+    todayGroupIds: sessions
+      .filter((session) => toIsoDate(session.date) === today)
+      .map((session) => toApiId(session.groupId)),
     activeMembers,
     withoutSubscription: members,
     attendance: {

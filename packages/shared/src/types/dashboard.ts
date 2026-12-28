@@ -18,6 +18,8 @@ export const dashboardResponse = z.object({
   // Today and its month at the gym.
   today: z.iso.date(),
   month,
+  // The groups with a training session today, by id. Archived groups are left out.
+  todayGroupIds: z.array(id),
   // Not archived, with a role that trains in groups.
   activeMembers: count,
   // By surname, name. Archived members are left out.
