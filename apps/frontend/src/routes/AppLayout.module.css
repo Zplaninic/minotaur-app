@@ -11,9 +11,8 @@
 
 .bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-4);
   max-width: var(--width-page);
   margin: 0 auto;
   padding: var(--space-2) var(--space-4);
@@ -21,16 +20,18 @@
 
 .brand {
   display: inline-flex;
+  /* Large text: the logo gives way, so the header stays one row. */
+  min-width: 0;
   align-items: center;
   border-radius: var(--radius-md);
 }
 
 /* A page with its own bar at the top of the screen: the header scrolls away. */
 .header:has(+ .main > [data-sticky-bar]) {
-  position: static;
+  position: relative;
 }
 
-/* Phone: a menu button; the links open in a panel below. */
+/* Phone: a menu button; the links open in a panel over the page. */
 .menuButton {
   margin-left: auto;
   min-height: var(--space-12);
@@ -51,9 +52,18 @@
 
 .nav {
   display: none;
-  flex-basis: 100%;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  /* The screen below the header; a longer menu scrolls. */
+  max-height: calc(100dvh - var(--space-16) - var(--space-4));
+  overflow-y: auto;
   gap: var(--space-4);
-  padding-block: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background-color: var(--color-beige-10);
+  box-shadow: var(--shadow-overlay);
 }
 
 .nav[data-open="true"] {
@@ -76,6 +86,21 @@
 }
 
 
+/* Dims the page behind the open menu, just under the header. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  background-color: var(--color-backdrop);
+}
+
+/* The page stays still while the menu covers it. */
+@media (width < 70rem) {
+  :root:has(.backdrop) {
+    overflow: hidden;
+  }
+}
+
 /* Wide enough for every link in one row: no menu button. Narrower screens,
    tablets included, keep the menu rather than wrap the links into rows. */
 @media (min-width: 70rem) {
@@ -83,11 +108,8 @@
     position: static;
   }
 
-  .bar {
-    flex-wrap: nowrap;
-  }
-
-  .menuButton {
+  .menuButton,
+  .backdrop {
     display: none;
   }
 
@@ -97,8 +119,13 @@
     flex: 1;
     align-items: center;
     justify-content: space-between;
+    position: static;
     min-width: 0;
+    max-height: none;
+    overflow: visible;
     padding: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .links {
