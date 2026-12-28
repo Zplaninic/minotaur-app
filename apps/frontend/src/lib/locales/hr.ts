@@ -5,6 +5,8 @@ export const hr: Record<keyof typeof en, string> = {
   "app.name": "Minotaur",
   "app.clubName": "Sportski penjački klub Minotaur",
   "nav.label": "Glavni izbornik",
+  "nav.opening": "Otvaranje stranice…",
+  "nav.skip": "Preskoči na sadržaj",
   "nav.menu": "Izbornik",
   "nav.closeMenu": "Zatvori",
   "nav.accountOf": "Račun ({name})",
@@ -53,6 +55,15 @@ export const hr: Record<keyof typeof en, string> = {
   "auth.noAccess": "Vaša uloga nema pristup ovoj stranici.",
   "notFound.title": "Stranica nije pronađena",
   "notFound.home": "Natrag na početnu stranicu",
+
+  "pageTitle.member": "Član",
+  "pageTitle.group": "Grupa",
+  "pageTitle.route": "Smjer",
+
+  "discard.title": "Odbaciti promjene?",
+  "discard.text": "Ono što ste unijeli nije spremljeno.",
+  "discard.confirm": "Odbaci",
+  "discard.keep": "Nastavi uređivati",
 
   "common.empty": "–",
   "common.loading": "Učitavanje…",

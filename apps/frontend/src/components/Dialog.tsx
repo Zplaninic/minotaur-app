@@ -1,6 +1,8 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useMessages } from "../lib/messages";
-import styles from "./Dialog.module.css";
+import { useEditedFields } from "../lib/useEditedFields";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { Modal } from "./Modal";
 
 type DialogProps = {
   open: boolean;
@@ -9,45 +11,43 @@ type DialogProps = {
   children: ReactNode;
 };
 
-// Native modal dialog: focus trap, Escape to close and the backdrop come from the browser.
+// A popup, usually with a form. Closing it asks first when a field was edited;
+// a form's own Cancel button closes it at once.
 export const Dialog = ({ open, onClose, title, children }: DialogProps) => {
   const { t } = useMessages();
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
+  const content = useRef<HTMLDivElement>(null);
+  const hasEdits = useEditedFields(content, open);
+  const [asking, setAsking] = useState(false);
 
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) {
-      return;
+  // The form can close the popup while the question shows, e.g. once it has saved.
+  if (!open && asking) {
+    setAsking(false);
+  }
+
+  const requestClose = () => {
+    if (asking) {
+      setAsking(false);
+    } else if (hasEdits()) {
+      setAsking(true);
+    } else {
+      onClose();
     }
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
+  };
 
   return (
-    <dialog
-      ref={ref}
-      className={styles.dialog}
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-    >
-      {open ? (
-        <div className={styles.content}>
-          <div className={styles.header}>
-            <h2 id={titleId}>{title}</h2>
-            <button type="button" className={styles.close} onClick={onClose} aria-label={t("common.close")}>
-              <span aria-hidden="true">×</span>
-            </button>
-          </div>
-          {children}
-        </div>
-      ) : null}
-    </dialog>
+    <>
+      <Modal open={open} onClose={requestClose} title={title} contentRef={content}>
+        {children}
+      </Modal>
+      <ConfirmDialog
+        open={open && asking}
+        title={t("discard.title")}
+        message={t("discard.text")}
+        confirmLabel={t("discard.confirm")}
+        cancelLabel={t("discard.keep")}
+        onConfirm={onClose}
+        onCancel={() => setAsking(false)}
+      />
+    </>
   );
 };

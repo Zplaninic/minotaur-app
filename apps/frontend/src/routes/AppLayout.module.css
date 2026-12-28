@@ -9,6 +9,27 @@
   view-transition-name: header;
 }
 
+/* Shown only while it has the focus: the first Tab on a page. */
+.skip {
+  position: fixed;
+  top: var(--space-4);
+  left: var(--space-4);
+  z-index: 11;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-green-dark);
+  color: var(--color-beige-10);
+  font-weight: var(--weight-semibold);
+}
+
+.skip:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .bar {
   display: flex;
   align-items: center;
@@ -187,9 +208,8 @@
 }
 
 /* A page marked data-layout="wide" gets a third more room, for wide tables.
-   The navigation widens with it so both stay aligned. */
-.main:has(> [data-layout="wide"]),
-.header:has(+ .main > [data-layout="wide"]) .bar {
+   The header keeps its width, so the menu never moves between pages. */
+.main:has(> [data-layout="wide"]) {
   max-width: calc(var(--width-page) * 4 / 3);
 }
 

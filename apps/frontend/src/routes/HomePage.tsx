@@ -1,8 +1,6 @@
 import { Navigate } from "@tanstack/react-router";
 import { useAbility, useMe } from "../api/auth";
-import { MonthOverview } from "../features/dashboard/MonthOverview";
-import { NeedsAttention } from "../features/dashboard/NeedsAttention";
-import { TodayTrainings } from "../features/dashboard/TodayTrainings";
+import { Dashboard } from "../features/dashboard/Dashboard";
 import { formatLongDate } from "../lib/format";
 import { useMessages } from "../lib/messages";
 import { useToday } from "../lib/useToday";
@@ -26,13 +24,7 @@ export const HomePage = () => {
         <h1>{me.data ? t("home.greeting", { name: me.data.name }) : t("app.name")}</h1>
         <p className={styles.date}>{formatLongDate(today)}</p>
       </div>
-      {canReadAttendance ? (
-        <div className={styles.dashboard}>
-          {ability.can("read", "Group") ? <TodayTrainings /> : null}
-          <NeedsAttention />
-          <MonthOverview />
-        </div>
-      ) : null}
+      {canReadAttendance ? <Dashboard /> : null}
     </div>
   );
 };

@@ -21,6 +21,7 @@ export const AppLayout = () => {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
+  const main = useRef<HTMLElement>(null);
 
   // Opening the menu moves focus to its first link; Escape closes it and
   // returns focus to the button. Going back closes it too, as it covers the page.
@@ -92,6 +93,17 @@ export const AppLayout = () => {
   const fullName = `${me.data.name} ${me.data.surname}`;
   return (
     <>
+      <a
+        href="#content"
+        className={styles.skip}
+        onClick={(event) => {
+          // Moves the focus without adding #content to the address.
+          event.preventDefault();
+          main.current?.focus();
+        }}
+      >
+        {t("nav.skip")}
+      </a>
       <TopProgress />
       {open ? <div role="presentation" className={styles.backdrop} data-testid="menu-backdrop" onClick={close} /> : null}
       <header className={styles.header} onBlur={closeOnLeave}>
@@ -153,7 +165,7 @@ export const AppLayout = () => {
           </nav>
         </div>
       </header>
-      <main className={styles.main}>
+      <main ref={main} id="content" tabIndex={-1} className={styles.main}>
         <Outlet />
       </main>
     </>

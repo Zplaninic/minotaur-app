@@ -64,6 +64,11 @@ main h1:not(:has(img))::after {
   outline-offset: var(--space-1);
 }
 
+/* Focused by the app, not reached with Tab: nothing to press there. */
+[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 /* Phone: a table's first column, if it is not stacked (see stackedTables.css), stays in view while the
    rest of the row scrolls sideways in its box. */
 @media (width < 48rem) {
@@ -115,7 +120,20 @@ select {
 /* One page fades into the next. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: var(--duration-fast);
+  animation-duration: var(--duration-page);
+}
+
+/* A route's photo grows from the list to its place on the route's page. */
+::view-transition-group(route-photo) {
+  animation-duration: var(--duration-page);
+}
+
+::view-transition-old(route-photo),
+::view-transition-new(route-photo) {
+  height: 100%;
+  overflow: clip;
+  object-fit: cover;
+  animation-duration: var(--duration-page);
 }
 
 /* The header is the same on both pages, so it does not fade. */

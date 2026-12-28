@@ -3,6 +3,8 @@ export const en = {
   "app.name": "Minotaur",
   "app.clubName": "Minotaur sports climbing club",
   "nav.label": "Main",
+  "nav.opening": "Opening the page…",
+  "nav.skip": "Skip to content",
   "nav.menu": "Menu",
   "nav.closeMenu": "Close",
   "nav.accountOf": "Account ({name})",
@@ -51,6 +53,15 @@ export const en = {
   "auth.noAccess": "Your role does not give you access to this page.",
   "notFound.title": "Page not found",
   "notFound.home": "Back to the start page",
+
+  "pageTitle.member": "Member",
+  "pageTitle.group": "Group",
+  "pageTitle.route": "Route",
+
+  "discard.title": "Discard changes?",
+  "discard.text": "What you entered has not been saved.",
+  "discard.confirm": "Discard",
+  "discard.keep": "Keep editing",
 
   "common.empty": "–",
   "common.loading": "Loading…",
