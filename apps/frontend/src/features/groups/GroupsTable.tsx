@@ -34,7 +34,7 @@ export const GroupsTable = () => {
 
   return (
     <div className={styles.scroll}>
-      <table className={styles.table}>
+      <table className={styles.table} data-stacked>
         <caption className={styles.caption}>{t("groups.table.caption")}</caption>
         <thead>
           <tr>
@@ -53,12 +53,14 @@ export const GroupsTable = () => {
                   {groupName(group, t)}
                 </Link>
               </th>
-              <td className={styles.nowrap}>{formatPersonName(group.owner)}</td>
-              <td>{group.days.map((day) => t(weekdayKey(day))).join(", ")}</td>
-              <td className={styles.nowrap}>
+              <td className={styles.nowrap} data-label={t("groups.table.owner")}>
+                {formatPersonName(group.owner)}
+              </td>
+              <td data-wide-only>{group.days.map((day) => t(weekdayKey(day))).join(", ")}</td>
+              <td className={styles.nowrap} data-wide-only>
                 {t("groups.timeRange", { from: formatTimeOfDay(group.from), to: formatTimeOfDay(group.to) })}
               </td>
-              <td>
+              <td data-label={t("groups.table.members")}>
                 <GroupMemberCount group={group} />
               </td>
             </tr>

@@ -13,6 +13,7 @@
 }
 
 .row {
+  min-height: var(--space-16);
   gap: var(--space-4);
   padding: var(--space-2) var(--space-4);
   font-weight: var(--weight-semibold);
@@ -32,4 +33,50 @@
 
 .box:disabled {
   opacity: 0.6;
+}
+
+/* The round mark of a checklist row: big enough to read at arm's length. */
+.mark {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  margin: 0;
+  border: calc(2 * var(--border-width)) solid var(--color-green-dark-60);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-beige-10);
+  cursor: inherit;
+  transition: background-color var(--duration-fast) ease;
+}
+
+.mark::before {
+  content: "";
+  width: var(--space-4);
+  height: var(--space-4);
+  background-color: var(--color-beige-10);
+  clip-path: polygon(14% 47%, 0 62%, 38% 96%, 100% 20%, 85% 7%, 37% 67%);
+  transform: scale(0);
+  transition: transform var(--duration-fast) ease;
+}
+
+.mark:checked {
+  border-color: var(--color-green-dark);
+  background-color: var(--color-green-dark);
+}
+
+.mark:checked::before {
+  transform: scale(1);
+}
+
+.mark:disabled {
+  opacity: 0.6;
+}
+
+/* High contrast mode drops background colors, so the system draws the box. */
+@media (forced-colors: active) {
+  .mark {
+    appearance: auto;
+  }
 }

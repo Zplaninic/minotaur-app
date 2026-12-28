@@ -21,6 +21,7 @@
 }
 
 .item {
+  position: relative;
   display: grid;
   gap: var(--space-1);
   padding: var(--space-3) var(--space-4);
@@ -30,6 +31,20 @@
 
 .item a {
   font-weight: var(--weight-semibold);
+}
+
+/* The whole card opens its link, not only the text. */
+.item > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+}
+
+.names a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-8);
 }
 
 .detail {

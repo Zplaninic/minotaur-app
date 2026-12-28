@@ -9,6 +9,7 @@ import {
   type ActivityFilterValues,
 } from "../features/activity/ActivityFilters";
 import { ActivityTable } from "../features/activity/ActivityTable";
+import { NoAccess } from "../components/NoAccess";
 import { useMessages } from "../lib/messages";
 import styles from "./SettingsPage.module.css";
 
@@ -28,7 +29,7 @@ export const ActivityPage = () => {
   const [values, setValues] = useState(NO_ACTIVITY_FILTERS);
 
   if (!ability.can("read", "AuditEvent")) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
 
   return (

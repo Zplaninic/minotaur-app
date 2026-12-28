@@ -23,6 +23,13 @@
   cursor: pointer;
 }
 
+/* 16px text: iPhones zoom the page into fields with smaller text. */
+@media (width < 48rem) {
+  .sortSelect {
+    font-size: var(--text-md);
+  }
+}
+
 /* One row that scrolls sideways on narrow screens instead of wrapping into a wall of chips. */
 .chips {
   display: flex;

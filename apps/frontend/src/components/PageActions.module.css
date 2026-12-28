@@ -1,0 +1,22 @@
+.actions,
+.row,
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.row,
+.others {
+  flex-basis: 100%;
+}
+
+/* Only "More": it sits beside the title, and what it opens goes below both. */
+.beside {
+  display: contents;
+}
+
+.others[hidden] {
+  display: none;
+}

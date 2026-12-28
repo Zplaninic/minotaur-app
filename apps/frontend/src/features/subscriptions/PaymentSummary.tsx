@@ -60,7 +60,7 @@ export const PaymentSummary = () => {
           ))}
         </dl>
         <div className={styles.scroll}>
-          <table className={styles.table}>
+          <table className={styles.table} data-stacked>
             <caption className={styles.caption}>{t("payments.table.caption", { month: formatMonth(month) })}</caption>
             <thead>
               <tr>
@@ -80,9 +80,13 @@ export const PaymentSummary = () => {
               {data.bySubscription.map((row) => (
                 <tr key={row.id}>
                   <th scope="row">{row.name}</th>
-                  <td className={styles.number}>{formatNumber(row.members)}</td>
-                  <td className={styles.number}>{formatNumber(row.paid)}</td>
-                  <td className={styles.number}>
+                  <td className={styles.number} data-label={t("payments.table.members")}>
+                    {formatNumber(row.members)}
+                  </td>
+                  <td className={styles.number} data-label={t("payments.table.paid")}>
+                    {formatNumber(row.paid)}
+                  </td>
+                  <td className={styles.number} data-label={t("payments.table.collected")}>
                     {t("payments.collectedOf", {
                       collected: formatMoney(row.collected),
                       expected: formatMoney(row.expected),
@@ -98,7 +102,7 @@ export const PaymentSummary = () => {
           <p className={styles.state}>{t("payments.unpaidMembers.empty", { month: formatMonth(month) })}</p>
         ) : (
           <div className={styles.scroll}>
-            <table className={styles.table}>
+            <table className={styles.table} data-stacked>
               <caption className={styles.caption}>
                 {t("payments.unpaidMembers.caption", { month: formatMonth(month) })}
               </caption>
@@ -112,7 +116,7 @@ export const PaymentSummary = () => {
                 {data.unpaidMembers.map((member) => (
                   <tr key={member.id}>
                     <th scope="row">{formatPersonName(member)}</th>
-                    <td>{member.subscription.name}</td>
+                    <td data-label={t("payments.table.subscription")}>{member.subscription.name}</td>
                   </tr>
                 ))}
               </tbody>

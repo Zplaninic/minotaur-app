@@ -6,6 +6,7 @@ import { useAbility } from "../../api/auth";
 import { useArchiveMember, useMembers } from "../../api/members";
 import { Button } from "../../components/Button";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { EmailText } from "../../components/EmailText";
 import { GuardianList } from "../../components/GuardianList";
 import { formatCalendarDate, formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
@@ -73,7 +74,7 @@ export const MembersTable = ({ onEdit, unpaidOnly, search }: MembersTableProps) 
         className={[styles.scroll, members.isPlaceholderData ? styles.stale : ""].filter(Boolean).join(" ")}
         aria-busy={members.isPlaceholderData || undefined}
       >
-        <table className={styles.table}>
+        <table className={styles.table} data-stacked>
           <caption className={styles.caption}>{t("members.table.caption")}</caption>
           <thead>
             <tr>
@@ -94,14 +95,20 @@ export const MembersTable = ({ onEdit, unpaidOnly, search }: MembersTableProps) 
                   </Link>
                   {member.user?.role === "trainer" ? <span className={styles.label}>{t("members.trainerLabel")}</span> : null}
                 </th>
-                <td className={styles.nowrap}>{member.birthday ? formatCalendarDate(member.birthday) : t("common.empty")}</td>
-                <td>{orEmpty(member.email)}</td>
-                <td className={styles.nowrap}>{orEmpty(member.phone)}</td>
-                <td>
+                <td className={styles.nowrap} data-label={t("members.table.birthday")} data-empty={!member.birthday || undefined}>
+                  {member.birthday ? formatCalendarDate(member.birthday) : t("common.empty")}
+                </td>
+                <td data-label={t("members.table.email")} data-empty={!member.email || undefined}>
+                  {member.email ? <EmailText email={member.email} /> : t("common.empty")}
+                </td>
+                <td className={styles.nowrap} data-label={t("members.table.phone")} data-empty={!member.phone || undefined}>
+                  {orEmpty(member.phone)}
+                </td>
+                <td data-label={t("members.table.guardians")} data-empty={member.guardians.length === 0 || undefined}>
                   <GuardianList guardians={member.guardians} />
                 </td>
                 {canEdit || canDelete ? (
-                  <td className={styles.actions}>
+                  <td className={styles.actions} data-aside>
                     {canEdit ? (
                       <Button
                         variant="secondary"

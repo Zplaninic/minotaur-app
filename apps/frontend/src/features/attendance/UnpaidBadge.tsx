@@ -13,7 +13,7 @@ type UnpaidBadgeProps = {
 export const UnpaidBadge = ({ memberId }: UnpaidBadgeProps) => {
   const { t } = useMessages();
   const canRead = useAbility().can("read", "Subscription");
-  const overdue = useOverduePayments();
+  const overdue = useOverduePayments({ enabled: canRead });
   const months = canRead ? overdueMonthsOf(overdue.data, memberId) : [];
   if (months.length === 0) {
     return null;

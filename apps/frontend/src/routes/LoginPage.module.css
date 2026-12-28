@@ -22,6 +22,21 @@
   justify-content: center;
 }
 
+/* Phone: a centered crop of the logo file's empty edges, to bring the form up. */
+@media (width < 48rem) {
+  .brand img {
+    height: calc(var(--space-16) * 2.5);
+    object-fit: cover;
+  }
+}
+
+/* A full touch target for the link below the form. */
+.card > p > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-12);
+}
+
 .title {
   font-size: var(--text-2xl);
 }

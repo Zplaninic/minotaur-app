@@ -78,7 +78,7 @@ export const ActivityTable = ({ filters, filtered }: ActivityTableProps) => {
   return (
     <div className={styles.wrapper}>
       <div className={styles.scroll}>
-        <table className={styles.table}>
+        <table className={styles.table} data-stacked>
           <caption className={styles.caption}>{t("activity.table.caption")}</caption>
           <thead>
             <tr>
@@ -92,15 +92,18 @@ export const ActivityTable = ({ filters, filtered }: ActivityTableProps) => {
           <tbody>
             {items.map((event) => (
               <tr key={event.id}>
-                <td className={styles.nowrap}>
+                <td className={styles.nowrap} data-label={t("activity.table.when")}>
                   <time dateTime={event.createdAt}>{formatDateTime(event.createdAt)}</time>
                 </td>
-                <td>{event.actor ? formatPersonName(event.actor) : t("activity.system")}</td>
+                <td data-label={t("activity.table.who")}>{event.actor ? formatPersonName(event.actor) : t("activity.system")}</td>
                 <th scope="row">{t(auditActionKey(event.action))}</th>
-                <td>
+                <td data-label={t("activity.table.target")} data-empty={targetLines(event, t).length === 0 || undefined}>
                   <Lines lines={targetLines(event, t)} />
                 </td>
-                <td>
+                <td
+                  data-label={t("activity.table.details")}
+                  data-empty={describeChanges(event.changes, t).length === 0 || undefined}
+                >
                   <Lines lines={describeChanges(event.changes, t)} />
                 </td>
               </tr>

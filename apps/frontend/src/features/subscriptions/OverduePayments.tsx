@@ -34,7 +34,7 @@ export const OverduePayments = () => {
       <>
         <p className={styles.owed}>{t("overdue.total", { total: formatMoney(overdue.data.total) })}</p>
         <div className={styles.scroll}>
-          <table className={styles.table}>
+          <table className={styles.table} data-stacked>
             <caption className={styles.caption}>{t("overdue.table.caption")}</caption>
             <thead>
               <tr>
@@ -49,7 +49,7 @@ export const OverduePayments = () => {
               {overdue.data.items.map((member) => (
                 <tr key={member.id}>
                   <th scope="row">{formatPersonName(member)}</th>
-                  <td>
+                  <td data-label={t("overdue.table.months")}>
                     <ul className={styles.months}>
                       {member.months.map((entry) => (
                         <li key={entry.month}>
@@ -63,7 +63,7 @@ export const OverduePayments = () => {
                       ))}
                     </ul>
                   </td>
-                  <td className={styles.number}>{formatMoney(member.total)}</td>
+                  <td className={styles.number} data-aside>{formatMoney(member.total)}</td>
                 </tr>
               ))}
             </tbody>

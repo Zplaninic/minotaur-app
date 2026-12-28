@@ -8,10 +8,6 @@
   box-shadow: var(--shadow-raised);
 }
 
-.section h2 {
-  font-size: var(--text-2xl);
-}
-
 .list {
   display: grid;
   gap: var(--space-2);
@@ -32,6 +28,39 @@
 .name {
   flex: 1;
   font-weight: var(--weight-semibold);
+}
+
+/* Phone: the range goes below the name, so the buttons always fit beside them. */
+@media (width < 48rem) {
+  .section {
+    padding: var(--space-4);
+  }
+
+  .item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 0 var(--space-2);
+  }
+
+  .item > * {
+    grid-row: 1 / span 2;
+  }
+
+  .item > .name {
+    grid-row: 1;
+    grid-column: 2;
+    overflow-wrap: anywhere;
+  }
+
+  .item > .detail {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .item > button {
+    padding-inline: var(--space-3);
+    font-size: var(--text-sm);
+  }
 }
 
 .detail {

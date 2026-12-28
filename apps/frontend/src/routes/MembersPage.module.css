@@ -11,12 +11,6 @@
   gap: var(--space-4);
 }
 
-.headerActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -40,6 +34,7 @@
 }
 
 .filter input {
+  flex: none;
   width: var(--space-6);
   height: var(--space-6);
   margin: 0;

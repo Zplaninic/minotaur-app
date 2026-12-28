@@ -16,23 +16,27 @@ import { useAbility } from "../api/auth";
 import { useGroup } from "../api/groups";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
+import { PageActions } from "../components/PageActions";
 import { AddMonthMemberForm } from "../features/attendance/AddMonthMemberForm";
 import { AddSessionForm } from "../features/attendance/AddSessionForm";
 import navStyles from "../features/attendance/Attendance.module.css";
 import { AttendanceError } from "../features/attendance/AttendanceError";
+import { AttendanceOffline } from "../features/attendance/AttendanceOffline";
 import { attendanceCsvRows } from "../features/attendance/attendanceCsv";
 import { AttendanceGrid } from "../features/attendance/AttendanceGrid";
 import { CreateMonthSessions } from "../features/attendance/CreateMonthSessions";
+import { SessionBar } from "../features/attendance/SessionBar";
 import { SessionChecklist } from "../features/attendance/SessionChecklist";
 import { groupName } from "../features/groups/groupName";
 import { MemberForm } from "../features/members/MemberForm";
 import { downloadCsv } from "../lib/downloadCsv";
-import { formatMonth, formatSessionDate } from "../lib/format";
+import { formatMonth, formatNumber, formatSessionDate } from "../lib/format";
 import { useMessages } from "../lib/messages";
 import { useNarrowScreen } from "../lib/useNarrowScreen";
 import { useToday } from "../lib/useToday";
 import styles from "./AttendancePage.module.css";
 import { LoadingState } from "../components/LoadingState";
+import { NoAccess } from "../components/NoAccess";
 import { TableSkeleton } from "../components/TableSkeleton";
 
 const ROUTE = "/app/groups/$groupId/attendance";
@@ -60,7 +64,7 @@ export const AttendancePage = () => {
   };
 
   if (!ability.can("read", "Attendance")) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
 
   const goTo = (target: Month, targetPick: SessionPick) => {
@@ -72,13 +76,21 @@ export const AttendancePage = () => {
 
   const sessions = attendance.data?.sessions ?? [];
   const session = resolveSession(sessions, pick, today);
+  const members = attendance.data?.members ?? [];
   const step = (direction: -1 | 1) => {
     const next = stepSession(sessions, month, session?.id, direction);
     goTo(next.month, next.pick);
   };
 
+  const notices = (
+    <>
+      <AttendanceError groupId={groupId} month={month} />
+      <AttendanceOffline groupId={groupId} month={month} />
+    </>
+  );
+
   return (
-    <div className={styles.page} data-layout="wide">
+    <div className={styles.page} data-layout="wide" data-sticky-bar={narrow || undefined}>
       <Link to="/groups/$groupId" params={{ groupId }} className={styles.back}>
         {t("attendance.back")}
       </Link>
@@ -88,7 +100,7 @@ export const AttendancePage = () => {
           <h1>{t("attendance.title")}</h1>
           {group.isSuccess ? <p className={styles.group}>{groupName(group.data, t)}</p> : null}
         </div>
-        <div className={styles.actions}>
+        <PageActions>
           {ability.can("export", "Attendance") && attendance.isSuccess && attendance.data.members.length > 0 ? (
             <Button
               variant="secondary"
@@ -112,32 +124,25 @@ export const AttendancePage = () => {
               {t("attendance.addSession")}
             </Button>
           ) : null}
-        </div>
+        </PageActions>
       </div>
 
       {narrow ? (
-        <nav className={navStyles.nav} aria-label={t("attendance.sessionNav")}>
-          <button
-            type="button"
-            className={navStyles.arrow}
-            onClick={() => step(-1)}
-            disabled={!hasPreviousSession(sessions, month, session?.id)}
-            aria-label={t("attendance.previousSession")}
-          >
-            ‹
-          </button>
-          <p className={navStyles.navLabel} aria-live="polite">
-            {session ? formatSessionDate(session.date) : formatMonth(month)}
-          </p>
-          <button
-            type="button"
-            className={navStyles.arrow}
-            onClick={() => step(1)}
-            aria-label={t("attendance.nextSession")}
-          >
-            ›
-          </button>
-        </nav>
+        <SessionBar
+          title={session ? formatSessionDate(session.date) : formatMonth(month)}
+          count={
+            session && members.length > 0
+              ? t("attendance.count", {
+                  count: formatNumber(members.filter((member) => member.attendedSessionIds.includes(session.id)).length),
+                  total: formatNumber(members.length),
+                })
+              : undefined
+          }
+          canGoBack={hasPreviousSession(sessions, month, session?.id)}
+          onStep={step}
+        >
+          {notices}
+        </SessionBar>
       ) : (
         <nav className={navStyles.nav} aria-label={t("attendance.monthNav")}>
           {hasPreviousMonth(month) ? (
@@ -173,7 +178,7 @@ export const AttendancePage = () => {
         </nav>
       )}
 
-      <AttendanceError groupId={groupId} month={month} />
+      {narrow ? null : notices}
 
       <AttendanceBody
         groupId={groupId}
@@ -252,7 +257,7 @@ const AttendanceBody = ({
   onRetry,
 }: AttendanceBodyProps) => {
   const { errorMessage, t } = useMessages();
-  // Kept here so it stays on while stepping between months and sessions.
+  // Kept here so it stays on while stepping between months.
   const [editing, setEditing] = useState(false);
   if (error) {
     return (
@@ -289,8 +294,12 @@ const AttendanceBody = ({
     ? session !== undefined && isFutureDate(session.date, today)
     : attendance.sessions.some((item) => isFutureDate(item.date, today));
 
+  // On phones above the list, where it explains why nothing can be ticked.
+  const futureHint = hasFuture ? <p className={navStyles.hint}>{t("attendance.futureHint")}</p> : null;
+
   return (
     <>
+      {narrow ? futureHint : null}
       {narrow && session ? (
         <SessionChecklist
           groupId={groupId}
@@ -298,8 +307,6 @@ const AttendanceBody = ({
           session={session}
           members={members}
           today={today}
-          editing={editing}
-          onEditingChange={setEditing}
         />
       ) : (
         <AttendanceGrid
@@ -311,7 +318,7 @@ const AttendanceBody = ({
           onEditingChange={setEditing}
         />
       )}
-      {hasFuture ? <p className={navStyles.hint}>{t("attendance.futureHint")}</p> : null}
+      {narrow ? null : futureHint}
     </>
   );
 };

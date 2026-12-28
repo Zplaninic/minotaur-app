@@ -19,6 +19,8 @@ import { useMessages, weekdayKey } from "../lib/messages";
 import { useToday } from "../lib/useToday";
 import styles from "./GroupPage.module.css";
 import { LoadingState } from "../components/LoadingState";
+import { NoAccess } from "../components/NoAccess";
+import { PageActions } from "../components/PageActions";
 
 export const GroupPage = () => {
   const { errorMessage, t } = useMessages();
@@ -46,7 +48,7 @@ export const GroupPage = () => {
   };
 
   if (!ability.can("read", "Group")) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
 
   return (
@@ -69,8 +71,16 @@ export const GroupPage = () => {
       {group.isSuccess ? (
         <>
           <div className={styles.header}>
-            <h1>{groupName(group.data, t)}</h1>
-            <div className={styles.headerActions}>
+            <h1 className={styles.title}>{groupName(group.data, t)}</h1>
+            <PageActions
+              primary={
+                ability.can("read", "Attendance") ? (
+                  <Link to="/groups/$groupId/attendance" params={{ groupId }} search={{}} className={styles.attendance}>
+                    {t("group.attendance")}
+                  </Link>
+                ) : null
+              }
+            >
               {ability.can("update", "Group") ? (
                 <Button variant="secondary" onClick={() => setEditing(true)}>
                   {t("group.edit")}
@@ -81,12 +91,7 @@ export const GroupPage = () => {
                   {t("group.delete")}
                 </Button>
               ) : null}
-              {ability.can("read", "Attendance") ? (
-                <Link to="/groups/$groupId/attendance" params={{ groupId }} search={{}} className={styles.attendance}>
-                  {t("group.attendance")}
-                </Link>
-              ) : null}
-            </div>
+            </PageActions>
           </div>
           <dl className={styles.facts}>
             <div>

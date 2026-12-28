@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useAbility } from "../api/auth";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
+import { NoAccess } from "../components/NoAccess";
 import { AddEnrollmentRequest } from "../features/enrollments/AddEnrollmentRequest";
 import { EnrollmentRequestList } from "../features/enrollments/EnrollmentRequestList";
 import { enrollmentStateKey, useMessages } from "../lib/messages";
@@ -18,7 +19,7 @@ export const EnrollmentsPage = () => {
   const close = () => setAdding(false);
 
   if (!ability.can("read", "EnrollmentRequest")) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
 
   return (

@@ -4,7 +4,12 @@
 }
 
 .back {
+  display: inline-flex;
+  align-items: center;
   justify-self: start;
+  /* A full touch target that takes up only the text's height. */
+  min-height: var(--space-12);
+  margin-block: calc(-1 * var(--space-3));
   font-weight: var(--weight-semibold);
   text-underline-offset: var(--space-1);
 }
@@ -18,6 +23,7 @@
 }
 
 .label {
+  display: inline-block;
   margin-left: var(--space-3);
   padding: 0 var(--space-3);
   border-radius: var(--radius-pill);
@@ -76,6 +82,25 @@
   background-color: var(--color-beige-10);
   box-shadow: var(--shadow-raised);
   overflow-wrap: anywhere;
+}
+
+/* Tapped to call or write, so as tall as a button. */
+.card > a:not(.cardTitle) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-12);
+}
+
+/* The same height here, but reaching past the text so that it stays in line
+   with the facts beside it. */
+.facts a {
+  position: relative;
+}
+
+.facts a::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--space-3)) 0;
 }
 
 .cardTitle {

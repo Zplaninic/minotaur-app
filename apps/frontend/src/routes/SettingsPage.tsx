@@ -1,6 +1,7 @@
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useAbility } from "../api/auth";
+import { NoAccess } from "../components/NoAccess";
 import { useMessages } from "../lib/messages";
 import styles from "./SettingsPage.module.css";
 
@@ -21,7 +22,7 @@ export const SettingsPage = () => {
   }, [path]);
 
   if (!ability.can("read", "Team")) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
 
   return (

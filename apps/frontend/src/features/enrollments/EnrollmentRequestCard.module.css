@@ -49,6 +49,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Phone: less padding around a card in a card. */
+@media (width < 48rem) {
+  .card {
+    padding: var(--space-4);
+  }
+}
+
 .children {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
@@ -104,6 +111,7 @@
 }
 
 .raw summary {
+  padding-block: var(--space-3);
   cursor: pointer;
   font-weight: var(--weight-semibold);
 }

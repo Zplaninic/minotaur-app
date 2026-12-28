@@ -5,6 +5,7 @@ import { useAbility } from "../api/auth";
 import { routePhotoUrl, useListedRoute, useRoute } from "../api/routes";
 import { Button } from "../components/Button";
 import { LoadingState } from "../components/LoadingState";
+import { NoAccess } from "../components/NoAccess";
 import { HoldRoleLegend } from "../features/routes/HoldRoleLegend";
 import { PhotoViewSwitch } from "../features/routes/PhotoViewSwitch";
 import { RouteCommentForm } from "../features/routes/RouteCommentForm";
@@ -36,7 +37,7 @@ export const RoutePage = () => {
   const listSearch = routeListSearch.catch({}).parse(useLocation({ select: (location) => location.state.routeListSearch }) ?? {});
 
   if (!ability.can("read", "Route")) {
-    return <p role="alert">{t("auth.noAccess")}</p>;
+    return <NoAccess />;
   }
 
   const canSet = ability.can("update", "Route");

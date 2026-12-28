@@ -25,6 +25,11 @@
   border-radius: var(--radius-md);
 }
 
+/* A page with its own bar at the top of the screen: the header scrolls away. */
+.header:has(+ .main > [data-sticky-bar]) {
+  position: static;
+}
+
 /* Phone: a menu button; the links open in a panel below. */
 .menuButton {
   margin-left: auto;
@@ -146,6 +151,12 @@
   max-width: var(--width-page);
   margin: 0 auto;
   padding: var(--space-8) var(--space-4) var(--space-16);
+}
+
+@media (width < 48rem) {
+  .main {
+    padding-top: var(--space-6);
+  }
 }
 
 /* A page marked data-layout="wide" gets a third more room, for wide tables.
