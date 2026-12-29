@@ -13,6 +13,7 @@ import {
   memberQueries,
   routeQueries,
   shiftMonth,
+  discountQueries,
   subscriptionQueries,
   teamQueries,
 } from "@repo/shared/client";
@@ -118,6 +119,7 @@ export const prefetchRouteEdit = (queryClient: QueryClient, routeId: string): vo
 export const prefetchSubscriptions = (queryClient: QueryClient, month: Month): void => {
   if (allowed(queryClient, "Subscription")) {
     void queryClient.prefetchQuery(subscriptionQueries.list(api));
+    void queryClient.prefetchQuery(discountQueries.list(api));
     void queryClient.prefetchQuery(subscriptionQueries.summary(api, month));
     void queryClient.prefetchQuery(subscriptionQueries.overdue(api));
   }

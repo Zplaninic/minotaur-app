@@ -61,6 +61,8 @@ enum AuditAction {
   month_comment_set
   subscription_created
   subscription_updated
+  discount_created
+  discount_updated
   enrollment_request_created
   enrollment_request_deleted
   enrollment_child_group_set
@@ -105,6 +107,7 @@ model Org {
   guardians          Guardian[]
   groups             Group[]
   subscriptions      Subscription[]
+  discounts          Discount[]
   enrollmentRequests EnrollmentRequest[]
   auditEvents        AuditEvent[]
   gradeBands         GradeBand[]
@@ -131,39 +134,39 @@ model Guardian {
 }
 
 model Member {
-  id                  Int                @id @default(autoincrement())
-  orgId               Int
-  name                String
-  surname             String?
-  birthday            DateTime?          @db.Date
+  id               Int                @id @default(autoincrement())
+  orgId            Int
+  name             String
+  surname          String?
+  birthday         DateTime?          @db.Date
   // Shows the "New" badge in groups and on attendance. Set when the member
   // comes in through an enrollment request; trainers and admins clear it.
-  isNew               Boolean            @default(false)
-  taxNumber           String?
-  // Whole percent off every month's subscription; 0 means no discount. Copied
-  // to each month. The description says why, for admins only.
-  discountPercent     Int                @default(0) @db.SmallInt
-  discountDescription String?
-  email               String?
-  phone               String?
-  createdAt           DateTime           @default(now()) @db.Timestamptz
-  updatedAt           DateTime           @updatedAt @db.Timestamptz
+  isNew            Boolean            @default(false)
+  taxNumber        String?
+  // The saved discount the member has; its percent is copied to each month.
+  discountId       Int?
+  email            String?
+  phone            String?
+  createdAt        DateTime           @default(now()) @db.Timestamptz
+  updatedAt        DateTime           @updatedAt @db.Timestamptz
   // Set when the member is archived. Archived members are hidden but kept for history.
-  deletedAt           DateTime?          @db.Timestamptz
-  org                 Org                @relation(fields: [orgId], references: [id], onDelete: Restrict)
-  guardians           MemberGuardian[]
-  enrollments         EnrollmentChild[]
-  groupMemberships    GroupMember[]
-  attendance          Attendance[]
-  monthMemberships    GroupMonthMember[]
-  months              MemberMonth[]
-  auditEvents         AuditEvent[]       @relation("AuditMember")
-  user                User?
+  deletedAt        DateTime?          @db.Timestamptz
+  org              Org                @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  discount         Discount?          @relation(fields: [discountId], references: [id], onDelete: Restrict)
+  guardians        MemberGuardian[]
+  enrollments      EnrollmentChild[]
+  groupMemberships GroupMember[]
+  attendance       Attendance[]
+  monthMemberships GroupMonthMember[]
+  months           MemberMonth[]
+  auditEvents      AuditEvent[]       @relation("AuditMember")
+  user             User?
 
   // An OIB is unique within an org. An archived member's OIB is free again,
   // so the same person can come back.
   @@unique([orgId, taxNumber], map: "member_orgId_taxNumber_key", where: raw("(\"deletedAt\" IS NULL)"))
   @@index([orgId])
+  @@index([discountId])
   @@map("member")
 }
 
@@ -337,7 +340,7 @@ model MemberMonth {
   // Euro cents: for the month, or for each attended day if billed daily.
   subscriptionPrice           Int?
   subscriptionSessionsPerWeek Int?
-  // The member's discount, copied when the month is created. A later change
+  // The percent of the member's discount, copied when the month is created. A later change
   // updates the current and later months, never past ones.
   discountPercent             Int                @default(0) @db.SmallInt
   // Only a month with a subscription can be paid.
@@ -377,6 +380,23 @@ model Subscription {
   @@map("subscription")
 }
 
+// A discount the club offers, e.g. "Family, 2 members" with 10 percent.
+model Discount {
+  id          Int          @id @default(autoincrement())
+  orgId       Int
+  name        String
+  // Whole percent off every month's subscription, 1 to 100.
+  percent     Int          @db.SmallInt
+  createdAt   DateTime     @default(now()) @db.Timestamptz
+  updatedAt   DateTime     @updatedAt @db.Timestamptz
+  org         Org          @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  members     Member[]
+  auditEvents AuditEvent[]
+
+  @@unique([orgId, name])
+  @@map("discount")
+}
+
 // One write in the system: who did what, to which records. Written in the
 // same transaction as the change. Holds ids, never copies of personal values.
 model AuditEvent {
@@ -390,6 +410,7 @@ model AuditEvent {
   memberId            Int?
   groupId             Int?
   subscriptionId      Int?
+  discountId          Int?
   enrollmentRequestId Int?
   enrollmentChildId   Int?
   // The first day of the month, for month and attendance events.
@@ -405,6 +426,7 @@ model AuditEvent {
   member              Member?            @relation("AuditMember", fields: [memberId], references: [id], onDelete: SetNull)
   group               Group?             @relation(fields: [groupId], references: [id], onDelete: SetNull)
   subscription        Subscription?      @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  discount            Discount?          @relation(fields: [discountId], references: [id], onDelete: SetNull)
   enrollmentRequest   EnrollmentRequest? @relation(fields: [enrollmentRequestId], references: [id], onDelete: SetNull)
   enrollmentChild     EnrollmentChild?   @relation(fields: [enrollmentChildId], references: [id], onDelete: SetNull)
 
@@ -415,6 +437,7 @@ model AuditEvent {
   @@index([memberId])
   @@index([groupId])
   @@index([subscriptionId])
+  @@index([discountId])
   @@index([enrollmentRequestId])
   @@index([enrollmentChildId])
   @@map("audit_event")

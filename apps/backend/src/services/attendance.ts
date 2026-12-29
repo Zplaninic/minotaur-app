@@ -132,9 +132,9 @@ export const ensureMemberMonths = async (
   }
   const members = await db.member.findMany({
     where: { id: { in: missing } },
-    select: { id: true, discountPercent: true },
+    select: { id: true, discount: { select: { percent: true } } },
   });
-  const discounts = new Map(members.map((member) => [member.id, member.discountPercent]));
+  const discounts = new Map(members.map((member) => [member.id, member.discount?.percent ?? 0]));
   await db.memberMonth.createMany({
     data: missing.map((memberId) => ({
       memberId,

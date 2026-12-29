@@ -30,6 +30,7 @@ const event = (id: string, overrides: Partial<AuditEventResponse> = {}): AuditEv
   user: null,
   group: null,
   subscription: { id: "1", name: "Kids 2x" },
+  discount: null,
   enrollmentRequestId: null,
   enrollmentChild: null,
   month: "2026-11",
