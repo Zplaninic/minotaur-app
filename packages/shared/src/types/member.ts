@@ -2,6 +2,7 @@ import { z } from "zod";
 import { id, paginatedResponse, paginationQuery } from "./common.js";
 import { createGuardianBody, guardianResponse } from "./guardian.js";
 import { email, personName, phone } from "./person.js";
+import { discountPercent } from "./subscription.js";
 import { memberUserResponse } from "./user.js";
 
 // Members younger than this need at least one guardian.
@@ -62,6 +63,34 @@ export type MemberParams = z.infer<typeof memberParams>;
 // Sets or removes the "New" badge, shown in groups and on attendance.
 export const setMemberNewBody = z.object({ isNew: z.boolean() });
 export type SetMemberNewBody = z.infer<typeof setMemberNewBody>;
+
+export const MAX_DISCOUNT_DESCRIPTION_LENGTH = 200;
+
+// A member's standing discount. For admins only, so it is not in memberResponse.
+export const memberDiscountResponse = z.object({
+  discountPercent,
+  // Why the member has it.
+  discountDescription: z.string().nullable(),
+});
+export type MemberDiscountResponse = z.infer<typeof memberDiscountResponse>;
+
+// Also changes the current month, paid or not, and later months. Blank text
+// means no description; without a discount there is nothing to describe.
+export const setMemberDiscountBody = z
+  .object({
+    discountPercent,
+    discountDescription: z
+      .string()
+      .trim()
+      .max(MAX_DISCOUNT_DESCRIPTION_LENGTH)
+      .nullable()
+      .transform((value) => (value === "" ? null : value)),
+  })
+  .refine((body) => body.discountPercent > 0 || body.discountDescription === null, {
+    message: "A description needs a discount",
+    path: ["discountPercent"],
+  });
+export type SetMemberDiscountBody = z.infer<typeof setMemberDiscountBody>;
 
 export const memberResponse = z.object({
   id,

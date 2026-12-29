@@ -232,7 +232,7 @@ describe("AttendanceScreen", () => {
       ...attendance,
       members: attendance.members.map((member) =>
         member.id === "4"
-          ? { ...member, subscription: { id: "1", billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000, days: null, amount: 3000 }, paid: true }
+          ? { ...member, subscription: { id: "1", billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000, days: null, discountPercent: 0, amount: 3000 }, paid: true }
           : member,
       ),
     };

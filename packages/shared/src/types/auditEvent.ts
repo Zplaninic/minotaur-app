@@ -10,6 +10,7 @@ export const auditAction = z.enum([
   "member_archived",
   "member_role_changed",
   "member_new_set",
+  "member_discount_set",
   "login_created",
   "login_password_set",
   "group_created",

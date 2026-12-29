@@ -1,6 +1,7 @@
-import type { CreateMemberBody, GroupResponse, ImportMembersBody, ListMembersResponse, MemberResponse, UpdateMemberBody } from "@repo/shared";
+import type { CreateMemberBody, GroupResponse, ImportMembersBody, ListMembersResponse, MemberResponse, SetMemberDiscountBody, UpdateMemberBody } from "@repo/shared";
 import {
   archiveMember,
+  setMemberDiscount,
   setMemberNew,
   createMember,
   fetchAllMembers,
@@ -10,6 +11,7 @@ import {
   keysToInvalidateAfterSetMemberNew,
   keysToInvalidateAfterCreateMember,
   keysToInvalidateAfterImportMembers,
+  keysToInvalidateAfterMonthPaymentChange,
   keysToInvalidateAfterUpdateMember,
   memberHistoryQueries,
   memberKeys,
@@ -40,6 +42,21 @@ export const useMember = (memberId: string, options: QueryToggle = {}) => {
 // The member's groups and months: subscription, payment, attendance, comment.
 export const useMemberHistory = (memberId: string, options: QueryToggle = {}) =>
   useQuery({ ...memberHistoryQueries.detail(api, memberId), ...options });
+
+// For those who may see payments.
+export const useMemberDiscount = (memberId: string) => useQuery(memberQueries.discount(api, memberId));
+
+export const useSetMemberDiscount = (memberId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SetMemberDiscountBody) => setMemberDiscount(api, memberId, body),
+    onSuccess: async () => {
+      await Promise.all(
+        keysToInvalidateAfterMonthPaymentChange.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      );
+    },
+  });
+};
 
 // Every member of the club, for pickers.
 export const useAllMembers = () => useQuery(memberQueries.everyone(api));

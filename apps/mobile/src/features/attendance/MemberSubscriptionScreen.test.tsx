@@ -34,7 +34,7 @@ const attendance: GroupAttendanceResponse = {
       name: "Leo",
       surname: "Perić",
       attendedSessionIds: [],
-      subscription: { id: "1", billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000, days: null, amount: 3000 },
+      subscription: { id: "1", billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000, days: null, discountPercent: 0, amount: 3000 },
       paid: false,
       comment: null,
       isNew: false,

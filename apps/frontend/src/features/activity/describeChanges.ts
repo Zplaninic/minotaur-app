@@ -1,5 +1,5 @@
 import { subscriptionBilling, weekday, type AuditChange, type AuditValue } from "@repo/shared";
-import { formatMoney, formatNumber, formatPersonName, formatTimeOfDay } from "../../lib/format";
+import { formatMoney, formatNumber, formatPercent, formatPersonName, formatTimeOfDay } from "../../lib/format";
 import { auditFieldKey, auditRoleKey, type Translate, weekdayKey } from "../../lib/messages";
 
 const formatValue = (field: string, value: AuditValue, t: Translate): string => {
@@ -23,6 +23,9 @@ const formatValue = (field: string, value: AuditValue, t: Translate): string => 
     return value.kind === "subscription" ? value.name : formatPersonName(value);
   }
   if (typeof value === "number") {
+    if (field === "discountPercent") {
+      return formatPercent(value / 100);
+    }
     return field === "price" ? formatMoney(value) : formatNumber(value);
   }
   if (field === "from" || field === "to") {

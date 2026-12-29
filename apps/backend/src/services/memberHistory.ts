@@ -3,7 +3,7 @@ import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { monthStart, toIsoDate, toTimeOfDay } from "./dates.js";
-import { toMonthMemberSubscription } from "./attendance.js";
+import { toMonthMemberSubscription, type DiscountOptions } from "./attendance.js";
 import { requireDbId, toApiId } from "./ids.js";
 import { loadAttendedDays } from "./monthCost.js";
 
@@ -54,7 +54,12 @@ const countBy = (keys: readonly string[]): Map<string, number> => {
 
 // A member's current groups and every month from FIRST_MONTH on that
 // they were on a roster, newest first, with how many of each group's sessions they attended.
-export const getMemberHistory = async (db: Db, orgId: number, memberId: string): Promise<MemberHistoryResponse> => {
+export const getMemberHistory = async (
+  db: Db,
+  orgId: number,
+  memberId: string,
+  options: DiscountOptions = {},
+): Promise<MemberHistoryResponse> => {
   const memberDbId = requireDbId(memberId, "Member not found");
   const member = await db.member.findUnique({
     where: { id: memberDbId, orgId, deletedAt: null },
@@ -69,6 +74,7 @@ export const getMemberHistory = async (db: Db, orgId: number, memberId: string):
         select: {
           month: true,
           subscriptionPrice: true,
+          discountPercent: true,
           subscriptionSessionsPerWeek: true,
           subscription: { select: { id: true, name: true, billing: true } },
           paid: true,
@@ -103,7 +109,7 @@ export const getMemberHistory = async (db: Db, orgId: number, memberId: string):
     groups: member.groupMemberships.map(({ group }) => toHistoryGroup(group)),
     months: member.months.map((row) => ({
       month: toIsoDate(row.month).slice(0, 7),
-      subscription: toMonthMemberSubscription(row, attendedDays({ memberId: memberDbId, month: row.month })),
+      subscription: toMonthMemberSubscription(row, attendedDays({ memberId: memberDbId, month: row.month }), options),
       paid: row.paid,
       comment: row.comment,
       groups: row.rosters.map(({ group }) => ({

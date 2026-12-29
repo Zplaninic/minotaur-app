@@ -33,10 +33,12 @@ export const loadAttendedDays = async (
   return (row) => days.get(keyOf(row.memberId, row.month))?.size ?? 0;
 };
 
-// What a month costs a member, at the price copied to it.
+// What a month costs a member, at the price and discount copied to it. The
+// discount comes off the whole month, so it is rounded to a cent only once.
 export const monthCost = (
-  billing: SubscriptionBilling,
-  price: number,
+  { billing, price, discountPercent }: { billing: SubscriptionBilling; price: number; discountPercent: number },
   attendedDays: number,
-): { days: number | null; amount: number } =>
-  billing === "daily" ? { days: attendedDays, amount: price * attendedDays } : { days: null, amount: price };
+): { days: number | null; amount: number } => {
+  const days = billing === "daily" ? attendedDays : null;
+  return { days, amount: Math.round((price * (days ?? 1) * (100 - discountPercent)) / 100) };
+};

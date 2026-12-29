@@ -23,6 +23,10 @@
   opacity: 0.6;
 }
 
+.discount {
+  font-size: var(--text-xs);
+}
+
 .error {
   border-radius: var(--radius-sm);
   padding: var(--space-1) var(--space-2);

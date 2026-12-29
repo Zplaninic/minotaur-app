@@ -61,7 +61,7 @@ export const keysToInvalidateAfterAttendanceChange = [
   memberKeys.all,
 ] as const;
 
-// A member's subscription or Paid for a month: the sheets, the summary, the
+// A member's subscription, discount or Paid for a month: the sheets, the summary, the
 // overdue list and the members filtered by unpaid months.
 export const keysToInvalidateAfterMonthPaymentChange = [
   attendanceKeys.all,

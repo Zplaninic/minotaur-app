@@ -355,7 +355,7 @@ describe("month subscriptions", () => {
     await setMonthSubscription(prisma, actor, target("2026-11"), subscription.id);
     await updateSubscription(prisma, actor, subscription.id, { billing: "monthly", name: "Kids", sessionsPerWeek: 3, price: 6000 });
 
-    expect(await subscriptionIn("2026-11")).toEqual({ id: subscription.id, billing: "monthly", name: "Kids", sessionsPerWeek: 2, price: 4500, days: null, amount: 4500 });
+    expect(await subscriptionIn("2026-11")).toEqual({ id: subscription.id, billing: "monthly", name: "Kids", sessionsPerWeek: 2, price: 4500, days: null, discountPercent: null, amount: 4500 });
   });
 
   it("clears a subscription", async () => {
@@ -375,7 +375,7 @@ describe("month subscriptions", () => {
     // November is skipped: December carries over from October.
     await createMonthSessions(prisma, actor, groupId, "2026-12", TODAY);
 
-    expect(await subscriptionIn("2026-12")).toEqual({ id: subscription.id, billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 5000, days: null, amount: 5000 });
+    expect(await subscriptionIn("2026-12")).toEqual({ id: subscription.id, billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 5000, days: null, discountPercent: null, amount: 5000 });
   });
 
   it("carries a cleared subscription as none", async () => {

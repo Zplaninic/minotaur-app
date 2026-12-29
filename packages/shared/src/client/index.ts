@@ -14,6 +14,7 @@ export * from "./groups.js";
 export * from "./guardians.js";
 export * from "./gradeBandDraft.js";
 export * from "./gradeBands.js";
+export * from "./memberDiscountDraft.js";
 export * from "./memberDraft.js";
 export * from "./memberHistory.js";
 export * from "./memberImport.js";

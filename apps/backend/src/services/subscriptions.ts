@@ -130,7 +130,7 @@ const dailyMemberIds = (
 ): number[] => [...new Set(rows.filter((row) => row.subscription?.billing === "daily").map((row) => row.memberId))];
 
 // One month's money over the members who have a subscription that month,
-// at the prices copied when it was set. A daily subscription costs nothing
+// at the prices and discounts copied to it. A daily subscription costs nothing
 // until the member attends, so members without a day are left out.
 export const getSubscriptionSummary = async (
   db: Db,
@@ -143,6 +143,7 @@ export const getSubscriptionSummary = async (
       memberId: true,
       month: true,
       subscriptionPrice: true,
+      discountPercent: true,
       paid: true,
       subscription: { select: { id: true, name: true, billing: true } },
       member: { select: { id: true, name: true, surname: true } },
@@ -154,7 +155,10 @@ export const getSubscriptionSummary = async (
     if (!row.subscription || row.subscriptionPrice === null) {
       return [];
     }
-    const { days, amount } = monthCost(row.subscription.billing, row.subscriptionPrice, attendedDays(row));
+    const { days, amount } = monthCost(
+      { billing: row.subscription.billing, price: row.subscriptionPrice, discountPercent: row.discountPercent },
+      attendedDays(row),
+    );
     return days === 0
       ? []
       : [
@@ -212,6 +216,7 @@ export const listOverduePayments = async (db: Db, orgId: number, today: string):
       memberId: true,
       month: true,
       subscriptionPrice: true,
+      discountPercent: true,
       subscription: { select: { id: true, name: true, billing: true } },
       member: { select: { id: true, name: true, surname: true } },
     },
@@ -225,7 +230,10 @@ export const listOverduePayments = async (db: Db, orgId: number, today: string):
     if (!row.subscription || row.subscriptionPrice === null) {
       continue;
     }
-    const { days, amount } = monthCost(row.subscription.billing, row.subscriptionPrice, attendedDays(row));
+    const { days, amount } = monthCost(
+      { billing: row.subscription.billing, price: row.subscriptionPrice, discountPercent: row.discountPercent },
+      attendedDays(row),
+    );
     if (days === 0) {
       continue;
     }

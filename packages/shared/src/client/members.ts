@@ -2,10 +2,12 @@ import { z } from "zod";
 import { MAX_PAGE_SIZE, type PaginationQuery } from "../types/common.js";
 import {
   listMembersResponse,
+  memberDiscountResponse,
   memberResponse,
   type CreateMemberBody,
   type ListMembersResponse,
   type MemberResponse,
+  type SetMemberDiscountBody,
   type UpdateMemberBody,
 } from "../types/member.js";
 import type { ApiClient } from "./apiClient.js";
@@ -21,6 +23,7 @@ export const memberKeys = {
     [...memberKeys.all, "pages", pageSize, unpaid, search.trim()] as const,
   everyone: () => [...memberKeys.all, "everyone"] as const,
   detail: (memberId: string) => [...memberKeys.all, "detail", memberId] as const,
+  discount: (memberId: string) => [...memberKeys.all, "discount", memberId] as const,
 };
 
 // unpaid: only members with an unpaid past month. search: words to find in
@@ -68,6 +71,10 @@ export const memberQueries = {
     queryKey: memberKeys.detail(memberId),
     queryFn: () => api.fetch(`/members/${encodeURIComponent(memberId)}`, memberResponse),
   }),
+  discount: (api: ApiClient, memberId: string) => ({
+    queryKey: memberKeys.discount(memberId),
+    queryFn: () => api.fetch(`/members/${encodeURIComponent(memberId)}/discount`, memberDiscountResponse),
+  }),
   everyone: (api: ApiClient) => ({
     queryKey: memberKeys.everyone(),
     queryFn: () => fetchAllMembers(api),
@@ -106,6 +113,18 @@ export const setMemberNew = (api: ApiClient, memberId: string, isNew: boolean): 
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ isNew }),
+  });
+
+// The server answers 204 with no body.
+export const setMemberDiscount = (
+  api: ApiClient,
+  memberId: string,
+  body: SetMemberDiscountBody,
+): Promise<undefined> =>
+  api.fetch(`/members/${encodeURIComponent(memberId)}/discount`, z.undefined(), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
 
 // The badge shows on the member, in member and group lists, and on attendance.

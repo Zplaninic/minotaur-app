@@ -1,8 +1,8 @@
-import type { MeResponse, MemberHistoryResponse, MemberResponse } from "@repo/shared";
+import type { MemberDiscountResponse, MeResponse, MemberHistoryResponse, MemberResponse } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { translate as t } from "../lib/messages";
@@ -48,17 +48,21 @@ const group = {
 };
 
 let history: MemberHistoryResponse;
+let discount: MemberDiscountResponse;
+let me: MeResponse;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 10, 16, 18, 30));
+  me = admin;
+  discount = { discountPercent: 0, discountDescription: null };
   history = {
     groups: [group],
     months: [
       { month: "2026-11", subscription: null, paid: false, comment: null, groups: [{ group, sessions: 2, attended: 1 }] },
       {
         month: "2026-10",
-        subscription: { id: "1", billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500, days: null, amount: 4500 },
+        subscription: { id: "1", billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500, days: null, discountPercent: 20, amount: 3600 },
         paid: false,
         comment: "Borrowed shoes",
         groups: [{ group: { ...group, archived: true }, sessions: 8, attended: 6 }],
@@ -66,12 +70,19 @@ beforeEach(() => {
     ],
   };
   fetchMock.mockReset();
-  fetchMock.mockImplementation(async (path) => {
+  fetchMock.mockImplementation(async (path, _schema, init) => {
     if (path === "/me") {
-      return admin;
+      return me;
     }
     if (path === "/members/1") {
       return ana;
+    }
+    if (path === "/members/1/discount") {
+      if (init?.method === "PUT") {
+        discount = JSON.parse(String(init.body));
+        return undefined;
+      }
+      return discount;
     }
     if (path === "/members/1/history") {
       return history;
@@ -113,6 +124,8 @@ describe("MemberPage", () => {
     // An archived group has no page to link to.
     expect(within(october as HTMLElement).queryByRole("link")).not.toBeInTheDocument();
     expect(within(october as HTMLElement).getByText("Kids 2x")).toBeInTheDocument();
+    expect(within(october as HTMLElement).getByText("€36.00")).toBeInTheDocument();
+    expect(within(october as HTMLElement).getByText("Discount 20%")).toBeInTheDocument();
     expect(within(october as HTMLElement).getByText(t("member.months.notPaid"))).toBeInTheDocument();
     expect(within(october as HTMLElement).getByText("Borrowed shoes")).toBeInTheDocument();
   });
@@ -129,6 +142,36 @@ describe("MemberPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: t("members.edit") }));
     const dialog = screen.getByRole("dialog", { name: t("memberForm.editTitle") });
     expect(within(within(dialog).getByRole("group", { name: t("memberForm.member") })).getByLabelText(t("memberForm.name"))).toHaveValue("Ana");
+  });
+
+  it("sets the discount with a description", async () => {
+    renderPage();
+    const section = within(await screen.findByRole("region", { name: t("member.discount") }));
+    expect(await section.findByText(t("member.discountNone"))).toBeInTheDocument();
+    fireEvent.click(section.getByRole("button", { name: t("member.discountEdit") }));
+
+    const dialog = within(screen.getByRole("dialog", { name: t("discountForm.title") }));
+    fireEvent.change(dialog.getByLabelText(new RegExp(`^${t("discountForm.description")}`)), {
+      target: { value: "Second child" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: t("discountForm.submit") }));
+    expect(dialog.getByText(t("discountForm.error.percentMissing"))).toBeInTheDocument();
+
+    fireEvent.change(dialog.getByLabelText(t("discountForm.percent")), { target: { value: "15" } });
+    fireEvent.click(dialog.getByRole("button", { name: t("discountForm.submit") }));
+
+    expect(await section.findByText("15%")).toBeInTheDocument();
+    expect(section.getByText("Second child")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: t("discountForm.title") })).not.toBeInTheDocument());
+    expect(discount).toEqual({ discountPercent: 15, discountDescription: "Second child" });
+  });
+
+  it("does not show or fetch the discount for a trainer", async () => {
+    me = { ...admin, role: "trainer" };
+    renderPage();
+    expect(await screen.findByRole("region", { name: t("member.months.title") })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: t("member.discount") })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([path]) => path)).not.toContain("/members/1/discount");
   });
 
   it("reports a member that does not exist", async () => {
