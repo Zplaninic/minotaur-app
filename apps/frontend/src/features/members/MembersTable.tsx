@@ -1,7 +1,7 @@
-import { DEFAULT_PAGE_SIZE, type MemberResponse } from "@repo/shared";
-import { toErrorCode } from "@repo/shared/client";
+import type { MemberResponse } from "@repo/shared";
+import { toErrorCode, type MembersPageQuery } from "@repo/shared/client";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAbility } from "../../api/auth";
 import { useArchiveMember, useMembers } from "../../api/members";
 import { Button } from "../../components/Button";
@@ -15,25 +15,30 @@ import { TableSkeleton } from "../../components/TableSkeleton";
 
 type MembersTableProps = {
   onEdit: (member: MemberResponse) => void;
-  // Only members with a past month that has a subscription and is not paid.
-  unpaidOnly: boolean;
-  // Words to find in the name, surname or email; blank shows everyone.
-  search: string;
+  query: MembersPageQuery;
+  onPageChange: (page: number) => void;
 };
 
-export const MembersTable = ({ onEdit, unpaidOnly, search }: MembersTableProps) => {
+export const MembersTable = ({ onEdit, query, onPageChange }: MembersTableProps) => {
   const { errorMessage, t } = useMessages();
   const orEmpty = (value: string | null) => value ?? t("common.empty");
   const ability = useAbility();
   const canEdit = ability.can("update", "Member");
   const canDelete = ability.can("delete", "Member");
-  // A new filter starts again from the first page. The table stays mounted, so
-  // the previous rows remain visible while the filtered ones load.
-  const filters = `${String(unpaidOnly)}|${search}`;
-  const [paging, setPaging] = useState({ filters, page: 1 });
-  const page = paging.filters === filters ? paging.page : 1;
-  const setPage = (next: number) => setPaging({ filters, page: next });
-  const members = useMembers({ page, pageSize: DEFAULT_PAGE_SIZE, unpaid: unpaidOnly, search });
+  const { page } = query;
+  // The table stays mounted, so the previous rows remain visible while the
+  // next ones load.
+  const members = useMembers(query);
+  const pages = members.data ? Math.max(1, Math.ceil(members.data.total / members.data.pageSize)) : undefined;
+  // The last page can empty out, e.g. after its only member is deleted, and an
+  // address can name a page that is not there. Placeholder rows belong to
+  // another list, so their page count says nothing about this one.
+  const lastPage = members.isPlaceholderData ? undefined : pages;
+  useEffect(() => {
+    if (lastPage !== undefined && page > lastPage) {
+      onPageChange(lastPage);
+    }
+  });
   const archiveMember = useArchiveMember();
   const [deleting, setDeleting] = useState<MemberResponse | undefined>();
   const closeConfirm = () => {
@@ -41,7 +46,7 @@ export const MembersTable = ({ onEdit, unpaidOnly, search }: MembersTableProps) 
     archiveMember.reset();
   };
 
-  if (members.isPending) {
+  if (members.isPending || (lastPage !== undefined && page > lastPage)) {
     return <TableSkeleton label={t("members.loading")} columns={canEdit || canDelete ? 6 : 5} />;
   }
   if (members.isError) {
@@ -57,15 +62,10 @@ export const MembersTable = ({ onEdit, unpaidOnly, search }: MembersTableProps) 
     );
   }
 
-  const { items, total, pageSize } = members.data;
+  const { items, total } = members.data;
   if (total === 0) {
-    const empty = search ? t("members.searchEmpty") : unpaidOnly ? t("members.unpaidEmpty") : t("members.empty");
+    const empty = query.search ? t("members.searchEmpty") : query.unpaid ? t("members.unpaidEmpty") : t("members.empty");
     return <p className={styles.state}>{empty}</p>;
-  }
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  // The last page can empty out, e.g. after its only member is deleted.
-  if (page > pages) {
-    setPage(pages);
   }
 
   return (
@@ -147,13 +147,13 @@ export const MembersTable = ({ onEdit, unpaidOnly, search }: MembersTableProps) 
         onCancel={closeConfirm}
       />
 
-      {pages > 1 ? (
+      {pages !== undefined && pages > 1 ? (
         <nav className={styles.pagination} aria-label={t("members.pagination.label")}>
-          <Button variant="secondary" onClick={() => setPage(page - 1)} disabled={page <= 1 || members.isPlaceholderData}>
+          <Button variant="secondary" onClick={() => onPageChange(page - 1)} disabled={page <= 1 || members.isPlaceholderData}>
             {t("members.pagination.previous")}
           </Button>
           <p aria-live="polite">{t("members.pagination.status", { page, pages })}</p>
-          <Button variant="secondary" onClick={() => setPage(page + 1)} disabled={page >= pages || members.isPlaceholderData}>
+          <Button variant="secondary" onClick={() => onPageChange(page + 1)} disabled={page >= pages || members.isPlaceholderData}>
             {t("members.pagination.next")}
           </Button>
         </nav>

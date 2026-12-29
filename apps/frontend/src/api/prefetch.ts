@@ -1,4 +1,4 @@
-import { DEFAULT_PAGE_SIZE, type ListRouteSettersQuery, type ListRoutesQuery, type MeResponse, type Month } from "@repo/shared";
+import type { ListRouteSettersQuery, ListRoutesQuery, MeResponse, Month } from "@repo/shared";
 import { defineAbilityFor, type Subject } from "@repo/shared/auth";
 import {
   attendanceQueries,
@@ -18,6 +18,7 @@ import {
   teamQueries,
 } from "@repo/shared/client";
 import type { QueryClient } from "@tanstack/react-query";
+import { memberListQuery, type MemberListSearch } from "../features/members/memberListSearch";
 import { api } from "./client";
 import { ENROLLMENTS_PAGE_SIZE } from "./enrollmentRequests";
 
@@ -48,10 +49,10 @@ export const prefetchHome = (queryClient: QueryClient): void => {
   }
 };
 
-export const prefetchMembers = (queryClient: QueryClient): void => {
+export const prefetchMembers = (queryClient: QueryClient, search: MemberListSearch): void => {
   if (allowed(queryClient, "Member")) {
     void queryClient.prefetchQuery(
-      memberQueries.list(api, { page: 1, pageSize: DEFAULT_PAGE_SIZE, unpaid: false, search: "" }),
+      memberQueries.list(api, memberListQuery(search, allowed(queryClient, "Subscription"))),
     );
   }
 };

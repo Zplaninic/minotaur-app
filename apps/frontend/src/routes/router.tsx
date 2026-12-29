@@ -30,6 +30,7 @@ import { NotFoundPage } from "./NotFoundPage";
 import { PagePending } from "./PagePending";
 import { RootPage } from "./RootPage";
 import type { MessageKey } from "../lib/messages";
+import { memberListSearch } from "../features/members/memberListSearch";
 import { routeListQuery, routeListSearch, ROUTE_SETTERS_QUERY } from "../features/routes/routeListSearch";
 
 type RouterContext = {
@@ -90,9 +91,11 @@ const membersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/members",
   staticData: { title: "nav.members" },
-  loader: ({ context }) => {
+  validateSearch: memberListSearch,
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) => {
     if (context.queryClient) {
-      prefetchMembers(context.queryClient);
+      prefetchMembers(context.queryClient, deps);
     }
   },
   component: lazyRouteComponent(() => import("./MembersPage"), "MembersPage"),
