@@ -74,8 +74,8 @@ jobs:
           pnpm --filter @repo/frontend lint
           pnpm --filter @repo/frontend test
 
+      # The mobile app is frozen, so its tests are kept but not run.
       - name: mobile
         run: |
           pnpm --filter @repo/mobile typecheck
           pnpm --filter @repo/mobile lint
-          pnpm --filter @repo/mobile test

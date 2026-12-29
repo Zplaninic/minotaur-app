@@ -327,6 +327,7 @@ Ask me before any of these. Do not guess.
 ## Working method
 - For cross-cutting work, go in order: shared, backend, frontend, mobile.
 - Before finishing, run typecheck, lint, and tests for every package you touched.
+  Mobile is the exception: the app is frozen, so skip its tests unless I ask.
 - Finish with a short summary: what changed, which shared schema fields
   changed, and for UI work what I must check visually (breakpoints, contrast,
   focus states; on mobile both platforms, small and large screens).
