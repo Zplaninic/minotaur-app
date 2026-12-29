@@ -477,6 +477,7 @@ export const en = {
   "payments.unpaidMembers.empty": "Everyone has paid for {month}.",
   "payments.unpaidMembers.caption": "Members who have not paid for {month}, by name",
   "payments.unpaidMembers.name": "Member",
+  "payments.unpaidMembers.trainings": "Trainings",
 
   "overdue.title": "Unpaid past months",
   "overdue.loading": "Loading unpaid months…",
