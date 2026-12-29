@@ -850,7 +850,6 @@ export const hr: Record<keyof typeof en, string> = {
 
   "routes.title": "Smjerovi",
   "routes.add": "Dodaj smjer",
-  "routes.setup": "Boje ocjena",
   "routes.filters": "Filtriraj smjerove",
   "routes.filter.gradeFrom": "Ocjena od",
   "routes.filter.gradeTo": "Ocjena do",

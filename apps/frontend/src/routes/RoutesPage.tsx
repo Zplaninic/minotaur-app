@@ -1,4 +1,4 @@
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAbility } from "../api/auth";
 import { Button } from "../components/Button";
@@ -26,14 +26,7 @@ export const RoutesPage = () => {
     <div className={styles.page}>
       <div className={styles.header}>
         <h1>{t("routes.title")}</h1>
-        <div className={styles.actions}>
-          {ability.can("update", "GradeBand") ? (
-            <Link to="/settings/grade-colors" className={styles.setup}>
-              {t("routes.setup")}
-            </Link>
-          ) : null}
-          {ability.can("create", "Route") ? <Button onClick={() => setAdding(true)}>{t("routes.add")}</Button> : null}
-        </div>
+        {ability.can("create", "Route") ? <Button onClick={() => setAdding(true)}>{t("routes.add")}</Button> : null}
       </div>
       <RouteFilters search={search} onChange={(next) => void navigate({ to: "/routes", search: next, replace: true, resetScroll: false })} />
       <RouteList search={search} />

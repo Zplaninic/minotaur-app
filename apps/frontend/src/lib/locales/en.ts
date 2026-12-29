@@ -846,7 +846,6 @@ export const en = {
 
   "routes.title": "Routes",
   "routes.add": "Add route",
-  "routes.setup": "Grade colors",
   "routes.filters": "Filter routes",
   "routes.filter.gradeFrom": "Grade from",
   "routes.filter.gradeTo": "Grade to",
