@@ -14,7 +14,8 @@ import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { diff, hasChanges, recordEvent, type Actor } from "./audit.js";
-import { monthOf, monthStart, toDbDate, toIsoDate } from "./dates.js";
+import { toDbDate, toIsoDate } from "./dates.js";
+import { applyDiscount, requireDiscount } from "./discounts.js";
 import { leaveGroups } from "./groups.js";
 import { guardianSelect, toGuardianResponse } from "./guardians.js";
 import { requireDbId, toApiId } from "./ids.js";
@@ -338,23 +339,25 @@ export const setMemberNew = async (db: Db, actor: Actor, memberId: string, isNew
   });
 };
 
-const discountSelect = { discountPercent: true, discountDescription: true } satisfies Prisma.MemberSelect;
-
-const requireDiscount = async (db: DbClient, orgId: number, id: number): Promise<MemberDiscountResponse> => {
-  const member = await db.member.findUnique({ where: { id, orgId, deletedAt: null }, select: discountSelect });
+const requireMemberDiscount = async (db: DbClient, orgId: number, id: number) => {
+  const member = await db.member.findUnique({
+    where: { id, orgId, deletedAt: null },
+    select: { discount: { select: { id: true, name: true, percent: true } } },
+  });
   if (!member) {
     throw new AppError("NOT_FOUND", 404, "Member not found");
   }
-  return member;
+  return member.discount;
 };
 
-export const getMemberDiscount = async (db: Db, orgId: number, memberId: string): Promise<MemberDiscountResponse> =>
-  requireDiscount(db, orgId, requireDbId(memberId, "Member not found"));
+export const getMemberDiscount = async (db: Db, orgId: number, memberId: string): Promise<MemberDiscountResponse> => {
+  const discount = await requireMemberDiscount(db, orgId, requireDbId(memberId, "Member not found"));
+  return { discount: discount ? { ...discount, id: toApiId(discount.id) } : null };
+};
 
-// Sets the member's discount, for new months and for the current and later
-// months that already exist, paid or not. Past months stay as they were. The
-// description is free text about a member, so the log only marks that it
-// changed. today is YYYY-MM-DD at the gym.
+// Gives the member a saved discount, or none, for new months and for the
+// current and later months that already exist (see applyDiscount). today is
+// YYYY-MM-DD at the gym.
 export const setMemberDiscount = async (
   db: Db,
   actor: Actor,
@@ -363,17 +366,15 @@ export const setMemberDiscount = async (
   today: string,
 ): Promise<void> => {
   const id = requireDbId(memberId, "Member not found");
-  const after = { discountPercent: body.discountPercent, discountDescription: body.discountDescription };
   await db.$transaction(async (tx) => {
-    const changes = diff({ ...(await requireDiscount(tx, actor.orgId, id)) }, after, ["discountDescription"]);
+    const before = await requireMemberDiscount(tx, actor.orgId, id);
+    const after = body.discountId === null ? null : await requireDiscount(tx, actor.orgId, body.discountId);
+    const changes = diff({ discount: before?.id ?? null }, { discount: after?.id ?? null });
     if (!hasChanges(changes)) {
       return;
     }
-    await tx.member.update({ where: { id }, data: after });
-    await tx.memberMonth.updateMany({
-      where: { memberId: id, month: { gte: monthStart(monthOf(today)) } },
-      data: { discountPercent: body.discountPercent },
-    });
+    await tx.member.update({ where: { id }, data: { discountId: after?.id ?? null } });
+    await applyDiscount(tx, { id }, after?.percent ?? 0, today);
     await recordEvent(tx, actor, { action: "member_discount_set", memberId: id, changes });
   });
 };

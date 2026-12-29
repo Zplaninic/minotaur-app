@@ -21,7 +21,7 @@ export type Actor = { orgId: number; userId: number | null };
 export const systemActor = (orgId: number): Actor => ({ orgId, userId: null });
 
 // A value as stored in the log. References to other records (owner,
-// subscription) are stored as their database ids.
+// subscription, discount) are stored as their database ids.
 export type StoredValue = string | number | boolean | null | string[];
 export type StoredChange = { from: StoredValue; to: StoredValue } | { changed: true };
 export type StoredChanges = Record<string, StoredChange>;
@@ -33,6 +33,7 @@ export type AuditEventInput = {
   memberId?: number;
   groupId?: number;
   subscriptionId?: number | null;
+  discountId?: number;
   enrollmentRequestId?: number;
   enrollmentChildId?: number;
   month?: Month;
@@ -54,6 +55,7 @@ export const recordEvent = async (db: DbClient, actor: Actor, event: AuditEventI
       memberId: event.memberId ?? null,
       groupId: event.groupId ?? null,
       subscriptionId: event.subscriptionId ?? null,
+      discountId: event.discountId ?? null,
       enrollmentRequestId: event.enrollmentRequestId ?? null,
       enrollmentChildId: event.enrollmentChildId ?? null,
       month: event.month ? monthStart(event.month) : null,
@@ -96,7 +98,12 @@ const storedChanges = z.record(
 );
 
 // Changed fields that hold the id of another record, and what kind it is.
-const REF_FIELDS: Record<string, AuditRef["kind"]> = { owner: "user", member: "member", subscription: "subscription" };
+const REF_FIELDS: Record<string, AuditRef["kind"]> = {
+  owner: "user",
+  member: "member",
+  subscription: "subscription",
+  discount: "discount",
+};
 
 const personSelect = { id: true, name: true, surname: true } as const;
 
@@ -114,6 +121,7 @@ const eventSelect = {
   member: { select: personSelect },
   group: { select: { id: true, days: true, from: true, to: true, owner: { select: personSelect } } },
   subscription: { select: { id: true, name: true } },
+  discount: { select: { id: true, name: true } },
 } satisfies Prisma.AuditEventSelect;
 
 type EventRow = Prisma.AuditEventGetPayload<{ select: typeof eventSelect }>;
@@ -128,7 +136,12 @@ const parseChanges = (changes: Prisma.JsonValue): StoredChanges => storedChanges
 
 // Reference ids in the changes, looked up once for the whole page.
 const loadRefs = async (db: Db, orgId: number, changes: readonly StoredChanges[]) => {
-  const ids = { member: new Set<number>(), user: new Set<number>(), subscription: new Set<number>() };
+  const ids = {
+    member: new Set<number>(),
+    user: new Set<number>(),
+    subscription: new Set<number>(),
+    discount: new Set<number>(),
+  };
   for (const fields of changes) {
     for (const [field, change] of Object.entries(fields)) {
       const kind = REF_FIELDS[field];
@@ -141,13 +154,14 @@ const loadRefs = async (db: Db, orgId: number, changes: readonly StoredChanges[]
       }
     }
   }
-  const [members, users, subscriptions] = await Promise.all([
+  const [members, users, subscriptions, discounts] = await Promise.all([
     db.member.findMany({ where: { orgId, id: { in: [...ids.member] } }, select: personSelect }),
     db.user.findMany({ where: { orgId, id: { in: [...ids.user] } }, select: personSelect }),
     db.subscription.findMany({
       where: { orgId, id: { in: [...ids.subscription] } },
       select: { id: true, name: true },
     }),
+    db.discount.findMany({ where: { orgId, id: { in: [...ids.discount] } }, select: { id: true, name: true } }),
   ]);
   return {
     member: new Map(members.map((member): [number, AuditRef] => [member.id, { kind: "member", ...toPerson(member) }])),
@@ -156,6 +170,12 @@ const loadRefs = async (db: Db, orgId: number, changes: readonly StoredChanges[]
       subscriptions.map((subscription): [number, AuditRef] => [
         subscription.id,
         { kind: "subscription", id: toApiId(subscription.id), name: subscription.name },
+      ]),
+    ),
+    discount: new Map(
+      discounts.map((discount): [number, AuditRef] => [
+        discount.id,
+        { kind: "discount", id: toApiId(discount.id), name: discount.name },
       ]),
     ),
   };
@@ -195,6 +215,7 @@ const toEventResponse = (refs: Refs, row: EventRow, changes: StoredChanges): Aud
       }
     : null,
   subscription: row.subscription ? { id: toApiId(row.subscription.id), name: row.subscription.name } : null,
+  discount: row.discount ? { id: toApiId(row.discount.id), name: row.discount.name } : null,
   enrollmentRequestId: row.enrollmentRequestId === null ? null : toApiId(row.enrollmentRequestId),
   enrollmentChild: row.enrollmentChild
     ? { id: toApiId(row.enrollmentChild.id), name: row.enrollmentChild.name }

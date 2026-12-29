@@ -19,6 +19,7 @@ import {
   setMonthSubscription,
 } from "../services/attendance.js";
 import { systemActor } from "../services/audit.js";
+import { createDiscount } from "../services/discounts.js";
 import { addGroupMember, archiveGroup, createGroup } from "../services/groups.js";
 import { createSubscription } from "../services/subscriptions.js";
 
@@ -376,23 +377,28 @@ describe("/members/:id/discount", () => {
   const url = (id: string) => `/members/${id}/discount`;
   const get = (id: string, as = headers) => app.inject({ method: "GET", url: url(id), headers: as });
   const put = (id: string, payload: object, as = headers) => app.inject({ method: "PUT", url: url(id), payload, headers: as });
-  const discount = { discountPercent: 20, discountDescription: "Second child" };
+  let family: { id: string; name: string; percent: number };
+
+  beforeEach(async () => {
+    const { id, name, percent } = await createDiscount(app.db, systemActor(Number(orgId)), { name: "Family", percent: 20 });
+    family = { id, name, percent };
+  });
 
   it("lets an admin set, read and clear it", async () => {
     const { id } = memberResponse.parse((await post(body())).json());
-    expect(memberDiscountResponse.parse((await get(id)).json())).toEqual({ discountPercent: 0, discountDescription: null });
-    expect((await put(id, discount)).statusCode).toBe(204);
-    expect(memberDiscountResponse.parse((await get(id)).json())).toEqual(discount);
-    expect((await put(id, { discountPercent: 0, discountDescription: null })).statusCode).toBe(204);
-    expect(memberDiscountResponse.parse((await get(id)).json()).discountPercent).toBe(0);
+    expect(memberDiscountResponse.parse((await get(id)).json())).toEqual({ discount: null });
+    expect((await put(id, { discountId: family.id })).statusCode).toBe(204);
+    expect(memberDiscountResponse.parse((await get(id)).json())).toEqual({ discount: family });
+    expect((await put(id, { discountId: null })).statusCode).toBe(204);
+    expect(memberDiscountResponse.parse((await get(id)).json())).toEqual({ discount: null });
   });
 
   it("is hidden from a trainer, also on the member and in their history", async () => {
     const { id } = memberResponse.parse((await post(body())).json());
-    await put(id, discount);
+    await put(id, { discountId: family.id });
     const trainer = await loggedInAs(app.db, orgId, "trainer");
     expect((await get(id, trainer)).statusCode).toBe(403);
-    expect((await put(id, discount, trainer)).statusCode).toBe(403);
+    expect((await put(id, { discountId: null }, trainer)).statusCode).toBe(403);
 
     const subscription = await createSubscription(app.db, systemActor(Number(orgId)), {
       billing: "monthly",
@@ -414,31 +420,34 @@ describe("/members/:id/discount", () => {
       memberHistoryResponse.parse((await app.inject({ method: "GET", url: `/members/${id}/history`, headers: as })).json());
     expect((await historyAs(trainer)).months[0]?.subscription).toMatchObject({ discountPercent: null, amount: 3600 });
     expect((await historyAs(headers)).months[0]?.subscription).toMatchObject({ discountPercent: 20, amount: 3600 });
-    expect((await app.inject({ method: "GET", url: `/members/${id}`, headers: trainer })).body).not.toContain("Second child");
+    expect((await app.inject({ method: "GET", url: `/members/${id}`, headers: trainer })).body).not.toContain("Family");
   });
 
-  it.each([
-    ["more than 100", { discountPercent: 101, discountDescription: null }],
-    ["a fraction", { discountPercent: 12.5, discountDescription: null }],
-    ["a description without a discount", { discountPercent: 0, discountDescription: "Second child" }],
-  ])("rejects %s", async (_label, payload) => {
+  it("rejects a body without a discount id", async () => {
     const { id } = memberResponse.parse((await post(body())).json());
-    const response = await put(id, payload);
+    const response = await put(id, {});
     expect(response.statusCode).toBe(400);
     expect(errorResponse.parse(response.json()).code).toBe("VALIDATION_ERROR");
   });
 
-  it("answers NOT_FOUND for an unknown member or one of another club", async () => {
-    const other = await createClubMember(app.db, await createOrg(app.db, "Other club"), "other@example.com");
+  it("answers NOT_FOUND for an unknown member or discount, or one of another club", async () => {
+    const otherOrg = await createOrg(app.db, "Other club");
+    const other = await createClubMember(app.db, otherOrg, "other@example.com");
+    const theirs = await createDiscount(app.db, systemActor(Number(otherOrg)), { name: "Family", percent: 50 });
     for (const id of ["999999", "abc", String(other.memberId)]) {
       expect((await get(id)).statusCode).toBe(404);
-      expect((await put(id, discount)).statusCode).toBe(404);
+      expect((await put(id, { discountId: family.id })).statusCode).toBe(404);
     }
+    const { id } = memberResponse.parse((await post(body())).json());
+    for (const discountId of ["999999", "abc", theirs.id]) {
+      expect((await put(id, { discountId })).statusCode).toBe(404);
+    }
+    expect(memberDiscountResponse.parse((await get(id)).json())).toEqual({ discount: null });
   });
 
   it("answers UNAUTHORIZED without a session", async () => {
     expect((await get("1", { authorization: "" })).statusCode).toBe(401);
-    expect((await put("1", discount, { authorization: "" })).statusCode).toBe(401);
+    expect((await put("1", { discountId: null }, { authorization: "" })).statusCode).toBe(401);
   });
 });
 

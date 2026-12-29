@@ -3,24 +3,26 @@ import { createClubMember, createLoginMember, createOrg, resetDb } from "../../t
 import { prisma } from "../db/client.js";
 import { createMonthSessions, setMonthPaid, setMonthSubscription } from "./attendance.js";
 import { listAuditEvents, systemActor, type Actor } from "./audit.js";
+import { createDiscount, updateDiscount } from "./discounts.js";
 import { addGroupMember, createGroup } from "./groups.js";
 import { getMemberHistory } from "./memberHistory.js";
 import { setMemberDiscount } from "./members.js";
 import { createSubscription, getSubscriptionSummary, listOverduePayments } from "./subscriptions.js";
 
 const TODAY = "2027-01-15";
-const discount = { discountPercent: 20, discountDescription: "Second child" };
 
 let actor: Actor;
 let groupId: string;
 let memberId: string;
 let subscriptionId: string;
+let discount: { discountId: string };
 
 // A member with a 45 euro subscription in December and January.
 beforeEach(async () => {
   await resetDb(prisma);
   const orgId = await createOrg(prisma);
   actor = systemActor(Number(orgId));
+  discount = { discountId: (await createDiscount(prisma, actor, { name: "Family", percent: 20 })).id };
   groupId = (
     await createGroup(prisma, actor, {
       ownerId: String((await createLoginMember(prisma, orgId, "trainer")).userId),
@@ -89,12 +91,50 @@ describe("setMemberDiscount", () => {
     expect((await months())[0]).toEqual(["2027-01", 20, 4800]);
   });
 
-  it("logs the percent, but not the description's text, and only real changes", async () => {
+  it("goes back to the full price from the current month when it is taken away", async () => {
+    await setMemberDiscount(prisma, actor, memberId, discount, TODAY);
+    await setMemberDiscount(prisma, actor, memberId, { discountId: null }, TODAY);
+    expect((await months())[0]).toEqual(["2027-01", 0, 4500]);
+  });
+
+  it("logs the discount by name, and only real changes", async () => {
     await setMemberDiscount(prisma, actor, memberId, discount, TODAY);
     await setMemberDiscount(prisma, actor, memberId, discount, TODAY);
     const { items } = await listAuditEvents(prisma, actor.orgId, { action: "member_discount_set", limit: 10 });
     expect(items.map((event) => event.changes)).toEqual([
-      { discountPercent: { from: 0, to: 20 }, discountDescription: { changed: true } },
+      { discount: { from: null, to: { kind: "discount", id: discount.discountId, name: "Family" } } },
     ]);
+  });
+});
+
+describe("updateDiscount", () => {
+  it("changes its members' current and later months, also when paid, but no past month", async () => {
+    await setMemberDiscount(prisma, actor, memberId, discount, "2026-12-15");
+    await setMonthPaid(prisma, actor, { groupId, month: "2027-01", memberId }, true);
+    await createMonthSessions(prisma, actor, groupId, "2027-02", TODAY);
+
+    await updateDiscount(prisma, actor, discount.discountId, { name: "Family", percent: 50 }, TODAY);
+
+    expect(await months()).toEqual([
+      ["2027-02", 50, 2250],
+      ["2027-01", 50, 2250],
+      ["2026-12", 20, 3600],
+    ]);
+  });
+
+  it("leaves members with another discount or none alone", async () => {
+    await updateDiscount(prisma, actor, discount.discountId, { name: "Family", percent: 50 }, TODAY);
+    expect((await months())[0]).toEqual(["2027-01", 0, 4500]);
+
+    const staff = await createDiscount(prisma, actor, { name: "Staff", percent: 10 });
+    await setMemberDiscount(prisma, actor, memberId, { discountId: staff.id }, TODAY);
+    await updateDiscount(prisma, actor, discount.discountId, { name: "Family", percent: 60 }, TODAY);
+    expect((await months())[0]).toEqual(["2027-01", 10, 4050]);
+  });
+
+  it("logs what changed", async () => {
+    await updateDiscount(prisma, actor, discount.discountId, { name: "Family", percent: 50 }, TODAY);
+    const { items } = await listAuditEvents(prisma, actor.orgId, { action: "discount_updated", limit: 10 });
+    expect(items).toMatchObject([{ discount: { name: "Family" }, changes: { percent: { from: 20, to: 50 } } }]);
   });
 });
