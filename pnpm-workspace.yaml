@@ -17,4 +17,16 @@ catalog:
   vitest: 5.1.0
   zod: 4.6.7
 
+# Patched versions of indirect dependencies with security alerts. Remove an
+# entry once the packages that need it ask for a patched version themselves.
+minimumReleaseAgeExclude:
+  - node-forge@1.6.0
+
+overrides:
+  cross-spawn@7: 7.1.2
+  effect@3: 3.22.6
+  mysql2@3: 3.27.0
+  node-forge@1: 1.6.0
+  terser@5: 5.51.4
+
 savePrefix: ""
