@@ -1,4 +1,4 @@
-import type { MeResponse, RouteResponse } from "@repo/shared";
+import type { MeResponse, RouteDetailResponse, RouteResponse } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
@@ -71,13 +71,13 @@ beforeEach(() => {
       return { items: path.includes("gradeFrom=7a") ? [spray] : [krompir, spray] };
     }
     if (path === "/routes/1") {
-      return { ...krompir, holds: [] };
+      return { ...krompir, holds: [], logCounts: { flash: 1, redpoint: 2 } } satisfies RouteDetailResponse;
     }
     if (path === "/routes/1/logs") {
       return { items: [] };
     }
     if (path === "/routes/7") {
-      return { ...spray, id: "7", holds: [] };
+      return { ...spray, id: "7", holds: [], logCounts: { flash: 1, redpoint: 2 } } satisfies RouteDetailResponse;
     }
     if (path === "/routes/7/logs") {
       return { items: [] };
