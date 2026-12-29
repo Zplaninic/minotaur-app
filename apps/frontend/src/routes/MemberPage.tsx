@@ -9,6 +9,7 @@ import { EmailText } from "../components/EmailText";
 import { LoadingState } from "../components/LoadingState";
 import { NoAccess } from "../components/NoAccess";
 import { groupName } from "../features/groups/groupName";
+import { MemberDiscount } from "../features/members/MemberDiscount";
 import { MemberForm } from "../features/members/MemberForm";
 import { MemberMonthsTable } from "../features/members/MemberMonthsTable";
 import { formatCalendarDate, formatNumber, formatPersonName } from "../lib/format";
@@ -122,6 +123,8 @@ export const MemberPage = () => {
               </ul>
             )}
           </section>
+
+          {ability.can("read", "Subscription") ? <MemberDiscount memberId={memberId} /> : null}
 
           {canReadHistory ? (
             <>

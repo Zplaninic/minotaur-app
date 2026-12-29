@@ -1,6 +1,6 @@
 import type { MemberHistoryMonth } from "@repo/shared";
 import { Link } from "@tanstack/react-router";
-import { formatMoney, formatMonth, formatNumber } from "../../lib/format";
+import { formatMoney, formatMonth, formatNumber, formatPercent } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import { groupName } from "../groups/groupName";
 import styles from "./MemberMonthsTable.module.css";
@@ -68,6 +68,11 @@ export const MemberMonthsTable = ({ months }: MemberMonthsTableProps) => {
                             amount: formatMoney(subscription.amount),
                           })}
                     </span>
+                    {subscription.discountPercent ? (
+                      <span className={styles.secondary}>
+                        {t("attendance.discount", { percent: formatPercent(subscription.discountPercent / 100) })}
+                      </span>
+                    ) : null}
                   </>
                 ) : (
                   t("common.empty")

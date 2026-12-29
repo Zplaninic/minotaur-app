@@ -85,7 +85,7 @@ const november = (): GroupAttendanceResponse => ({
       name: "Leo",
       surname: "Perić",
       attendedSessionIds: ["11"],
-      subscription: { id: "1", billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000, days: null, amount: 3000 },
+      subscription: { id: "1", billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000, days: null, discountPercent: 0, amount: 3000 },
       paid: true,
       comment: "Injured knee",
       isNew: true,
@@ -245,6 +245,7 @@ beforeEach(() => {
                       sessionsPerWeek: chosen.sessionsPerWeek,
                       price: chosen.price,
                       days: null,
+                      discountPercent: 0,
                       amount: chosen.price,
                     }
                   : null,
@@ -369,7 +370,7 @@ describe("AttendancePage, wide screens", () => {
     attendance = {
       ...attendance,
       members: attendance.members.map((member) =>
-        member.id === "5" ? { ...member, subscription: { ...daily, days: 0, amount: 0 } } : { ...member, subscription: { ...daily, days: 3, amount: 2400 } },
+        member.id === "5" ? { ...member, subscription: { ...daily, days: 0, discountPercent: 0, amount: 0 } } : { ...member, subscription: { ...daily, days: 3, discountPercent: 0, amount: 2400 } },
       ),
     };
     renderAt("/groups/1/attendance?month=2026-11");
@@ -511,15 +512,23 @@ describe("AttendancePage, wide screens", () => {
 
   it("exports the month with attendance and payments as CSV", async () => {
     me = admin;
+    attendance = {
+      ...attendance,
+      members: attendance.members.map((member) =>
+        member.subscription ? { ...member, subscription: { ...member.subscription, discountPercent: 20, amount: 2400 } } : member,
+      ),
+    };
     renderAt("/groups/1/attendance?month=2026-11");
     await screen.findByRole("rowheader", { name: /Leo Perić/ });
+
+    expect(screen.getByText("Discount 20%")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: t("export.csv") }));
 
     expect(downloadMock).toHaveBeenCalledWith("group-1-attendance-2026-11.csv", [
-      ["Name", "Surname", "2026-11-11", "2026-11-16", "2026-11-18", "Attended", "Subscription", "Price (EUR)", "Paid", "Comment"],
-      ["Leo", "Perić", "x", "", "", "1", "Kids 1x", "30.00", "Yes", "Injured knee"],
-      ["Nora", "Jurić", "", "", "", "0", "", "", "", ""],
+      ["Name", "Surname", "2026-11-11", "2026-11-16", "2026-11-18", "Attended", "Subscription", "Discount (%)", "Price (EUR)", "Paid", "Comment"],
+      ["Leo", "Perić", "x", "", "", "1", "Kids 1x", "20", "24.00", "Yes", "Injured knee"],
+      ["Nora", "Jurić", "", "", "", "0", "", "", "", "", ""],
     ]);
   });
 

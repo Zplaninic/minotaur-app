@@ -3,7 +3,7 @@ import { toErrorCode } from "@repo/shared/client";
 import { useId } from "react";
 import { useSetMonthSubscription } from "../../api/attendance";
 import { useSubscriptions } from "../../api/subscriptions";
-import { formatMonth, formatPersonName } from "../../lib/format";
+import { formatMonth, formatPercent, formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import styles from "./MonthSubscriptionSelect.module.css";
 
@@ -52,6 +52,11 @@ export const MonthSubscriptionSelect = ({ groupId, month, member, disabled }: Mo
           </option>
         ))}
       </select>
+      {member.subscription?.discountPercent ? (
+        <span className={styles.discount}>
+          {t("attendance.discount", { percent: formatPercent(member.subscription.discountPercent / 100) })}
+        </span>
+      ) : null}
       {error ? (
         <p id={errorId} role="alert" className={styles.error}>
           {error}

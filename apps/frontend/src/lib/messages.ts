@@ -21,6 +21,7 @@ import type {
   GradeBandFieldError,
   ImportField,
   ImportFileError,
+  MemberDiscountFieldError,
   MemberFieldError,
   MonthCommentError,
   RouteFieldError,
@@ -58,6 +59,9 @@ export const useMessages = () => {
 };
 
 export const memberFieldErrorKey = (code: MemberFieldError): MessageKey => `memberForm.error.${code}` as const;
+
+export const memberDiscountFieldErrorKey = (code: MemberDiscountFieldError): MessageKey =>
+  `discountForm.error.${code}` as const;
 
 export const importColumnKey = (field: ImportField): MessageKey => `membersImport.column.${field}` as const;
 
