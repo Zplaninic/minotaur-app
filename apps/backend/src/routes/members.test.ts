@@ -2,6 +2,7 @@ import {
   errorResponse,
   importMembersResponse,
   listMembersResponse,
+  memberDiscountResponse,
   memberHistoryResponse,
   memberResponse,
 } from "@repo/shared";
@@ -371,6 +372,76 @@ describe("POST /members/import", () => {
   });
 });
 
+describe("/members/:id/discount", () => {
+  const url = (id: string) => `/members/${id}/discount`;
+  const get = (id: string, as = headers) => app.inject({ method: "GET", url: url(id), headers: as });
+  const put = (id: string, payload: object, as = headers) => app.inject({ method: "PUT", url: url(id), payload, headers: as });
+  const discount = { discountPercent: 20, discountDescription: "Second child" };
+
+  it("lets an admin set, read and clear it", async () => {
+    const { id } = memberResponse.parse((await post(body())).json());
+    expect(memberDiscountResponse.parse((await get(id)).json())).toEqual({ discountPercent: 0, discountDescription: null });
+    expect((await put(id, discount)).statusCode).toBe(204);
+    expect(memberDiscountResponse.parse((await get(id)).json())).toEqual(discount);
+    expect((await put(id, { discountPercent: 0, discountDescription: null })).statusCode).toBe(204);
+    expect(memberDiscountResponse.parse((await get(id)).json()).discountPercent).toBe(0);
+  });
+
+  it("is hidden from a trainer, also on the member and in their history", async () => {
+    const { id } = memberResponse.parse((await post(body())).json());
+    await put(id, discount);
+    const trainer = await loggedInAs(app.db, orgId, "trainer");
+    expect((await get(id, trainer)).statusCode).toBe(403);
+    expect((await put(id, discount, trainer)).statusCode).toBe(403);
+
+    const subscription = await createSubscription(app.db, systemActor(Number(orgId)), {
+      billing: "monthly",
+      name: "Kids 2x",
+      sessionsPerWeek: 2,
+      price: 4500,
+    });
+    await app.db.memberMonth.create({
+      data: {
+        memberId: Number(id),
+        month: new Date("2026-12-01"),
+        subscriptionId: Number(subscription.id),
+        subscriptionPrice: 4500,
+        subscriptionSessionsPerWeek: 2,
+        discountPercent: 20,
+      },
+    });
+    const historyAs = async (as: typeof headers) =>
+      memberHistoryResponse.parse((await app.inject({ method: "GET", url: `/members/${id}/history`, headers: as })).json());
+    expect((await historyAs(trainer)).months[0]?.subscription).toMatchObject({ discountPercent: null, amount: 3600 });
+    expect((await historyAs(headers)).months[0]?.subscription).toMatchObject({ discountPercent: 20, amount: 3600 });
+    expect((await app.inject({ method: "GET", url: `/members/${id}`, headers: trainer })).body).not.toContain("Second child");
+  });
+
+  it.each([
+    ["more than 100", { discountPercent: 101, discountDescription: null }],
+    ["a fraction", { discountPercent: 12.5, discountDescription: null }],
+    ["a description without a discount", { discountPercent: 0, discountDescription: "Second child" }],
+  ])("rejects %s", async (_label, payload) => {
+    const { id } = memberResponse.parse((await post(body())).json());
+    const response = await put(id, payload);
+    expect(response.statusCode).toBe(400);
+    expect(errorResponse.parse(response.json()).code).toBe("VALIDATION_ERROR");
+  });
+
+  it("answers NOT_FOUND for an unknown member or one of another club", async () => {
+    const other = await createClubMember(app.db, await createOrg(app.db, "Other club"), "other@example.com");
+    for (const id of ["999999", "abc", String(other.memberId)]) {
+      expect((await get(id)).statusCode).toBe(404);
+      expect((await put(id, discount)).statusCode).toBe(404);
+    }
+  });
+
+  it("answers UNAUTHORIZED without a session", async () => {
+    expect((await get("1", { authorization: "" })).statusCode).toBe(401);
+    expect((await put("1", discount, { authorization: "" })).statusCode).toBe(401);
+  });
+});
+
 describe("GET /members/:id/history", () => {
   const TODAY = "2026-12-16";
   const history = (id: string, as = headers) => app.inject({ method: "GET", url: `/members/${id}/history`, headers: as });
@@ -415,7 +486,7 @@ describe("GET /members/:id/history", () => {
       months: [
         {
           month: "2026-12",
-          subscription: { id: subscription.id, billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500, days: null, amount: 4500 },
+          subscription: { id: subscription.id, billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500, days: null, discountPercent: 0, amount: 4500 },
           paid: true,
           comment: "Borrowed shoes",
           groups: [{ group: historyGroup, sessions: 2, attended: 1 }],

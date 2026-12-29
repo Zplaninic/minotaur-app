@@ -41,6 +41,7 @@ enum AuditAction {
   member_archived
   member_role_changed
   member_new_set
+  member_discount_set
   login_created
   login_password_set
   group_created
@@ -130,30 +131,34 @@ model Guardian {
 }
 
 model Member {
-  id               Int                @id @default(autoincrement())
-  orgId            Int
-  name             String
-  surname          String?
-  birthday         DateTime?          @db.Date
+  id                  Int                @id @default(autoincrement())
+  orgId               Int
+  name                String
+  surname             String?
+  birthday            DateTime?          @db.Date
   // Shows the "New" badge in groups and on attendance. Set when the member
   // comes in through an enrollment request; trainers and admins clear it.
-  isNew            Boolean            @default(false)
-  taxNumber        String?
-  email            String?
-  phone            String?
-  createdAt        DateTime           @default(now()) @db.Timestamptz
-  updatedAt        DateTime           @updatedAt @db.Timestamptz
+  isNew               Boolean            @default(false)
+  taxNumber           String?
+  // Whole percent off every month's subscription; 0 means no discount. Copied
+  // to each month. The description says why, for admins only.
+  discountPercent     Int                @default(0) @db.SmallInt
+  discountDescription String?
+  email               String?
+  phone               String?
+  createdAt           DateTime           @default(now()) @db.Timestamptz
+  updatedAt           DateTime           @updatedAt @db.Timestamptz
   // Set when the member is archived. Archived members are hidden but kept for history.
-  deletedAt        DateTime?          @db.Timestamptz
-  org              Org                @relation(fields: [orgId], references: [id], onDelete: Restrict)
-  guardians        MemberGuardian[]
-  enrollments      EnrollmentChild[]
-  groupMemberships GroupMember[]
-  attendance       Attendance[]
-  monthMemberships GroupMonthMember[]
-  months           MemberMonth[]
-  auditEvents      AuditEvent[]       @relation("AuditMember")
-  user             User?
+  deletedAt           DateTime?          @db.Timestamptz
+  org                 Org                @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  guardians           MemberGuardian[]
+  enrollments         EnrollmentChild[]
+  groupMemberships    GroupMember[]
+  attendance          Attendance[]
+  monthMemberships    GroupMonthMember[]
+  months              MemberMonth[]
+  auditEvents         AuditEvent[]       @relation("AuditMember")
+  user                User?
 
   // An OIB is unique within an org. An archived member's OIB is free again,
   // so the same person can come back.
@@ -332,6 +337,9 @@ model MemberMonth {
   // Euro cents: for the month, or for each attended day if billed daily.
   subscriptionPrice           Int?
   subscriptionSessionsPerWeek Int?
+  // The member's discount, copied when the month is created. A later change
+  // updates the current and later months, never past ones.
+  discountPercent             Int                @default(0) @db.SmallInt
   // Only a month with a subscription can be paid.
   paid                        Boolean            @default(false)
   // A trainer's note on the member for the month. Blank is stored as null.

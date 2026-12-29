@@ -49,12 +49,17 @@ const toSessionResponse = (session: { id: number; date: Date }): TrainingSession
 type MonthSubscriptionRow = {
   subscriptionPrice: number | null;
   subscriptionSessionsPerWeek: number | null;
+  discountPercent: number;
   subscription: { id: number; name: string; billing: SubscriptionBilling } | null;
 };
+
+// Discounts are for viewers who may see payments; left out unless asked for.
+export type DiscountOptions = { withDiscounts?: boolean };
 
 export const toMonthMemberSubscription = (
   row: MonthSubscriptionRow,
   attendedDays: number,
+  { withDiscounts = false }: DiscountOptions = {},
 ): MonthMemberSubscription | null =>
   row.subscription && row.subscriptionPrice !== null
     ? {
@@ -63,7 +68,11 @@ export const toMonthMemberSubscription = (
         billing: row.subscription.billing,
         sessionsPerWeek: row.subscriptionSessionsPerWeek,
         price: row.subscriptionPrice,
-        ...monthCost(row.subscription.billing, row.subscriptionPrice, attendedDays),
+        discountPercent: withDiscounts ? row.discountPercent : null,
+        ...monthCost(
+          { billing: row.subscription.billing, price: row.subscriptionPrice, discountPercent: row.discountPercent },
+          attendedDays,
+        ),
       }
     : null;
 
@@ -93,7 +102,8 @@ export const subscriptionFields = (subscription: {
 
 // Call before members join a month's roster: gives each member who has no
 // row for the month yet the subscription of their latest earlier month, in
-// any group, at its current price and sessions. Every month starts unpaid.
+// any group, at its current price and sessions, and the member's current
+// discount. Every month starts unpaid.
 export const ensureMemberMonths = async (
   db: DbClient,
   month: Month,
@@ -120,11 +130,17 @@ export const ensureMemberMonths = async (
       carried.set(row.memberId, row.subscription ? subscriptionFields(row.subscription) : noSubscription);
     }
   }
+  const members = await db.member.findMany({
+    where: { id: { in: missing } },
+    select: { id: true, discountPercent: true },
+  });
+  const discounts = new Map(members.map((member) => [member.id, member.discountPercent]));
   await db.memberMonth.createMany({
     data: missing.map((memberId) => ({
       memberId,
       month: monthStart(month),
       ...(carried.get(memberId) ?? noSubscription),
+      discountPercent: discounts.get(memberId) ?? 0,
     })),
     skipDuplicates: true,
   });
@@ -135,6 +151,7 @@ export const getGroupAttendance = async (
   orgId: number,
   groupId: string,
   month: Month,
+  options: DiscountOptions = {},
 ): Promise<GroupAttendanceResponse> => {
   const group = await db.group.findUnique({
     where: { id: requireDbId(groupId, "Group not found"), orgId, deletedAt: null },
@@ -151,6 +168,7 @@ export const getGroupAttendance = async (
           memberMonth: {
             select: {
               subscriptionPrice: true,
+              discountPercent: true,
               subscriptionSessionsPerWeek: true,
               subscription: { select: { id: true, name: true, billing: true } },
               paid: true,
@@ -194,6 +212,7 @@ export const getGroupAttendance = async (
       subscription: toMonthMemberSubscription(
         row.memberMonth,
         attendedDays({ memberId: row.member.id, month: monthStart(month) }),
+        options,
       ),
       paid: row.memberMonth.paid,
       comment: row.memberMonth.comment,

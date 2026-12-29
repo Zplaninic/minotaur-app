@@ -4,9 +4,11 @@ import {
   importMembersResponse,
   listMembersQuery,
   listMembersResponse,
+  memberDiscountResponse,
   memberHistoryResponse,
   memberParams,
   memberResponse,
+  setMemberDiscountBody,
   setMemberNewBody,
   updateMemberBody,
 } from "@repo/shared";
@@ -22,7 +24,9 @@ import {
   archiveMember,
   createMember,
   getMember,
+  getMemberDiscount,
   listMembers,
+  setMemberDiscount,
   setMemberNew,
   updateMember,
 } from "../services/members.js";
@@ -109,7 +113,39 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
         response: { 200: memberHistoryResponse, ...guardedErrorResponses(404) },
       },
     },
-    async (request) => getMemberHistory(app.db, orgIdOf(request), request.params.id),
+    async (request) =>
+      getMemberHistory(app.db, orgIdOf(request), request.params.id, {
+        withDiscounts: request.auth?.ability.can("read", "Subscription") === true,
+      }),
+  );
+
+  routes.get(
+    "/:id/discount",
+    {
+      // What a member pays is payment data.
+      onRequest: [app.requireAbility("read", "Member"), app.requireAbility("read", "Subscription")],
+      schema: {
+        params: memberParams,
+        response: { 200: memberDiscountResponse, ...guardedErrorResponses(404) },
+      },
+    },
+    async (request) => getMemberDiscount(app.db, orgIdOf(request), request.params.id),
+  );
+
+  routes.put(
+    "/:id/discount",
+    {
+      onRequest: [app.requireAbility("update", "Member"), app.requireAbility("update", "Subscription")],
+      schema: {
+        params: memberParams,
+        body: setMemberDiscountBody,
+        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404) },
+      },
+    },
+    async (request, reply) => {
+      await setMemberDiscount(app.db, actorOf(request), request.params.id, request.body, todayAtGym());
+      return reply.status(204).send();
+    },
   );
 
   routes.put(

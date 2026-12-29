@@ -236,6 +236,7 @@ describe("PUT /groups/:id/months/:month/members/:memberId/subscription", () => {
       sessionsPerWeek: 2,
       price: 4500,
       days: null,
+      discountPercent: null,
       amount: 4500,
     });
 

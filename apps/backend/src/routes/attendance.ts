@@ -48,7 +48,10 @@ export const attendanceRoutes: FastifyPluginAsync = async (app) => {
         response: { 200: groupAttendanceResponse, ...guardedErrorResponses(400, 404) },
       },
     },
-    async (request) => getGroupAttendance(app.db, orgIdOf(request), request.params.id, request.query.month),
+    async (request) =>
+      getGroupAttendance(app.db, orgIdOf(request), request.params.id, request.query.month, {
+        withDiscounts: request.auth?.ability.can("read", "Subscription") === true,
+      }),
   );
 
   routes.post(
