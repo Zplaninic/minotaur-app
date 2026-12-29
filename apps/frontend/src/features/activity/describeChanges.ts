@@ -20,10 +20,11 @@ const formatValue = (field: string, value: AuditValue, t: Translate): string => 
       : value.join(", ");
   }
   if (typeof value === "object") {
-    return value.kind === "subscription" ? value.name : formatPersonName(value);
+    return value.kind === "subscription" || value.kind === "discount" ? value.name : formatPersonName(value);
   }
   if (typeof value === "number") {
-    if (field === "discountPercent") {
+    // discountPercent: older events, from before discounts were saved ones.
+    if (field === "percent" || field === "discountPercent") {
       return formatPercent(value / 100);
     }
     return field === "price" ? formatMoney(value) : formatNumber(value);

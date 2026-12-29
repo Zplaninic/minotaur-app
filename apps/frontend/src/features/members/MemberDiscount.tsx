@@ -14,7 +14,7 @@ type MemberDiscountProps = {
   memberId: string;
 };
 
-// The member's standing discount and why they have it. Render it only for
+// The saved discount the member has. Render it only for
 // those who may see payments.
 export const MemberDiscount = ({ memberId }: MemberDiscountProps) => {
   const { errorMessage, t } = useMessages();
@@ -40,12 +40,14 @@ export const MemberDiscount = ({ memberId }: MemberDiscountProps) => {
         <>
           <div className={styles.card}>
             <div>
-              {discount.data.discountPercent === 0 ? (
-                <p>{t("member.discountNone")}</p>
+              {discount.data.discount ? (
+                <>
+                  <p className={styles.name}>{discount.data.discount.name}</p>
+                  <p>{formatPercent(discount.data.discount.percent / 100)}</p>
+                </>
               ) : (
-                <p className={styles.percent}>{formatPercent(discount.data.discountPercent / 100)}</p>
+                <p>{t("member.discountNone")}</p>
               )}
-              {discount.data.discountDescription ? <p>{discount.data.discountDescription}</p> : null}
             </div>
             {canEdit ? (
               <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -53,11 +55,11 @@ export const MemberDiscount = ({ memberId }: MemberDiscountProps) => {
               </Button>
             ) : null}
           </div>
-          <Dialog open={editing} onClose={closeEdit} title={t("discountForm.title")}>
+          <Dialog open={editing} onClose={closeEdit} title={t("memberDiscountForm.title")}>
             {editing ? (
               <MemberDiscountForm
                 memberId={memberId}
-                discount={discount.data}
+                discount={discount.data.discount}
                 onCancel={closeEdit}
                 onSaved={closeEdit}
               />

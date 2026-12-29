@@ -1,61 +1,66 @@
 import type { MemberDiscountResponse } from "@repo/shared";
-import {
-  memberDiscountToDraft,
-  toErrorCode,
-  validateMemberDiscountDraft,
-  type MemberDiscountDraft,
-} from "@repo/shared/client";
+import { toErrorCode } from "@repo/shared/client";
+import { Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { useDiscounts } from "../../api/discounts";
 import { useSetMemberDiscount } from "../../api/members";
 import { Button } from "../../components/Button";
-import { TextField } from "../../components/TextField";
-import { memberDiscountFieldErrorKey, useMessages } from "../../lib/messages";
+import { LoadingState } from "../../components/LoadingState";
+import { SelectField } from "../../components/SelectField";
+import { formatPercent } from "../../lib/format";
+import { useMessages } from "../../lib/messages";
 import styles from "./MemberDiscountForm.module.css";
 
 type MemberDiscountFormProps = {
   memberId: string;
-  discount: MemberDiscountResponse;
+  discount: MemberDiscountResponse["discount"];
   onCancel: () => void;
   onSaved: () => void;
 };
 
+// Picks one of the club's saved discounts, or none.
 export const MemberDiscountForm = ({ memberId, discount, onCancel, onSaved }: MemberDiscountFormProps) => {
   const { errorMessage, t } = useMessages();
+  const discounts = useDiscounts();
   const save = useSetMemberDiscount(memberId);
-  const [draft, setDraft] = useState<MemberDiscountDraft>(() => memberDiscountToDraft(discount));
-  const [submitted, setSubmitted] = useState(false);
+  const [discountId, setDiscountId] = useState(discount?.id ?? "");
 
-  const validation = validateMemberDiscountDraft(draft);
-  const errors = submitted && !validation.ok ? validation.errors : {};
-  const update = (changes: Partial<MemberDiscountDraft>) => setDraft((current) => ({ ...current, ...changes }));
+  if (discounts.isPending) {
+    return <LoadingState label={t("discounts.loading")} variant="card" />;
+  }
+  if (discounts.isError) {
+    return (
+      <div className={styles.form} role="alert">
+        <p>{errorMessage(toErrorCode(discounts.error))}</p>
+        <div>
+          <Button variant="secondary" onClick={() => void discounts.refetch()}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSubmitted(true);
-    if (validation.ok) {
-      save.mutate(validation.body, { onSuccess: onSaved });
-    }
+    save.mutate({ discountId: discountId || null }, { onSuccess: onSaved });
   };
 
   return (
     <form className={styles.form} onSubmit={onSubmit} noValidate>
-      <TextField
-        label={t("discountForm.percent")}
-        value={draft.percent}
-        onChange={(percent) => update({ percent })}
-        error={errors.percent ? t(memberDiscountFieldErrorKey(errors.percent)) : undefined}
-        inputMode="numeric"
-        autoComplete="off"
+      <SelectField
+        label={t("member.discount")}
+        placeholder={t("memberDiscountForm.none")}
+        value={discountId}
+        onChange={setDiscountId}
+        options={discounts.data.items.map(({ id, name, percent }) => ({
+          value: id,
+          label: t("memberDiscountForm.option", { name, percent: formatPercent(percent / 100) }),
+        }))}
       />
-      <TextField
-        label={t("discountForm.description")}
-        value={draft.description}
-        onChange={(description) => update({ description })}
-        error={errors.description ? t(memberDiscountFieldErrorKey(errors.description)) : undefined}
-        autoComplete="off"
-        optional
-      />
-      <p className={styles.hint}>{t("discountForm.hint")}</p>
+      <p className={styles.hint}>
+        {t("memberDiscountForm.hint")} <Link to="/subscriptions">{t("memberDiscountForm.manage")}</Link>
+      </p>
 
       {save.error ? (
         <p role="alert" className={styles.formError}>

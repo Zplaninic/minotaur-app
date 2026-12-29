@@ -1,4 +1,6 @@
 import type {
+  DiscountBody,
+  DiscountResponse,
   MeResponse,
   OverduePaymentsResponse,
   SubscriptionBody,
@@ -39,6 +41,7 @@ const kids: SubscriptionResponse = {
 
 let me: MeResponse;
 let subscriptions: SubscriptionResponse[];
+let discounts: DiscountResponse[];
 let conflict: boolean;
 let overdue: OverduePaymentsResponse;
 
@@ -76,6 +79,7 @@ beforeEach(() => {
   overdue = { items: [], total: 0 };
   me = admin;
   subscriptions = [kids];
+  discounts = [{ id: "7", name: "Staff", percent: 50, createdAt: kids.createdAt, updatedAt: kids.updatedAt }];
   conflict = false;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (path, _schema, init) => {
@@ -84,6 +88,20 @@ beforeEach(() => {
     }
     if (conflict && init?.method) {
       throw new ApiError("CONFLICT", 409);
+    }
+    if (path === "/discounts" && init?.method === "POST") {
+      const body = JSON.parse(String(init.body)) as DiscountBody;
+      const created = { ...body, id: "8", createdAt: kids.createdAt, updatedAt: kids.updatedAt };
+      discounts = [...discounts, created];
+      return created;
+    }
+    if (path === "/discounts/7" && init?.method === "PUT") {
+      const body = JSON.parse(String(init.body)) as DiscountBody;
+      discounts = discounts.map((item) => (item.id === "7" ? { ...item, ...body } : item));
+      return discounts[0];
+    }
+    if (path === "/discounts") {
+      return { items: discounts };
     }
     if (path === "/subscriptions" && init?.method === "POST") {
       const created = saved("2", init);
@@ -156,6 +174,33 @@ describe("SubscriptionsPage", () => {
     renderPage();
     expect(await screen.findByRole("alert")).toHaveTextContent(t("auth.noAccess"));
     expect(screen.queryByRole("rowheader", { name: "Kids 2x" })).not.toBeInTheDocument();
+  });
+
+  it("adds a discount, after showing what is missing", async () => {
+    renderPage();
+    const section = within(await screen.findByRole("region", { name: t("discounts.title") }));
+    fireEvent.click(section.getByRole("button", { name: t("discounts.add") }));
+    const dialog = within(screen.getByRole("dialog", { name: t("discountForm.title") }));
+    fireEvent.click(dialog.getByRole("button", { name: t("discountForm.submit") }));
+    expect(dialog.getByText(t("discountForm.error.name"))).toBeInTheDocument();
+    expect(dialog.getByText(t("discountForm.error.percent"))).toBeInTheDocument();
+
+    fireEvent.change(dialog.getByLabelText(t("discountForm.name")), { target: { value: "Family, 2 members" } });
+    fireEvent.change(dialog.getByLabelText(t("discountForm.percent")), { target: { value: "10" } });
+    fireEvent.click(dialog.getByRole("button", { name: t("discountForm.submit") }));
+
+    const row = (await section.findByRole("rowheader", { name: "Family, 2 members" })).closest("tr") as HTMLElement;
+    expect(within(row).getByRole("cell", { name: "10%" })).toBeInTheDocument();
+  });
+
+  it("edits a discount", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("discounts.editLabel", { name: "Staff" }) }));
+    const dialog = within(screen.getByRole("dialog", { name: t("discountForm.editTitle") }));
+    expect(dialog.getByText(t("discountForm.editHint"))).toBeInTheDocument();
+    fireEvent.change(dialog.getByLabelText(t("discountForm.percent")), { target: { value: "60" } });
+    fireEvent.click(dialog.getByRole("button", { name: t("discountForm.submit") }));
+    expect(await screen.findByRole("cell", { name: "60%" })).toBeInTheDocument();
   });
 
   it("shows field errors and sends nothing when the form is empty", async () => {

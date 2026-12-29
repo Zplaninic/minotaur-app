@@ -4,6 +4,7 @@ import { useAbility } from "../api/auth";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { NoAccess } from "../components/NoAccess";
+import { Discounts } from "../features/subscriptions/Discounts";
 import { OverduePayments } from "../features/subscriptions/OverduePayments";
 import { PaymentSummary } from "../features/subscriptions/PaymentSummary";
 import { SubscriptionForm } from "../features/subscriptions/SubscriptionForm";
@@ -32,6 +33,7 @@ export const SubscriptionsPage = () => {
         ) : null}
       </div>
       <SubscriptionsTable onEdit={setEditing} />
+      <Discounts />
       <PaymentSummary />
       <OverduePayments />
       <Dialog open={adding} onClose={close} title={t("subscriptionForm.title")}>

@@ -8,7 +8,7 @@ import { describeChanges } from "./describeChanges";
 import styles from "./ActivityTable.module.css";
 import { TableSkeleton } from "../../components/TableSkeleton";
 
-// What the event is about: the account, member, group, subscription and when, one per line.
+// What the event is about: the account, member, group, subscription, discount and when, one per line.
 const targetLines = (event: AuditEventResponse, t: Translate): string[] => [
   ...(event.user ? [t("activity.target.user", { name: formatPersonName(event.user) })] : []),
   ...(event.member ? [formatPersonName(event.member)] : []),
@@ -27,6 +27,7 @@ const targetLines = (event: AuditEventResponse, t: Translate): string[] => [
       ]
     : []),
   ...(event.subscription ? [event.subscription.name] : []),
+  ...(event.discount ? [event.discount.name] : []),
   ...(event.date
     ? [t("activity.target.session", { date: formatSessionDate(event.date) })]
     : event.month

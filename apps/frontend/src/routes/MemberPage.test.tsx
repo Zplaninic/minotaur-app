@@ -1,4 +1,4 @@
-import type { MemberDiscountResponse, MeResponse, MemberHistoryResponse, MemberResponse } from "@repo/shared";
+import type { DiscountResponse, MemberDiscountResponse, MeResponse, MemberHistoryResponse, MemberResponse, SetMemberDiscountBody } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
@@ -47,6 +47,14 @@ const group = {
   archived: false,
 };
 
+const family: DiscountResponse = {
+  id: "2",
+  name: "Family, 2 members",
+  percent: 10,
+  createdAt: "2026-11-16T10:00:00.000Z",
+  updatedAt: "2026-11-16T10:00:00.000Z",
+};
+
 let history: MemberHistoryResponse;
 let discount: MemberDiscountResponse;
 let me: MeResponse;
@@ -55,7 +63,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 10, 16, 18, 30));
   me = admin;
-  discount = { discountPercent: 0, discountDescription: null };
+  discount = { discount: null };
   history = {
     groups: [group],
     months: [
@@ -79,10 +87,14 @@ beforeEach(() => {
     }
     if (path === "/members/1/discount") {
       if (init?.method === "PUT") {
-        discount = JSON.parse(String(init.body));
+        const { discountId } = JSON.parse(String(init.body)) as SetMemberDiscountBody;
+        discount = { discount: discountId === family.id ? family : null };
         return undefined;
       }
       return discount;
+    }
+    if (path === "/discounts") {
+      return { items: [family] };
     }
     if (path === "/members/1/history") {
       return history;
@@ -144,26 +156,29 @@ describe("MemberPage", () => {
     expect(within(within(dialog).getByRole("group", { name: t("memberForm.member") })).getByLabelText(t("memberForm.name"))).toHaveValue("Ana");
   });
 
-  it("sets the discount with a description", async () => {
+  it("picks a saved discount and takes it away again", async () => {
     renderPage();
     const section = within(await screen.findByRole("region", { name: t("member.discount") }));
     expect(await section.findByText(t("member.discountNone"))).toBeInTheDocument();
-    fireEvent.click(section.getByRole("button", { name: t("member.discountEdit") }));
 
-    const dialog = within(screen.getByRole("dialog", { name: t("discountForm.title") }));
-    fireEvent.change(dialog.getByLabelText(new RegExp(`^${t("discountForm.description")}`)), {
-      target: { value: "Second child" },
-    });
-    fireEvent.click(dialog.getByRole("button", { name: t("discountForm.submit") }));
-    expect(dialog.getByText(t("discountForm.error.percentMissing"))).toBeInTheDocument();
+    const pick = async (option: string) => {
+      fireEvent.click(section.getByRole("button", { name: t("member.discountEdit") }));
+      const dialog = within(screen.getByRole("dialog", { name: t("memberDiscountForm.title") }));
+      const select = await dialog.findByRole("combobox");
+      const { value } = within(select).getByRole<HTMLOptionElement>("option", { name: option });
+      fireEvent.change(select, { target: { value } });
+      fireEvent.click(dialog.getByRole("button", { name: t("discountForm.submit") }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: t("memberDiscountForm.title") })).not.toBeInTheDocument(),
+      );
+    };
 
-    fireEvent.change(dialog.getByLabelText(t("discountForm.percent")), { target: { value: "15" } });
-    fireEvent.click(dialog.getByRole("button", { name: t("discountForm.submit") }));
+    await pick("Family, 2 members (10%)");
+    expect(await section.findByText("Family, 2 members")).toBeInTheDocument();
+    expect(section.getByText("10%")).toBeInTheDocument();
 
-    expect(await section.findByText("15%")).toBeInTheDocument();
-    expect(section.getByText("Second child")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: t("discountForm.title") })).not.toBeInTheDocument());
-    expect(discount).toEqual({ discountPercent: 15, discountDescription: "Second child" });
+    await pick(t("memberDiscountForm.none"));
+    expect(await section.findByText(t("member.discountNone"))).toBeInTheDocument();
   });
 
   it("does not show or fetch the discount for a trainer", async () => {
