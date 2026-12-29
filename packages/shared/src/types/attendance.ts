@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { id } from "./common.js";
-import { priceCents, sessionsPerWeek, subscriptionBilling, totalCents } from "./subscription.js";
+import { discountPercent, priceCents, sessionsPerWeek, subscriptionBilling, totalCents } from "./subscription.js";
 
 // Attendance and payments count from this month on. Older records stay in the
 // database but are not shown.
@@ -40,7 +40,11 @@ export const monthMemberSubscription = z.object({
   // Daily: the days the member attended in the month, in all their groups.
   // null for monthly.
   days: z.number().int().min(0).nullable(),
-  // What the month costs: the price, or for daily the price times the days.
+  // The member's discount for the month, taken off the amount. null when the
+  // viewer may not see payments.
+  discountPercent: discountPercent.nullable(),
+  // What the month costs: the price, or for daily the price times the days,
+  // less the discount.
   amount: totalCents,
 });
 export type MonthMemberSubscription = z.infer<typeof monthMemberSubscription>;

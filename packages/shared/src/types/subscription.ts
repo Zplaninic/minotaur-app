@@ -14,6 +14,9 @@ export const priceCents = z.number().int().min(0).max(MAX_PRICE_CENTS);
 // it has no upper limit.
 export const totalCents = z.number().int().min(0);
 
+// Whole percent off what a month costs. 0 means no discount.
+export const discountPercent = z.number().int().min(0).max(100);
+
 export const sessionsPerWeek = z.number().int().min(MIN_SESSIONS_PER_WEEK).max(MAX_SESSIONS_PER_WEEK);
 
 // Mirrored by the Postgres enum subscription_billing. Monthly: price is for the
