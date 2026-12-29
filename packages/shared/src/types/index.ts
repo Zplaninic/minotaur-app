@@ -4,6 +4,7 @@ export * from "./auth.js";
 export * from "./climber.js";
 export * from "./common.js";
 export * from "./dashboard.js";
+export * from "./discount.js";
 export * from "./enrollmentRequest.js";
 export * from "./group.js";
 export * from "./guardian.js";
