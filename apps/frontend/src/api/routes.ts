@@ -29,12 +29,14 @@ import {
   uploadRoutePhoto,
 } from "@repo/shared/client";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { env } from "../lib/env";
 import { api } from "./client";
 import { findCached } from "./findCached";
+import { prefetchRoute } from "./prefetch";
 
-export const useRoutes = (query: ListRoutesQuery) =>
-  useQuery({ ...routeQueries.list(api, query), placeholderData: keepPreviousData });
+export const useRoutes = (query: ListRoutesQuery, { enabled = true }: { enabled?: boolean } = {}) =>
+  useQuery({ ...routeQueries.list(api, query), placeholderData: keepPreviousData, enabled });
 
 export const useRoute = (routeId: string) => useQuery(routeQueries.detail(api, routeId));
 
@@ -56,6 +58,25 @@ export const useRouteSetters = (query?: ListRouteSettersQuery) => useQuery(route
 // session cookie with it, as with every API call.
 export const routePhotoUrl = (routeId: string, version: string, size?: RoutePhotoSize): string =>
   `${env.VITE_API_URL}${routePhotoPath(routeId, version, size)}`;
+
+// Loads the routes beside the open one ahead, once that one has loaded, so
+// moving to them is instant. Of their photos only the small copy, to save data.
+export const usePrefetchRoutes = (routeIds: readonly (string | undefined)[], ready: boolean): void => {
+  const queryClient = useQueryClient();
+  const ids = routeIds.filter((id) => id !== undefined).join(",");
+  useEffect(() => {
+    if (!ready || ids === "") {
+      return;
+    }
+    for (const id of ids.split(",")) {
+      prefetchRoute(queryClient, id);
+      const photo = findCached<ListRoutesResponse, RouteResponse>(queryClient, routeKeys.lists(), id)?.photo;
+      if (photo) {
+        new Image().src = routePhotoUrl(id, photo.version, "small");
+      }
+    }
+  }, [queryClient, ids, ready]);
+};
 
 const useRouteChange = <Input, Output>(change: (input: Input) => Promise<Output>) => {
   const queryClient = useQueryClient();

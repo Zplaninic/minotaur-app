@@ -4,8 +4,9 @@ import {
   routeSort,
   type ListRouteSettersQuery,
   type ListRoutesQuery,
+  type RouteResponse,
 } from "@repo/shared";
-import { newRoutesFrom } from "@repo/shared/client";
+import { isRouteSent, newRoutesFrom } from "@repo/shared/client";
 import { z } from "zod";
 
 // The router reads a hand-typed ?gradeFrom=4 or ?setterId=7 as a number.
@@ -27,10 +28,12 @@ export const routeListSearch = z.object({
 export type RouteListSearch = z.infer<typeof routeListSearch>;
 
 // The list a route was opened from travels in the history entry, so the
-// route's "All routes" link can go back to it.
+// route's "All routes" link can go back to it, and its arrows follow the order
+// of the ids the list showed.
 declare module "@tanstack/react-router" {
   interface HistoryState {
     routeListSearch?: RouteListSearch;
+    routeOrder?: string[];
   }
 }
 
@@ -44,6 +47,10 @@ export const routeListQuery = (search: RouteListSearch, today: string): ListRout
   ...(search.newOnly ? { setFrom: newRoutesFrom(today) } : {}),
   ...(search.sort ? { sort: search.sort } : {}),
 });
+
+// The loaded routes the list shows: hiding the sent ones is not part of the request.
+export const shownRoutes = (search: RouteListSearch, routes: readonly RouteResponse[]): readonly RouteResponse[] =>
+  search.hideSent ? routes.filter((route) => !isRouteSent(route)) : routes;
 
 // The setters offered as a filter: those with a route on the wall.
 export const ROUTE_SETTERS_QUERY: ListRouteSettersQuery = { withRoutes: "onWall" };
