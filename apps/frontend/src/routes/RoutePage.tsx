@@ -1,7 +1,8 @@
 import { toErrorCode } from "@repo/shared/client";
-import { Link, useLocation, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Fragment } from "react";
 import { useAbility } from "../api/auth";
-import { useListedRoute, useRoute } from "../api/routes";
+import { useListedRoute, usePrefetchRoutes, useRoute } from "../api/routes";
 import { Button } from "../components/Button";
 import { LoadingState } from "../components/LoadingState";
 import { NoAccess } from "../components/NoAccess";
@@ -12,11 +13,14 @@ import { RouteLogBar } from "../features/routes/RouteLogBar";
 import { RouteLogForm } from "../features/routes/RouteLogForm";
 import { RouteLogList } from "../features/routes/RouteLogList";
 import { RouteLogStats } from "../features/routes/RouteLogStats";
+import { RoutePager } from "../features/routes/RoutePager";
 import { RoutePhotoPanel } from "../features/routes/RoutePhotoPanel";
 import { RouteSetupProblems } from "../features/routes/RouteSetupProblems";
 import { RouteTag } from "../features/routes/RouteTag";
-import { routeListSearch } from "../features/routes/routeListSearch";
 import { routeTitle } from "../features/routes/routeTitle";
+import { useArrowKeys } from "../features/routes/useArrowKeys";
+import { useRouteListState } from "../features/routes/useRouteListState";
+import { useRouteNeighbours } from "../features/routes/useRouteNeighbours";
 import { formatCalendarDate, formatDateTime, formatNumber, formatPersonName } from "../lib/format";
 import { useMessages } from "../lib/messages";
 import { useNarrowScreen } from "../lib/useNarrowScreen";
@@ -34,7 +38,24 @@ export const RoutePage = () => {
   const detail = route.data;
   const narrow = useNarrowScreen();
   // The list this route was opened from, so "All routes" goes back to it.
-  const listSearch = routeListSearch.catch({}).parse(useLocation({ select: (location) => location.state.routeListSearch }) ?? {});
+  const listState = useRouteListState();
+  const listSearch = listState.routeListSearch;
+  const navigate = useNavigate();
+  const neighbours = useRouteNeighbours(routeId, listState);
+  usePrefetchRoutes([neighbours?.nextId, neighbours?.previousId], detail !== undefined);
+
+  const moveTo = (id: string | undefined) =>
+    id === undefined
+      ? undefined
+      : () =>
+          void navigate({
+            to: "/routes/$routeId",
+            params: { routeId: id },
+            state: { routeListSearch: listSearch, routeOrder: neighbours?.order },
+            replace: true,
+          });
+  const moves = { previous: moveTo(neighbours?.previousId), next: moveTo(neighbours?.nextId) };
+  useArrowKeys(moves);
 
   if (!ability.can("read", "Route")) {
     return <NoAccess />;
@@ -50,11 +71,12 @@ export const RoutePage = () => {
         <Link to="/routes" search={listSearch} className={styles.back}>
           {t("route.back")}
         </Link>
+        {neighbours ? <RoutePager neighbours={neighbours} listSearch={listSearch} /> : null}
         {canSet && shown ? (
           <Link
             to="/routes/$routeId/edit"
             params={{ routeId }}
-            state={{ routeListSearch: listSearch }}
+            state={listState}
             className={styles.edit}
           >
             {t("route.edit")}
@@ -74,7 +96,8 @@ export const RoutePage = () => {
         </div>
       ) : null}
       {shown ? (
-        <>
+        // Starts over for each route: no draft, popup or "saved" note of the one before.
+        <Fragment key={routeId}>
           <header className={styles.heading}>
             <RouteTag grade={shown.grade} gradeBand={shown.gradeBand} size="lg" />
             <div className={styles.titleBlock}>
@@ -97,7 +120,7 @@ export const RoutePage = () => {
               {canSet ? (
                 <RouteSetupProblems problems={shown.setupProblems.filter((problem) => problem !== "noPhoto")} />
               ) : null}
-              <RoutePhotoPanel route={shown} holds={detail?.holds} title={title} />
+              <RoutePhotoPanel route={shown} holds={detail?.holds} title={title} swipe={moves} />
             </section>
 
             <div className={styles.infoColumn}>
@@ -127,7 +150,7 @@ export const RoutePage = () => {
             </div>
           </div>
           {canLog && narrow ? <RouteLogBar route={shown} /> : null}
-        </>
+        </Fragment>
       ) : null}
     </div>
   );

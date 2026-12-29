@@ -1,4 +1,4 @@
-import { isRouteSent, toErrorCode } from "@repo/shared/client";
+import { toErrorCode } from "@repo/shared/client";
 import { Link } from "@tanstack/react-router";
 import { useAbility } from "../../api/auth";
 import { useRoutes } from "../../api/routes";
@@ -10,7 +10,7 @@ import { RouteThumb } from "./RouteThumb";
 import { RouteTag } from "./RouteTag";
 import { RouteListSkeleton } from "./RouteListSkeleton";
 import styles from "./RouteList.module.css";
-import { routeListQuery, type RouteListSearch } from "./routeListSearch";
+import { routeListQuery, shownRoutes, type RouteListSearch } from "./routeListSearch";
 import { routeTitle } from "./routeTitle";
 
 const hasFilters = (search: RouteListSearch): boolean =>
@@ -41,7 +41,8 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
     );
   }
 
-  const shown = search.hideSent ? routes.data.items.filter((route) => !isRouteSent(route)) : routes.data.items;
+  const shown = shownRoutes(search, routes.data.items);
+  const order = shown.map((route) => route.id);
   if (shown.length === 0 && !hasFilters(search)) {
     return (
       <div className={styles.state}>
@@ -87,7 +88,7 @@ export const RouteList = ({ search }: { search: RouteListSearch }) => {
                   <Link
                     to="/routes/$routeId"
                     params={{ routeId: route.id }}
-                    state={{ routeListSearch: search }}
+                    state={{ routeListSearch: search, routeOrder: order }}
                     className={styles.title}
                   >
                     {title}

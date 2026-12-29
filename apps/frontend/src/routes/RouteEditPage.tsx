@@ -1,5 +1,5 @@
 import { toErrorCode } from "@repo/shared/client";
-import { Link, useLocation, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAbility } from "../api/auth";
 import { routePhotoUrl, useRoute, useStripRoute, useUnstripRoute } from "../api/routes";
@@ -10,8 +10,8 @@ import { NoAccess } from "../components/NoAccess";
 import { HoldEditor } from "../features/routes/HoldEditor";
 import { RouteForm } from "../features/routes/RouteForm";
 import { RoutePhotoUpload } from "../features/routes/RoutePhotoUpload";
-import { routeListSearch } from "../features/routes/routeListSearch";
 import { routeTitle } from "../features/routes/routeTitle";
+import { useRouteListState } from "../features/routes/useRouteListState";
 import { useMessages } from "../lib/messages";
 import styles from "./RouteEditPage.module.css";
 
@@ -26,10 +26,10 @@ export const RouteEditPage = () => {
   const stripRoute = useStripRoute(routeId);
   const unstripRoute = useUnstripRoute(routeId);
   const [stripping, setStripping] = useState(false);
-  // Passed on, so the route's "All routes" link still goes back to the list it came from.
-  const listSearch = routeListSearch.catch({}).parse(useLocation({ select: (location) => location.state.routeListSearch }) ?? {});
+  // Passed on, so the route's "All routes" link and arrows still follow the list it came from.
+  const listState = useRouteListState();
   const backToRoute = () =>
-    void navigate({ to: "/routes/$routeId", params: { routeId }, state: { routeListSearch: listSearch }, replace: true });
+    void navigate({ to: "/routes/$routeId", params: { routeId }, state: listState, replace: true });
   const closeStrip = () => {
     setStripping(false);
     stripRoute.reset();
@@ -44,7 +44,7 @@ export const RouteEditPage = () => {
       <Link
         to="/routes/$routeId"
         params={{ routeId }}
-        state={{ routeListSearch: listSearch }}
+        state={listState}
         replace
         className={styles.back}
       >

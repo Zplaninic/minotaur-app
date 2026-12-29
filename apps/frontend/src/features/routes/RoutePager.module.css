@@ -1,0 +1,40 @@
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  /* Full touch targets that take up only the text's height, as the links beside them. */
+  margin-block: calc(-1 * var(--space-3));
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: var(--space-12);
+  height: var(--space-12);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xl);
+  text-decoration: none;
+}
+
+.arrow:not(.off):hover {
+  background-color: var(--color-green-light-30);
+}
+
+.off {
+  opacity: 0.3;
+}
+
+.position {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

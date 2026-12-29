@@ -1,3 +1,23 @@
+/* Follows the finger, see useSwipe, and slides back when let go too early. */
+.swipe {
+  display: grid;
+  min-width: 0;
+}
+
+.swipe > * {
+  translate: var(--swipe-x, 0);
+  transition: translate var(--duration-fast) ease;
+}
+
+.swipe[data-swiping] > * {
+  transition: none;
+}
+
+/* The moved photo must not widen the page. Off for the keyboard's focus ring, which is outside it. */
+.swipe:not(:has(:focus-visible)) {
+  overflow: clip;
+}
+
 .open {
   /* Grows out of its photo in the list, see RouteThumb. */
   view-transition-name: route-photo;
@@ -12,9 +32,11 @@
 
 /* Phone: from edge to edge, as large as the screen allows. */
 @media (width < 48rem) {
-  .open {
-    width: auto;
+  .swipe:has(.open) {
     margin-inline: calc(-1 * var(--space-4));
+  }
+
+  .open {
     border-radius: 0;
   }
 
