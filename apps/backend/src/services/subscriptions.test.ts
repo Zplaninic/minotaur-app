@@ -164,8 +164,8 @@ describe("payments", () => {
           { id: expect.any(String), name: "Kids 2x", members: 2, paid: 1, expected: 9000, collected: 4500 },
         ],
         unpaidMembers: [
-          { id: nora, name: "Test", surname: "Jurić", subscription: { id: expect.any(String), name: "Kids 2x" } },
-          { id: mia, name: "Test", surname: "Novak", subscription: { id: adults.id, name: "Adults 3x" } },
+          { id: nora, name: "Test", surname: "Jurić", subscription: { id: expect.any(String), name: "Kids 2x" }, attendedSessions: 0 },
+          { id: mia, name: "Test", surname: "Novak", subscription: { id: adults.id, name: "Adults 3x" }, attendedSessions: 0 },
         ],
       });
     });
@@ -174,6 +174,20 @@ describe("payments", () => {
       const [kids] = (await listSubscriptions(prisma, actor.orgId)).items;
       await updateSubscription(prisma, actor, kids?.id ?? "", { ...kids2x, price: 9900 });
       expect((await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).expected).toBe(9000);
+    });
+
+    it("counts only the month's own trainings of unpaid members", async () => {
+      for (const month of ["2026-12", "2027-01"]) {
+        const { sessions } = await getGroupAttendance(prisma, actor.orgId, groupId, month);
+        for (const session of sessions.slice(0, 2)) {
+          await markAttendance(prisma, actor, { groupId, sessionId: session.id, memberId: leo }, TODAY);
+        }
+      }
+      const { unpaidMembers } = await getSubscriptionSummary(prisma, actor.orgId, "2026-12");
+      expect(unpaidMembers.map((member) => [member.id, member.attendedSessions])).toEqual([
+        [nora, 0],
+        [leo, 2],
+      ]);
     });
 
     it("is empty for a month without subscriptions", async () => {
@@ -280,7 +294,7 @@ describe("payments", () => {
       ]);
     });
 
-    it("counts two trainings on one day, in different groups, as one day", async () => {
+    it("counts two trainings on one day, in different groups, as one day but two sessions", async () => {
       const trainerId = String((await createLoginMember(prisma, orgId, "trainer", "second@example.com")).userId);
       const second = await createGroup(prisma, actor, {
         ownerId: trainerId,
@@ -298,6 +312,9 @@ describe("payments", () => {
       await attend(mia, "2026-12-14", second.id);
 
       expect((await miaOnSheet())?.subscription).toMatchObject({ days: 2, amount: 1600 });
+      expect((await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).unpaidMembers).toMatchObject([
+        { id: mia, attendedSessions: 3 },
+      ]);
     });
 
     it("stays paid when the member attends another day", async () => {

@@ -19,7 +19,9 @@ describe("subscriptionSummaryResponse", () => {
       collected: 100_000_000,
       open: 100_000_000,
       bySubscription: [{ id: "1", name: "Kids 2x", members: 2, paid: 1, expected: 200_000_000, collected: 100_000_000 }],
-      unpaidMembers: [{ id: "4", name: "Leo", surname: "Perić", subscription: { id: "1", name: "Kids 2x" } }],
+      unpaidMembers: [
+        { id: "4", name: "Leo", surname: "Perić", subscription: { id: "1", name: "Kids 2x" }, attendedSessions: 3 },
+      ],
     };
     expect(subscriptionSummaryResponse.parse(value)).toEqual(value);
   });

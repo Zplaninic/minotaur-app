@@ -57,8 +57,8 @@ const summaryFor = (month: string): SubscriptionSummaryResponse =>
         open: 9000,
         bySubscription: [{ id: "1", name: "Kids 2x", members: 3, paid: 1, expected: 13500, collected: 4500 }],
         unpaidMembers: [
-          { id: "4", name: "Leo", surname: "Perić", subscription: { id: "1", name: "Kids 2x" } },
-          { id: "5", name: "Nora", surname: "Jurić", subscription: { id: "1", name: "Kids 2x" } },
+          { id: "4", name: "Leo", surname: "Perić", subscription: { id: "1", name: "Kids 2x" }, attendedSessions: 7 },
+          { id: "5", name: "Nora", surname: "Jurić", subscription: { id: "1", name: "Kids 2x" }, attendedSessions: 0 },
         ],
       }
     : { month, members: 0, paid: 0, unpaid: 0, expected: 0, collected: 0, open: 0, bySubscription: [], unpaidMembers: [] };
@@ -304,7 +304,7 @@ describe("SubscriptionsPage, payments", () => {
     expect(within(row).getByText("€45.00 of €135.00")).toBeInTheDocument();
   });
 
-  it("lists who has not paid in the month, without amounts", async () => {
+  it("lists who has not paid in the month and how often they trained, without amounts", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: t("payments.previousMonth") }));
     const table = await screen.findByRole("table", {
@@ -312,6 +312,9 @@ describe("SubscriptionsPage, payments", () => {
     });
     expect(within(table).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual(["Leo Perić", "Nora Jurić"]);
     expect(within(table).getAllByRole("cell", { name: "Kids 2x" })).toHaveLength(2);
+    expect(within(table).getByRole("columnheader", { name: t("payments.unpaidMembers.trainings") })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: "Leo Perić Kids 2x 7" })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: "Nora Jurić Kids 2x 0" })).toBeInTheDocument();
     expect(within(table).queryByText(/€/)).not.toBeInTheDocument();
   });
 

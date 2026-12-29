@@ -36,6 +36,8 @@ export const subscriptionSummaryResponse = z.object({
       name: z.string(),
       surname: z.string().nullable(),
       subscription: z.object({ id, name: z.string() }),
+      // Training sessions attended that month, over all groups.
+      attendedSessions: count,
     }),
   ),
 });

@@ -12,7 +12,7 @@ import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { diff, hasChanges, initial, recordEvent, type Actor } from "./audit.js";
-import { monthOf, monthStart, toIsoDate } from "./dates.js";
+import { monthOf, monthRange, monthStart, toIsoDate } from "./dates.js";
 import { toApiId, toDbId } from "./ids.js";
 import { loadAttendedDays, monthCost } from "./monthCost.js";
 
@@ -129,6 +129,21 @@ const dailyMemberIds = (
   rows: readonly { memberId: number; subscription: { billing: SubscriptionBilling } | null }[],
 ): number[] => [...new Set(rows.filter((row) => row.subscription?.billing === "daily").map((row) => row.memberId))];
 
+// Training sessions each member attended in the month, over all their groups.
+// Unlike attended days, two sessions on one day count as two.
+const countAttendedSessions = async (
+  db: Db,
+  memberIds: readonly number[],
+  month: Month,
+): Promise<ReadonlyMap<number, number>> => {
+  const counts = await db.attendance.groupBy({
+    by: ["memberId"],
+    where: { memberId: { in: [...memberIds] }, session: { date: monthRange(month) } },
+    _count: { _all: true },
+  });
+  return new Map(counts.map((row) => [row.memberId, row._count._all]));
+};
+
 // One month's money over the members who have a subscription that month,
 // at the prices and discounts copied to it. A daily subscription costs nothing
 // until the member attends, so members without a day are left out.
@@ -172,6 +187,13 @@ export const getSubscriptionSummary = async (
         ];
   });
 
+  const unpaidRows = rows.filter((row) => !row.paid);
+  const attendedSessions = await countAttendedSessions(
+    db,
+    unpaidRows.map((row) => row.member.id),
+    month,
+  );
+
   const all = totals(rows);
   const groups = new Map<number, { name: string; rows: SummaryRow[] }>();
   for (const row of rows) {
@@ -189,14 +211,13 @@ export const getSubscriptionSummary = async (
     unpaid: all.members - all.paid,
     open: all.expected - all.collected,
     bySubscription,
-    unpaidMembers: rows
-      .filter((row) => !row.paid)
-      .map(({ member, subscriptionId, name }) => ({
-        id: toApiId(member.id),
-        name: member.name,
-        surname: member.surname,
-        subscription: { id: toApiId(subscriptionId), name },
-      })),
+    unpaidMembers: unpaidRows.map(({ member, subscriptionId, name }) => ({
+      id: toApiId(member.id),
+      name: member.name,
+      surname: member.surname,
+      subscription: { id: toApiId(subscriptionId), name },
+      attendedSessions: attendedSessions.get(member.id) ?? 0,
+    })),
   };
 };
 

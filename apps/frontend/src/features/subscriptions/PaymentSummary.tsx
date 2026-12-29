@@ -110,6 +110,9 @@ export const PaymentSummary = () => {
                 <tr>
                   <th scope="col">{t("payments.unpaidMembers.name")}</th>
                   <th scope="col">{t("payments.table.subscription")}</th>
+                  <th scope="col" className={styles.number}>
+                    {t("payments.unpaidMembers.trainings")}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -117,6 +120,9 @@ export const PaymentSummary = () => {
                   <tr key={member.id}>
                     <th scope="row">{formatPersonName(member)}</th>
                     <td data-label={t("payments.table.subscription")}>{member.subscription.name}</td>
+                    <td className={styles.number} data-label={t("payments.unpaidMembers.trainings")}>
+                      {formatNumber(member.attendedSessions)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

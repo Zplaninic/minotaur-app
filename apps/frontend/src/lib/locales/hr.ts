@@ -481,6 +481,7 @@ export const hr: Record<keyof typeof en, string> = {
   "payments.unpaidMembers.empty": "Svi su platili za {month}.",
   "payments.unpaidMembers.caption": "Članovi koji nisu platili za {month}, po imenu",
   "payments.unpaidMembers.name": "Član",
+  "payments.unpaidMembers.trainings": "Dolasci",
 
   "overdue.title": "Neplaćeni prošli mjeseci",
   "overdue.loading": "Učitavanje neplaćenih mjeseci…",
