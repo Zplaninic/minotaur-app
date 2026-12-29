@@ -381,6 +381,46 @@ describe("MembersPage", () => {
     expect(await screen.findByRole("rowheader", { name: "Marko Babić" })).toBeInTheDocument();
   });
 
+  it("splits a pasted full name into name and surname, for the member and a guardian", async () => {
+    renderPage();
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: t("memberForm.guardianAdd") }));
+    const names = within(dialog).getAllByLabelText(t("memberForm.name"));
+    const surnames = within(dialog).getAllByLabelText(new RegExp(`^${t("memberForm.surname")}`));
+    expect(names).toHaveLength(2);
+
+    names.forEach((input, index) => {
+      fireEvent.paste(input, { clipboardData: { getData: () => "Marina Lapadatović" } });
+      expect(input).toHaveValue("Marina");
+      expect(surnames[index]).toHaveValue("Lapadatović");
+    });
+  });
+
+  it("leaves a paste alone when it would overwrite a surname or part of a name", async () => {
+    renderPage();
+    const dialog = await openDialog();
+    const name = within(dialog).getByLabelText<HTMLInputElement>(t("memberForm.name"));
+    const surname = within(dialog).getByLabelText(new RegExp(`^${t("memberForm.surname")}`));
+    // fireEvent returns false when the handler took over the paste.
+    const paste = () => fireEvent.paste(name, { clipboardData: { getData: () => "Marina Lapadatović" } });
+
+    fireEvent.change(surname, { target: { value: "Horvat" } });
+    expect(paste()).toBe(true);
+    expect(surname).toHaveValue("Horvat");
+
+    fireEvent.change(surname, { target: { value: "" } });
+    fireEvent.change(name, { target: { value: "Ana" } });
+    name.setSelectionRange(3, 3);
+    expect(paste()).toBe(true);
+    expect(name).toHaveValue("Ana");
+    expect(surname).toHaveValue("");
+
+    name.setSelectionRange(0, 3);
+    expect(paste()).toBe(false);
+    expect(name).toHaveValue("Marina");
+    expect(surname).toHaveValue("Lapadatović");
+  });
+
   it("saves a member with only a name", async () => {
     renderPage();
     const dialog = await openDialog();

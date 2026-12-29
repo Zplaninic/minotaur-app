@@ -1,6 +1,7 @@
 import type { GuardianDraft } from "@repo/shared/client";
 import { TextField } from "../../components/TextField";
 import { useMessages } from "../../lib/messages";
+import { pasteFullName } from "../../lib/pasteFullName";
 import styles from "./MemberForm.module.css";
 
 type GuardianDetailFieldsProps = {
@@ -18,6 +19,7 @@ export const GuardianDetailFields = ({ guardian, onChange, errorFor }: GuardianD
         label={t("memberForm.name")}
         value={guardian.name}
         onChange={(name) => onChange({ name })}
+        onPaste={pasteFullName(guardian.surname, onChange)}
         error={errorFor("name")}
         autoComplete="off"
         required

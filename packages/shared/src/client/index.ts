@@ -11,6 +11,7 @@ export * from "./discounts.js";
 export * from "./enrollmentRequestDraft.js";
 export * from "./enrollmentRequests.js";
 export * from "./format.js";
+export * from "./fullName.js";
 export * from "./groupDraft.js";
 export * from "./groups.js";
 export * from "./guardians.js";
