@@ -18,6 +18,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { FieldMessage } from "../../components/FieldMessage";
 import { TextField } from "../../components/TextField";
 import { memberFieldErrorKey, useMessages } from "../../lib/messages";
+import { pasteFullName } from "../../lib/pasteFullName";
 import { GuardianFieldset } from "./GuardianFieldset";
 import styles from "./MemberForm.module.css";
 
@@ -94,6 +95,7 @@ export const MemberForm = ({ member, onCancel, onSaved }: MemberFormProps) => {
             label={t("memberForm.name")}
             value={draft.name}
             onChange={(name) => update({ name })}
+            onPaste={pasteFullName(draft.surname, update)}
             error={fieldError("name")}
             autoComplete="off"
             required
