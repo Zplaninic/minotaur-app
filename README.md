@@ -149,7 +149,8 @@ Each package also has `typecheck`, `lint`, and `test`:
 pnpm --filter @repo/<package> test
 ```
 
-Backend tests run against the separate `minotaur_test` database and need
+Backend tests run in parallel, each worker on its own copy of the separate
+`minotaur_test` database (`minotaur_test_1` and up, recreated every run), and need
 Docker running.
 
 ## Security

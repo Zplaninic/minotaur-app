@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { defineConfig } from "vitest/config";
+import { MAX_WORKERS } from "./test/workerDatabase.js";
 
 if (existsSync(".env")) {
   process.loadEnvFile(".env");
@@ -20,12 +19,10 @@ export default defineConfig({
     env: {
       NODE_ENV: "test",
       LOG_LEVEL: "silent",
-      DATABASE_URL: testDatabaseUrl,
-      // Uploaded test photos never land in the development folder.
-      UPLOAD_DIR: join(tmpdir(), "minotaur-test-uploads"),
     },
     globalSetup: "./test/globalSetup.ts",
-    // All test files share one database.
-    fileParallelism: false,
+    // Points each worker at its own database and upload folder.
+    setupFiles: "./test/workerSetup.ts",
+    maxWorkers: MAX_WORKERS,
   },
 });

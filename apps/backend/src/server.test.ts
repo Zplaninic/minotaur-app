@@ -20,8 +20,8 @@ describe("server", () => {
     expect(errorResponse.parse(response.json()).code).toBe("NOT_FOUND");
   });
 
-  it("is connected to the test database", async () => {
+  it("is connected to its worker's test database", async () => {
     const rows = await app.db.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`;
-    expect(rows[0]?.name).toBe("minotaur_test");
+    expect(rows[0]?.name).toBe(`minotaur_test_${process.env["VITEST_POOL_ID"]}`);
   });
 });
