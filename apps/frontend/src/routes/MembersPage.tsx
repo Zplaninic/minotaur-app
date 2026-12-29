@@ -1,5 +1,6 @@
 import { MAX_MEMBER_SEARCH_LENGTH, type MemberResponse } from "@repo/shared";
 import { toErrorCode } from "@repo/shared/client";
+import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAbility } from "../api/auth";
 import { useExportMembers } from "../api/members";
@@ -11,11 +12,12 @@ import { TextField } from "../components/TextField";
 import { groupName } from "../features/groups/groupName";
 import { ImportMembers } from "../features/members/ImportMembers";
 import { memberCsvRows } from "../features/members/memberCsv";
+import { memberListQuery, type MemberListSearch } from "../features/members/memberListSearch";
 import { MemberForm } from "../features/members/MemberForm";
 import { MembersTable } from "../features/members/MembersTable";
 import { downloadCsv } from "../lib/downloadCsv";
-import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useMessages } from "../lib/messages";
+import { useSearchInput } from "../lib/useSearchInput";
 import { useToday } from "../lib/useToday";
 import styles from "./MembersPage.module.css";
 
@@ -27,9 +29,25 @@ export const MembersPage = () => {
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<MemberResponse | undefined>();
-  const [unpaidOnly, setUnpaidOnly] = useState(false);
-  const [search, setSearch] = useState("");
-  const debouncedSearch = useDebouncedValue(search.trim());
+  const router = useRouter();
+  const navigate = useNavigate({ from: "/members" });
+  const listSearch = useSearch({ from: "/app/members" });
+  const canFilterUnpaid = ability.can("read", "Subscription");
+  const query = memberListQuery(listSearch, canFilterUnpaid);
+  const updateList = (update: (previous: MemberListSearch) => MemberListSearch) =>
+    void navigate({ to: "/members", search: update, replace: true, resetScroll: false });
+  // A new search or filter starts again from the first page.
+  const [searchText, setSearchText] = useSearchInput(query.search, (search) => {
+    // A link followed right after typing wins: do not come back from it.
+    if (router.history.location.pathname !== "/members") {
+      return;
+    }
+    updateList((previous) =>
+      (previous.search ?? "") === search
+        ? previous
+        : { ...previous, search: search || undefined, page: undefined },
+    );
+  });
   const close = () => setAdding(false);
   const closeEdit = () => setEditing(undefined);
 
@@ -40,7 +58,7 @@ export const MembersPage = () => {
   // The members the table lists: the same search and filter, every page.
   const exportCsv = () =>
     exportMembers.mutate(
-      { unpaid: unpaidOnly, search: debouncedSearch },
+      { unpaid: query.unpaid, search: query.search },
       {
         onSuccess: ({ members, groupsByMember }) =>
           downloadCsv(
@@ -80,21 +98,32 @@ export const MembersPage = () => {
           <TextField
             type="search"
             label={t("members.search")}
-            value={search}
-            onChange={setSearch}
+            value={searchText}
+            onChange={setSearchText}
             maxLength={MAX_MEMBER_SEARCH_LENGTH}
             autoComplete="off"
             spellCheck={false}
           />
         </div>
-        {ability.can("read", "Subscription") ? (
+        {canFilterUnpaid ? (
           <label className={styles.filter}>
-            <input type="checkbox" checked={unpaidOnly} onChange={(event) => setUnpaidOnly(event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={query.unpaid}
+              onChange={(event) => {
+                const unpaid = event.target.checked || undefined;
+                updateList((previous) => ({ ...previous, unpaid, page: undefined }));
+              }}
+            />
             {t("members.unpaidOnly")}
           </label>
         ) : null}
       </div>
-      <MembersTable onEdit={setEditing} unpaidOnly={unpaidOnly} search={debouncedSearch} />
+      <MembersTable
+        onEdit={setEditing}
+        query={query}
+        onPageChange={(page) => updateList((previous) => ({ ...previous, page: page > 1 ? page : undefined }))}
+      />
       <Dialog open={adding} onClose={close} title={t("memberForm.title")}>
         <MemberForm onCancel={close} onSaved={close} />
       </Dialog>

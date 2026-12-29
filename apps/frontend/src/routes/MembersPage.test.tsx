@@ -7,6 +7,7 @@ import { ApiError } from "@repo/shared/client";
 import { api } from "../api/client";
 import { downloadCsv } from "../lib/downloadCsv";
 import { translate as t } from "../lib/messages";
+import { SEARCH_DEBOUNCE_MS } from "../lib/useSearchInput";
 import { createAppRouter } from "./router";
 
 vi.mock("../api/client", () => ({ api: { fetch: vi.fn() } }));
@@ -116,12 +117,18 @@ beforeEach(() => {
   });
 });
 
-const renderPage = () =>
+const renderPage = (address = "/members") => {
+  const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [address] }) });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RouterProvider router={createAppRouter({ history: createMemoryHistory({ initialEntries: ["/members"] }) })} />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
+};
+
+const manyMarkos = () =>
+  Array.from({ length: 45 }, (_, index) => ({ ...marko, id: `m${index}`, name: `Marko${index}` }));
 
 const openDialog = async () => {
   fireEvent.click(await screen.findByRole("button", { name: t("members.add") }));
@@ -285,6 +292,58 @@ describe("MembersPage", () => {
     await waitFor(() => expect(screen.queryByRole("rowheader", { name: "Marko0 Babić" })).not.toBeInTheDocument());
     expect(screen.getByRole("rowheader", { name: "Ana Horvat" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: t("members.pagination.label") })).not.toBeInTheDocument();
+  });
+
+  it("opens the search, filter and page in the address", async () => {
+    members = manyMarkos();
+    renderPage("/members?search=marko&page=2");
+    expect(await screen.findByRole("rowheader", { name: "Marko20 Babić" })).toBeInTheDocument();
+    expect(screen.getByLabelText(t("members.search"))).toHaveValue("marko");
+    expect(fetchMock).toHaveBeenCalledWith("/members?page=2&pageSize=20&search=marko", expect.anything());
+  });
+
+  it("keeps the search, filter and page in the address", async () => {
+    members = manyMarkos();
+    const router = renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("members.pagination.next") }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ page: 2 }));
+
+    fireEvent.change(screen.getByLabelText(t("members.search")), { target: { value: "marko " } });
+    await waitFor(() => expect(router.state.location.search).toEqual({ search: "marko" }));
+    // The field keeps the space, so typing can go on.
+    expect(screen.getByLabelText(t("members.search"))).toHaveValue("marko ");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: t("members.unpaidOnly") }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ search: "marko", unpaid: true }));
+  });
+
+  it("clears the search field when the address loses its search", async () => {
+    const router = renderPage("/members?search=ana");
+    await screen.findByRole("rowheader", { name: "Ana Horvat" });
+    await router.navigate({ to: "/members" });
+    await waitFor(() => expect(screen.getByLabelText(t("members.search"))).toHaveValue(""));
+  });
+
+  it("does not come back when leaving right after typing", async () => {
+    const router = renderPage();
+    await screen.findByRole("rowheader", { name: "Ana Horvat" });
+    fireEvent.change(screen.getByLabelText(t("members.search")), { target: { value: "ana" } });
+    await router.navigate({ to: "/groups" });
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 50));
+    expect(router.state.location.pathname).toBe("/groups");
+  });
+
+  it("goes to the last page when the address names one past it", async () => {
+    members = manyMarkos();
+    const router = renderPage("/members?page=9");
+    expect(await screen.findByRole("rowheader", { name: "Marko44 Babić" })).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ page: 3 });
+  });
+
+  it("ignores unreadable values in the address", async () => {
+    renderPage("/members?page=abc&unpaid=maybe");
+    expect(await screen.findByRole("rowheader", { name: "Ana Horvat" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/members?page=1&pageSize=20", expect.anything());
   });
 
   it("says when no member matches the search", async () => {
