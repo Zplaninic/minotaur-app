@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { userRole } from "../types/user.js";
-import { defineAbilityFor, emptyAbility } from "./abilities.js";
+import { defineAbilityFor, emptyAbility, type Action, type Subject } from "./abilities.js";
 import { isStaffRole, STAFF_ROLES } from "./roles.js";
 
 describe("defineAbilityFor", () => {
@@ -20,6 +20,36 @@ describe("defineAbilityFor", () => {
   it("lets a trainer tick a member's month as paid", () => {
     // Paid and the month's subscription are saved through Attendance.
     expect(defineAbilityFor({ userId: "1", role: "trainer" }).can("update", "Attendance")).toBe(true);
+  });
+
+  // Fails when a trainer gains or loses anything, a new subject included.
+  it("gives a trainer exactly these permissions", () => {
+    const crud = ["read", "create", "update", "delete"];
+    const expected: Record<Exclude<Subject, "all">, string[]> = {
+      Guardian: crud,
+      Member: ["read", "create", "update"],
+      Group: ["read"],
+      Attendance: crud,
+      Subscription: [],
+      AuditEvent: [],
+      EnrollmentRequest: [],
+      Team: [],
+      GradeBand: ["read"],
+      Route: crud,
+      RouteLog: crud,
+      RouteComment: crud,
+      OthersRouteComments: crud,
+      Climber: [],
+      Org: [],
+    };
+    const trainer = defineAbilityFor({ userId: "1", role: "trainer" });
+    const allowed = Object.fromEntries(
+      Object.keys(expected).map((subject) => [
+        subject,
+        [...crud, "export"].filter((action) => trainer.can(action as Action, subject as Subject)),
+      ]),
+    );
+    expect(allowed).toEqual(expected);
   });
 
   it("lets an admin create groups", () => {

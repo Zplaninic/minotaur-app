@@ -26,38 +26,29 @@ export type AppAbility = MongoAbility<[Action, Subject]>;
 
 export type AbilityUser = { userId: string; role: UserRole };
 
+const CRUD: Action[] = ["read", "create", "update", "delete"];
+
 // The only place that says what each role may do. The backend enforces it;
 // the apps use it to hide what is not allowed.
 export const defineAbilityFor = (user: AbilityUser): AppAbility => {
-  const { can, cannot, build } = new AbilityBuilder<AppAbility>(createMongoAbility);
+  const { can, build } = new AbilityBuilder<AppAbility>(createMongoAbility);
 
   switch (user.role) {
     case "admin":
       can("manage", "all");
       break;
     case "trainer":
-      // Includes setting routes, logging one's own
-      // ascents and removing anyone's route comments; a user only ever
-      // edits or deletes their own logs.
-      can("manage", "all");
-      // Trainers see groups; only admins set them up.
-      cannot(["create", "update", "delete"], "Group");
-      // Trainers add and edit members; only admins delete them.
-      cannot("delete", "Member");
-      // Subscriptions and payments are for admins only.
-      cannot("manage", "Subscription");
-      // The activity log is for admins only.
-      cannot("manage", "AuditEvent");
-      // Enrollment requests hold parents' and children's contact data; admins only.
-      cannot("manage", "EnrollmentRequest");
-      // Who can log in, and with which role, is for admins only.
-      cannot("manage", "Team");
-      cannot("manage", "Climber");
-      cannot("manage", "Org");
-      // Trainers see the grade colors; only admins set them up.
-      cannot(["create", "update", "delete"], "GradeBand");
-      // Exported files take members' and guardians' data out of the app; admins only.
-      cannot("export", "all");
+      // Only what is listed here: a new subject stays closed to trainers until
+      // it is added. Subscriptions, payments, the activity log, enrollments,
+      // accounts and exports are for admins.
+      can(["read", "create", "update"], "Member");
+      can(CRUD, "Guardian");
+      can("read", "Group");
+      // Includes a month's subscription and Paid, which are saved on the sheet.
+      can(CRUD, "Attendance");
+      can("read", "GradeBand");
+      // A user only ever edits or deletes their own logs.
+      can(CRUD, ["Route", "RouteLog", "RouteComment", "OthersRouteComments"]);
       break;
     case "climber":
       // Browse the routes, see who climbed them, keep a log of one's own
