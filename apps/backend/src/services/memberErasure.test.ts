@@ -1,14 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
-import {
-  createMonthSessions,
-  getGroupAttendance,
-  setMemberMonthWaived,
-  setMonthComment,
-  setMonthPaid,
-  setMonthSubscription,
-} from "./attendance.js";
+import { createMonthSessions, getGroupAttendance } from "./attendance.js";
+import { setMonthComment, setMonthSubscription } from "./memberMonths.js";
+import { setMemberMonthWaived, setMonthPaid } from "./payments.js";
 import { listAuditEvents, systemActor, type Actor } from "./audit.js";
 import { acceptEnrollmentChild, createEnrollmentRequest } from "./enrollmentRequests.js";
 import { addGroupMember, createGroup } from "./groups.js";

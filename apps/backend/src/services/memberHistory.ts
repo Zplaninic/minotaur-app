@@ -3,7 +3,7 @@ import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { monthStart, toIsoDate, toTimeOfDay } from "./dates.js";
-import { toMonthMemberSubscription, type DiscountOptions } from "./attendance.js";
+import { toMonthMemberSubscription, type DiscountOptions } from "./memberMonths.js";
 import { requireDbId, toApiId } from "./ids.js";
 import { countedMonthWhere, loadAttendedDays, visiblePayment } from "./monthCost.js";
 

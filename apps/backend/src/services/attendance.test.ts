@@ -9,11 +9,10 @@ import {
   getGroupAttendance,
   markAttendance,
   removeMonthMember,
-  setMonthComment,
-  setMonthPaid,
-  setMonthSubscription,
   unmarkAttendance,
 } from "./attendance.js";
+import { setMonthComment, setMonthSubscription } from "./memberMonths.js";
+import { setMonthPaid } from "./payments.js";
 import { systemActor, type Actor } from "./audit.js";
 import { trainingDates } from "./dates.js";
 import { addGroupMember, archiveGroup, createGroup, listGroupMembers, removeGroupMember } from "./groups.js";

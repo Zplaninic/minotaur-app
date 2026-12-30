@@ -20,14 +20,9 @@ import {
   resetDb,
 } from "../../test/db.js";
 import { buildServer } from "../server.js";
-import {
-  addTrainingSession,
-  createMonthSessions,
-  markAttendance,
-  setMonthComment,
-  setMonthPaid,
-  setMonthSubscription,
-} from "../services/attendance.js";
+import { addTrainingSession, createMonthSessions, markAttendance } from "../services/attendance.js";
+import { setMonthComment, setMonthSubscription } from "../services/memberMonths.js";
+import { setMonthPaid } from "../services/payments.js";
 import { systemActor } from "../services/audit.js";
 import { createDiscount } from "../services/discounts.js";
 import { addGroupMember, archiveGroup, createGroup } from "../services/groups.js";

@@ -25,11 +25,10 @@ import {
   getGroupAttendance,
   markAttendance,
   removeMonthMember,
-  setMonthComment,
-  setMonthPaid,
-  setMonthSubscription,
   unmarkAttendance,
 } from "../services/attendance.js";
+import { setMonthComment, setMonthSubscription } from "../services/memberMonths.js";
+import { setMonthPaid } from "../services/payments.js";
 import { isoDateIn } from "../services/dates.js";
 import { actorOf, orgIdOf } from "./actor.js";
 import { guardedErrorResponses } from "./responses.js";

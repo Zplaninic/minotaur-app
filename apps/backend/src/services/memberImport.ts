@@ -7,7 +7,7 @@ import {
 } from "@repo/shared";
 import type { Db } from "../db/client.js";
 import type { Prisma } from "../generated/prisma/client.js";
-import { subscriptionFields } from "./attendance.js";
+import { subscriptionFields } from "./memberMonths.js";
 import { recordEvent, type Actor } from "./audit.js";
 import { monthOf, monthStart, toDbDate, toIsoDate } from "./dates.js";
 import { ageOn } from "./members.js";

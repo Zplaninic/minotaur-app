@@ -7,11 +7,9 @@ import {
   getGroupAttendance,
   markAttendance,
   removeMonthMember,
-  setMemberMonthPaid,
-  setMemberMonthWaived,
-  setMonthPaid,
-  setMonthSubscription,
 } from "./attendance.js";
+import { setMonthSubscription } from "./memberMonths.js";
+import { setMemberMonthPaid, setMemberMonthWaived, setMonthPaid } from "./payments.js";
 import { systemActor, type Actor } from "./audit.js";
 import { addGroupMember, archiveGroup, createGroup, removeGroupMember } from "./groups.js";
 import { getMemberHistory } from "./memberHistory.js";

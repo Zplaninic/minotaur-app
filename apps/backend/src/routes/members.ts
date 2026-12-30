@@ -23,7 +23,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { config } from "../config.js";
 import { AppError } from "../errors.js";
-import { setMemberMonthPaid, setMemberMonthWaived } from "../services/attendance.js";
+import { setMemberMonthPaid, setMemberMonthWaived } from "../services/payments.js";
 import { isoDateIn } from "../services/dates.js";
 import { listMemberEmails } from "../services/memberEmails.js";
 import { getMemberHistory } from "../services/memberHistory.js";
