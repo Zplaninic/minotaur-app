@@ -27,6 +27,7 @@ export const auditAction = z.enum([
   "month_member_removed",
   "month_subscription_set",
   "month_paid_set",
+  "month_waived_set",
   "month_comment_set",
   "subscription_created",
   "subscription_updated",

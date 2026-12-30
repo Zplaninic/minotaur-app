@@ -1,4 +1,5 @@
-import type { Month } from "../types/attendance.js";
+import { z } from "zod";
+import type { Month, SetMonthWaivedBody } from "../types/attendance.js";
 import { overduePaymentsResponse, subscriptionSummaryResponse } from "../types/payment.js";
 import {
   listSubscriptionsResponse,
@@ -50,6 +51,36 @@ export const updateSubscription = (
   body: SubscriptionBody,
 ): Promise<SubscriptionResponse> =>
   api.fetch(subscriptionPath(subscriptionId), subscriptionResponse, jsonRequest("PUT", body));
+
+const memberMonthPath = (memberId: string, month: Month): string =>
+  `/members/${encodeURIComponent(memberId)}/months/${encodeURIComponent(month)}`;
+
+// Marks a member's month paid, also when the member or their group is archived.
+// The server answers 204 with no body.
+export const setMemberMonthPaid = (
+  api: ApiClient,
+  memberId: string,
+  month: Month,
+  paid: boolean,
+): Promise<undefined> =>
+  api.fetch(`${memberMonthPath(memberId, month)}/paid`, z.undefined(), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ paid }),
+  });
+
+// Waives a member's month, or makes it owed again. The server answers 204 with no body.
+export const setMemberMonthWaived = (
+  api: ApiClient,
+  memberId: string,
+  month: Month,
+  body: SetMonthWaivedBody,
+): Promise<undefined> =>
+  api.fetch(`${memberMonthPath(memberId, month)}/waived`, z.undefined(), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 
 // A new name shows on the attendance sheets too.
 export const keysToInvalidateAfterSubscriptionChange = [subscriptionKeys.all, attendanceKeys.all] as const;

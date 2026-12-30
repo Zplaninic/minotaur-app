@@ -149,7 +149,7 @@ describe("recording", () => {
       const { items } = await list({ actorId: String(admin?.userId) });
       expect(items.map((event) => [event.action, event.changes])).toEqual([
         ["subscription_updated", { price: { from: 4500, to: 5000 } }],
-        ["month_paid_set", { paid: { from: false, to: true } }],
+        ["month_paid_set", { paid: { from: false, to: true }, paidAmount: { from: null, to: 4500 } }],
         [
           "month_subscription_set",
           { subscription: { from: null, to: { kind: "subscription", id: subscriptionId, name: "Kids 2x" } } },

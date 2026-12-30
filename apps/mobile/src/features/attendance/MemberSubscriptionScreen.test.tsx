@@ -36,6 +36,8 @@ const attendance: GroupAttendanceResponse = {
       attendedSessionIds: [],
       subscription: { id: "1", billing: "monthly", name: "Kids 1x", sessionsPerWeek: 1, price: 3000, days: null, discountPercent: 0, amount: 3000 },
       paid: false,
+      paidAmount: null,
+      waived: false,
       comment: null,
       isNew: false,
     },

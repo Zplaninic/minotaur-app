@@ -181,7 +181,7 @@ export const attendanceRoutes: FastifyPluginAsync = async (app) => {
       schema: {
         params: monthMemberParams,
         body: setMonthSubscriptionBody,
-        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404) },
+        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404, 409) },
       },
     },
     async (request, reply) => {
@@ -203,7 +203,7 @@ export const attendanceRoutes: FastifyPluginAsync = async (app) => {
       schema: {
         params: monthMemberParams,
         body: setMonthPaidBody,
-        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404) },
+        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404, 409) },
       },
     },
     async (request, reply) => {

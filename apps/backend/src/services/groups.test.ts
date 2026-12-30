@@ -156,7 +156,7 @@ describe("updateGroup", () => {
 
   it("rejects an unknown or archived group", async () => {
     const created = await createGroup(prisma, actor, group());
-    await archiveGroup(prisma, actor, created.id, new Date());
+    await archiveGroup(prisma, actor, created.id, new Date(), TODAY);
     await expect(updateGroup(prisma, actor, created.id, group())).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(updateGroup(prisma, actor, "999999", group())).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(updateGroup(prisma, actor, "abc", group())).rejects.toMatchObject({ code: "NOT_FOUND" });

@@ -64,9 +64,14 @@ export const SessionChecklistRow = memo(
               </span>
               <span className={styles.summary}>
                 {member.subscription
-                  ? t(member.paid ? "attendance.summaryPaid" : "attendance.summaryNotPaid", {
-                      subscription: member.subscription.name,
-                    })
+                  ? t(
+                      member.waived
+                        ? "attendance.summaryWaived"
+                        : member.paid
+                          ? "attendance.summaryPaid"
+                          : "attendance.summaryNotPaid",
+                      { subscription: member.subscription.name },
+                    )
                   : t("attendance.noSubscription")}
               </span>
               {member.comment ? <span className={styles.note}>{member.comment}</span> : null}

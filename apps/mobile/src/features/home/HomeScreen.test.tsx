@@ -72,8 +72,9 @@ beforeEach(() => {
     open: 9000,
     bySubscription: [],
     unpaidMembers: [],
+    waivedMembers: [],
   };
-  overdue = { items: [{ id: "40", name: "Leo", surname: "Perić", months: [], total: 4500 }], total: 4500 };
+  overdue = { items: [{ id: "40", name: "Leo", surname: "Perić", archived: false, months: [], total: 4500 }], total: 4500 };
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (path) => {
     if (path === "/me") {

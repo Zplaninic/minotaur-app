@@ -44,6 +44,7 @@ let subscriptions: SubscriptionResponse[];
 let discounts: DiscountResponse[];
 let conflict: boolean;
 let overdue: OverduePaymentsResponse;
+let waivedMembers: SubscriptionSummaryResponse["waivedMembers"];
 
 const summaryFor = (month: string): SubscriptionSummaryResponse =>
   month === "2026-12"
@@ -56,12 +57,13 @@ const summaryFor = (month: string): SubscriptionSummaryResponse =>
         collected: 4500,
         open: 9000,
         bySubscription: [{ id: "1", name: "Kids 2x", members: 3, paid: 1, expected: 13500, collected: 4500 }],
+        waivedMembers,
         unpaidMembers: [
-          { id: "4", name: "Leo", surname: "Perić", subscription: { id: "1", name: "Kids 2x" }, attendedSessions: 7 },
-          { id: "5", name: "Nora", surname: "Jurić", subscription: { id: "1", name: "Kids 2x" }, attendedSessions: 0 },
+          { id: "4", name: "Leo", surname: "Perić", subscription: { id: "1", name: "Kids 2x" }, attendedSessions: 7, owed: 4500, paidAmount: null },
+          { id: "5", name: "Nora", surname: "Jurić", subscription: { id: "1", name: "Kids 2x" }, attendedSessions: 0, owed: 4500, paidAmount: null },
         ],
       }
-    : { month, members: 0, paid: 0, unpaid: 0, expected: 0, collected: 0, open: 0, bySubscription: [], unpaidMembers: [] };
+    : { month, members: 0, paid: 0, unpaid: 0, expected: 0, collected: 0, open: 0, bySubscription: [], unpaidMembers: [], waivedMembers: [] };
 
 const saved = (id: string, init: RequestInit | undefined): SubscriptionResponse => ({
   ...kids,
@@ -77,6 +79,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2027, 0, 18, 18, 30));
   overdue = { items: [], total: 0 };
+  waivedMembers = [];
   me = admin;
   subscriptions = [kids];
   discounts = [{ id: "7", name: "Staff", percent: 50, createdAt: kids.createdAt, updatedAt: kids.updatedAt }];
@@ -116,6 +119,17 @@ beforeEach(() => {
     const summary = /^\/subscriptions\/summary\?month=(\d{4}-\d{2})$/.exec(path);
     if (summary) {
       return summaryFor(summary[1] ?? "");
+    }
+    if (path === "/members/4/months/2026-12/waived" && init?.method === "PUT") {
+      const { waived, reason } = JSON.parse(String(init.body)) as { waived: boolean; reason: string | null };
+      waivedMembers = waived
+        ? [{ id: "4", name: "Leo", surname: "Perić", subscription: { id: "1", name: "Kids 2x" }, reason }]
+        : [];
+      return undefined;
+    }
+    if (path === "/members/4/months/2026-12/paid" && init?.method === "PUT") {
+      overdue = { items: [], total: 0 };
+      return undefined;
     }
     if (path === "/subscriptions/overdue") {
       return overdue;
@@ -313,9 +327,26 @@ describe("SubscriptionsPage, payments", () => {
     expect(within(table).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual(["Leo Perić", "Nora Jurić"]);
     expect(within(table).getAllByRole("cell", { name: "Kids 2x" })).toHaveLength(2);
     expect(within(table).getByRole("columnheader", { name: t("payments.unpaidMembers.trainings") })).toBeInTheDocument();
-    expect(within(table).getByRole("row", { name: "Leo Perić Kids 2x 7" })).toBeInTheDocument();
-    expect(within(table).getByRole("row", { name: "Nora Jurić Kids 2x 0" })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: /^Leo Perić Kids 2x 7/ })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: /^Nora Jurić Kids 2x 0/ })).toBeInTheDocument();
     expect(within(table).queryByText(/€/)).not.toBeInTheDocument();
+  });
+
+  it("waives a month with a reason and undoes it", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: t("payments.previousMonth") }));
+    const names = { name: "Leo Perić", month: "December 2026" };
+    fireEvent.click(await screen.findByRole("button", { name: t("waive.label", names) }));
+    const dialog = within(screen.getByRole("dialog", { name: t("waive.title", { name: "Leo Perić" }) }));
+    fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Injury" } });
+    fireEvent.click(dialog.getByRole("button", { name: t("waive.submit") }));
+
+    const table = await screen.findByRole("table", { name: t("waived.caption", { month: "December 2026" }) });
+    expect(within(table).getByRole("cell", { name: "Injury" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(within(table).getByRole("button", { name: t("waived.undoLabel", names) }));
+    await waitFor(() => expect(table).not.toBeInTheDocument());
   });
 
   it("does not go back before December 2026", async () => {
@@ -333,9 +364,10 @@ describe("SubscriptionsPage, payments", () => {
           id: "4",
           name: "Leo",
           surname: "Perić",
+          archived: false,
           months: [
-            { month: "2026-12", subscription: { id: "1", name: "Kids 2x" }, days: null, amount: 4500 },
-            { month: "2027-01", subscription: { id: "1", name: "Kids 2x" }, days: null, amount: 4500 },
+            { month: "2026-12", subscription: { id: "1", name: "Kids 2x" }, days: null, amount: 4500, paidAmount: null },
+            { month: "2027-01", subscription: { id: "1", name: "Kids 2x" }, days: null, amount: 4500, paidAmount: null },
           ],
           total: 9000,
         },
@@ -348,6 +380,43 @@ describe("SubscriptionsPage, payments", () => {
     expect(within(row).getByText("January 2027: Kids 2x, €45.00")).toBeInTheDocument();
     expect(within(row).getByText("€90.00")).toBeInTheDocument();
     expect(screen.getByText(t("overdue.total", { total: "€90.00" }))).toBeInTheDocument();
+  });
+
+  it("marks an archived member's month paid after asking", async () => {
+    const december = { month: "2026-12", subscription: { id: "1", name: "Kids 2x" }, days: null, amount: 4500, paidAmount: null };
+    overdue = {
+      items: [{ id: "4", name: "Leo", surname: "Perić", archived: true, months: [december], total: 4500 }],
+      total: 4500,
+    };
+    renderPage();
+    expect(await screen.findByText(t("overdue.archived"))).toBeInTheDocument();
+    const label = t("overdue.markPaid.label", { name: "Leo Perić", month: "December 2026" });
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    const path = "/members/4/months/2026-12/paid";
+    expect(fetchMock).not.toHaveBeenCalledWith(path, expect.anything(), expect.anything());
+
+    const dialog = screen.getByRole("dialog", { name: t("overdue.markPaid.title", { name: "Leo Perić" }) });
+    fireEvent.click(within(dialog).getByRole("button", { name: t("overdue.markPaid") }));
+
+    expect(await screen.findByText(t("overdue.empty"))).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      path,
+      expect.anything(),
+      expect.objectContaining({ method: "PUT", body: JSON.stringify({ paid: true }) }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("shows what was already paid of a month that is not paid in full", async () => {
+    const december = { month: "2026-12", subscription: { id: "1", name: "Daily" }, days: 4, amount: 1600, paidAmount: 1600 };
+    overdue = {
+      items: [{ id: "4", name: "Leo", surname: "Perić", archived: false, months: [december], total: 1600 }],
+      total: 1600,
+    };
+    renderPage();
+    expect(
+      await screen.findByText(t("payment.partlyPaid", { paid: "€16.00", total: "€32.00" })),
+    ).toBeInTheDocument();
   });
 
   it("says when everyone has paid", async () => {

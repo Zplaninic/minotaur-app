@@ -94,7 +94,7 @@ describe("createEnrollmentRequest", () => {
   });
 
   it("skips archived groups", async () => {
-    await archiveGroup(prisma, actor, await addGroup(null, null), new Date());
+    await archiveGroup(prisma, actor, await addGroup(null, null), new Date(), TODAY);
     const created = await createEnrollmentRequest(prisma, actor, body([{ name: "Jan", age: 5 }]));
     expect(created.children[0]?.groupId).toBeNull();
   });
@@ -153,7 +153,7 @@ describe("acceptEnrollmentChild", () => {
   it("answers NOT_FOUND for an archived group", async () => {
     const groupId = await addGroup(null, null);
     const request = await createEnrollmentRequest(prisma, actor, body([{ name: "Jan", age: 9 }]));
-    await archiveGroup(prisma, actor, groupId, new Date());
+    await archiveGroup(prisma, actor, groupId, new Date(), TODAY);
     await expect(
       acceptEnrollmentChild(
         prisma,
@@ -331,7 +331,7 @@ describe("review fixes", () => {
         { name: "Eva", age: 5 },
       ]),
     );
-    await archiveGroup(prisma, actor, archived, new Date());
+    await archiveGroup(prisma, actor, archived, new Date(), TODAY);
 
     const list = await listEnrollmentRequests(prisma, actor.orgId, { state: "open", page: 1, pageSize: 20 });
     expect(list.items[0]?.children.map((child) => child.groupId)).toEqual([kept, null]);

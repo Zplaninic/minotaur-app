@@ -22,6 +22,7 @@ const december: SubscriptionSummaryResponse = {
   open: 9000,
   bySubscription: [{ id: "1", name: "Kids 2x", members: 3, paid: 1, expected: 13500, collected: 4500 }],
   unpaidMembers: [],
+  waivedMembers: [],
 };
 
 let overdue: OverduePaymentsResponse;
@@ -40,7 +41,7 @@ beforeEach(() => {
       const month = summary[1] ?? "";
       return month === "2026-12"
         ? december
-        : { month, members: 0, paid: 0, unpaid: 0, expected: 0, collected: 0, open: 0, bySubscription: [], unpaidMembers: [] };
+        : { month, members: 0, paid: 0, unpaid: 0, expected: 0, collected: 0, open: 0, bySubscription: [], unpaidMembers: [], waivedMembers: [] };
     }
     if (path === "/subscriptions/overdue") {
       return overdue;
@@ -84,7 +85,8 @@ describe("PaymentsScreen", () => {
           id: "4",
           name: "Leo",
           surname: "Perić",
-          months: [{ month: "2026-12", subscription: { id: "1", name: "Kids 2x" }, days: null, amount: 4500 }],
+          archived: false,
+          months: [{ month: "2026-12", subscription: { id: "1", name: "Kids 2x" }, days: null, amount: 4500, paidAmount: null }],
           total: 4500,
         },
       ],

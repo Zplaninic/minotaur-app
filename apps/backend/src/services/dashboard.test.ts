@@ -123,7 +123,7 @@ describe("getDashboard", () => {
   it("leaves out archived groups", async () => {
     const leo = await child("Perić");
     const climbing = await groupWith(["monday"], [leo]);
-    await archiveGroup(prisma, actor, climbing, new Date());
+    await archiveGroup(prisma, actor, climbing, new Date(), TODAY);
 
     expect(await getDashboard(prisma, actor.orgId, TODAY)).toMatchObject({
       todayGroupIds: [],

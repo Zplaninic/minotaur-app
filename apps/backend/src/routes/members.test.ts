@@ -8,7 +8,7 @@ import {
 } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createClubMember, createLoginMember, createOrg, loggedInAs, resetDb } from "../../test/db.js";
+import { authHeaders, createClubMember, createLoginMember, createOrg, loggedInAs, resetDb } from "../../test/db.js";
 import { buildServer } from "../server.js";
 import {
   addTrainingSession,
@@ -44,6 +44,23 @@ afterAll(async () => {
 const body = () => ({ name: "Marko", surname: "Babić", birthday: "1990-05-01" });
 
 const post = (payload: object, as = headers) => app.inject({ method: "POST", url: "/members", payload, headers: as });
+
+// Puts members on the roster of a new group for the month; their month rows must exist.
+const putOnRoster = async (month: Date, memberIds: readonly string[]) => {
+  const { userId } = await createLoginMember(app.db, orgId, "trainer", "roster-trainer@example.com");
+  const group = await createGroup(app.db, systemActor(Number(orgId)), {
+    ownerId: String(userId),
+    days: ["monday"],
+    from: "17:00",
+    to: "18:00",
+    ageFrom: null,
+    ageTo: null,
+    maxMembers: null,
+  });
+  await app.db.groupMonthMember.createMany({
+    data: memberIds.map((memberId) => ({ groupId: Number(group.id), month, memberId: Number(memberId) })),
+  });
+};
 
 describe("POST /members", () => {
   it("creates a member", async () => {
@@ -316,6 +333,7 @@ describe("GET /members?unpaid=true", () => {
       paid,
     });
     await app.db.memberMonth.createMany({ data: [month(ana, false), month(ivo, true)] });
+    await putOnRoster(december, [ana, ivo]);
 
     const response = await app.inject({ method: "GET", url: "/members?unpaid=true", headers });
     expect(response.statusCode).toBe(200);
@@ -416,6 +434,7 @@ describe("/members/:id/discount", () => {
         discountPercent: 20,
       },
     });
+    await putOnRoster(new Date("2026-12-01"), [id]);
     const historyAs = async (as: typeof headers) =>
       memberHistoryResponse.parse((await app.inject({ method: "GET", url: `/members/${id}/history`, headers: as })).json());
     expect((await historyAs(trainer)).months[0]?.subscription).toMatchObject({ discountPercent: null, amount: 3600 });
@@ -497,6 +516,9 @@ describe("GET /members/:id/history", () => {
           month: "2026-12",
           subscription: { id: subscription.id, billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500, days: null, discountPercent: 0, amount: 4500 },
           paid: true,
+          paidAmount: 4500,
+          waived: false,
+          waivedReason: null,
           comment: "Borrowed shoes",
           groups: [{ group: historyGroup, sessions: 2, attended: 1 }],
         },
@@ -510,7 +532,7 @@ describe("GET /members/:id/history", () => {
     expect(listed.months.map((row) => row.month)).toEqual(["2026-12"]);
 
     // An archived group leaves the current groups but stays in the months.
-    await archiveGroup(app.db, actor, group.id, new Date());
+    await archiveGroup(app.db, actor, group.id, new Date(), TODAY);
     const after = memberHistoryResponse.parse((await history(member.id)).json());
     expect(after.groups).toEqual([]);
     expect(after.months[0]?.groups[0]?.group.archived).toBe(true);
@@ -533,5 +555,85 @@ describe("GET /members/:id/history", () => {
 
   it("answers UNAUTHORIZED without a session", async () => {
     expect((await history("1", { authorization: "" })).statusCode).toBe(401);
+  });
+});
+
+describe("PUT /members/:id/months/:month/paid and /waived", () => {
+  const december = new Date("2026-12-01");
+  const setPaid = (id: string, month: string, payload: object, as = headers) =>
+    app.inject({ method: "PUT", url: `/members/${id}/months/${month}/paid`, payload, headers: as });
+
+  const unpaidMember = async (org: string) => {
+    const { memberId } = await createClubMember(app.db, org, `${org}@example.com`);
+    const subscription = await createSubscription(app.db, systemActor(Number(org)), {
+      billing: "monthly",
+      name: "Kids 2x",
+      sessionsPerWeek: 2,
+      price: 4500,
+    });
+    await app.db.memberMonth.create({
+      data: { memberId, month: december, subscriptionId: Number(subscription.id), subscriptionPrice: 4500 },
+    });
+    await putOnRoster(december, [String(memberId)]);
+    return String(memberId);
+  };
+  const isPaid = async (id: string) =>
+    (await app.db.memberMonth.findFirstOrThrow({ where: { memberId: Number(id) } })).paid;
+
+  it("marks the month paid", async () => {
+    const id = await unpaidMember(orgId);
+    expect((await setPaid(id, "2026-12", { paid: true })).statusCode).toBe(204);
+    expect(await isPaid(id)).toBe(true);
+  });
+
+  it("rejects an invalid month or body", async () => {
+    for (const response of [await setPaid("1", "2026-13", { paid: true }), await setPaid("1", "2026-12", {})]) {
+      expect(response.statusCode).toBe(400);
+      expect(errorResponse.parse(response.json()).code).toBe("VALIDATION_ERROR");
+    }
+  });
+
+  it("is for admins only", async () => {
+    const id = await unpaidMember(orgId);
+    const trainer = await loggedInAs(app.db, orgId, "trainer");
+    expect((await setPaid(id, "2026-12", { paid: true }, trainer)).statusCode).toBe(403);
+    expect((await setPaid(id, "2026-12", { paid: true }, { authorization: "" })).statusCode).toBe(401);
+    expect(await isPaid(id)).toBe(false);
+  });
+
+  it("answers NOT_FOUND for a member of another club", async () => {
+    const id = await unpaidMember(await createOrg(app.db, "Other club"));
+    expect((await setPaid(id, "2026-12", { paid: true })).statusCode).toBe(404);
+    expect(await isPaid(id)).toBe(false);
+  });
+
+  const setWaived = (id: string, payload: object, as = headers) =>
+    app.inject({ method: "PUT", url: `/members/${id}/months/2026-12/waived`, payload, headers: as });
+
+  it("waives the month with a reason", async () => {
+    const id = await unpaidMember(orgId);
+    expect((await setWaived(id, { waived: true, reason: " Injury " })).statusCode).toBe(204);
+    expect(await app.db.memberMonth.findFirst({ where: { memberId: Number(id) } })).toMatchObject({
+      waived: true,
+      waivedReason: "Injury",
+    });
+  });
+
+  it("rejects a waiver without the field or with too long a reason", async () => {
+    for (const payload of [{ reason: null }, { waived: true, reason: "x".repeat(201) }]) {
+      const response = await setWaived("1", payload);
+      expect(response.statusCode).toBe(400);
+      expect(errorResponse.parse(response.json()).code).toBe("VALIDATION_ERROR");
+    }
+  });
+
+  it("lets only the club's admins waive", async () => {
+    const id = await unpaidMember(orgId);
+    const waiver = { waived: true, reason: null };
+    expect((await setWaived(id, waiver, await loggedInAs(app.db, orgId, "trainer"))).statusCode).toBe(403);
+    const otherOrg = await createOrg(app.db, "Other club");
+    const { userId } = await createLoginMember(app.db, otherOrg, "admin", "other-admin@example.com");
+    const other = await authHeaders(app.db, userId);
+    expect((await setWaived(id, waiver, other)).statusCode).toBe(404);
   });
 });

@@ -40,7 +40,7 @@ export const attendanceCsvRows = (
             member.subscription?.name ?? "",
             member.subscription?.discountPercent ? String(member.subscription.discountPercent) : "",
             member.subscription ? formatDecimal(member.subscription.amount / 100) : "",
-            member.subscription ? t(member.paid ? "export.yes" : "export.no") : "",
+            member.subscription ? t(member.waived ? "export.waived" : member.paid ? "export.yes" : "export.no") : "",
             member.comment ?? "",
           ]
         : []),

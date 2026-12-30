@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { month, monthMemberSubscription } from "./attendance.js";
 import { groupResponse } from "./group.js";
+import { totalCents } from "./subscription.js";
 
 const count = z.number().int().min(0);
 
@@ -15,7 +16,13 @@ export type MemberHistoryGroup = z.infer<typeof memberHistoryGroup>;
 export const memberHistoryMonth = z.object({
   month,
   subscription: monthMemberSubscription.nullable(),
+  // Whether all the month costs is paid, and what was paid; see attendanceMemberResponse.
   paid: z.boolean(),
+  paidAmount: totalCents.nullable(),
+  // null when the viewer may not see payments.
+  waived: z.boolean().nullable(),
+  // null when there is none, or when the viewer may not see payments.
+  waivedReason: z.string().nullable(),
   comment: z.string().nullable(),
   groups: z.array(z.object({ group: memberHistoryGroup, sessions: count, attended: count })),
 });

@@ -67,11 +67,14 @@ beforeEach(() => {
   history = {
     groups: [group],
     months: [
-      { month: "2026-11", subscription: null, paid: false, comment: null, groups: [{ group, sessions: 2, attended: 1 }] },
+      { month: "2026-11", subscription: null, paid: false, paidAmount: null, waived: false, waivedReason: null, comment: null, groups: [{ group, sessions: 2, attended: 1 }] },
       {
         month: "2026-10",
         subscription: { id: "1", billing: "monthly", name: "Kids 2x", sessionsPerWeek: 2, price: 4500, days: null, discountPercent: 20, amount: 3600 },
         paid: false,
+        paidAmount: null,
+        waived: false,
+        waivedReason: null,
         comment: "Borrowed shoes",
         groups: [{ group: { ...group, archived: true }, sessions: 8, attended: 6 }],
       },

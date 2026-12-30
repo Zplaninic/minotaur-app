@@ -97,6 +97,24 @@
   list-style: none;
 }
 
+/* Text level with the row's buttons, which make their cell taller. */
+.table .owing > * {
+  vertical-align: baseline;
+}
+
+.month {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+}
+
+.secondary {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
 .owed {
   font-weight: var(--weight-semibold);
 }

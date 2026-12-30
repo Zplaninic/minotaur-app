@@ -84,7 +84,8 @@ export const groupRoutes: FastifyPluginAsync = async (app) => {
       },
     },
     async (request, reply) => {
-      await archiveGroup(app.db, actorOf(request), request.params.id, new Date());
+      const now = new Date();
+      await archiveGroup(app.db, actorOf(request), request.params.id, now, isoDateIn(now, config.GYM_TIME_ZONE));
       return reply.status(204).send();
     },
   );

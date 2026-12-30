@@ -64,8 +64,13 @@ export const attendanceMemberResponse = z.object({
   surname: z.string().nullable(),
   attendedSessionIds: z.array(id),
   subscription: monthMemberSubscription.nullable(),
-  // Whether the member paid for this month.
+  // Whether the member paid all the month costs so far.
   paid: z.boolean(),
+  // What they paid, also when it is only a part. null when nothing was marked paid.
+  paidAmount: totalCents.nullable(),
+  // Whether an admin decided this month need not be paid. null when the viewer
+  // may not see payments; a waived month then shows as paid.
+  waived: z.boolean().nullable(),
   // The same in all the member's groups, like paid.
   comment: z.string().nullable(),
   // New to the club, the same in all their groups.
@@ -89,6 +94,10 @@ export type AttendanceParams = z.infer<typeof attendanceParams>;
 export const monthMemberParams = z.object({ id, month, memberId: id });
 export type MonthMemberParams = z.infer<typeof monthMemberParams>;
 
+// One member's month, whatever groups they were in.
+export const memberMonthParams = z.object({ id, month });
+export type MemberMonthParams = z.infer<typeof memberMonthParams>;
+
 // joinGroup also makes the member a member of the group, not only of the month.
 export const addMonthMemberBody = z.object({ joinGroup: z.boolean() });
 export type AddMonthMemberBody = z.infer<typeof addMonthMemberBody>;
@@ -99,6 +108,20 @@ export type SetMonthSubscriptionBody = z.infer<typeof setMonthSubscriptionBody>;
 
 export const setMonthPaidBody = z.object({ paid: z.boolean() });
 export type SetMonthPaidBody = z.infer<typeof setMonthPaidBody>;
+
+export const MAX_WAIVED_REASON_LENGTH = 200;
+
+// The reason is kept only while the month is waived. Blank text means none.
+export const setMonthWaivedBody = z.object({
+  waived: z.boolean(),
+  reason: z
+    .string()
+    .trim()
+    .max(MAX_WAIVED_REASON_LENGTH)
+    .transform((value) => (value === "" ? null : value))
+    .nullable(),
+});
+export type SetMonthWaivedBody = z.input<typeof setMonthWaivedBody>;
 
 // null or blank text clears the comment.
 export const setMonthCommentBody = z.object({ comment: monthComment.nullable() });

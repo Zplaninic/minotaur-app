@@ -68,7 +68,11 @@ describe("setMemberDiscount", () => {
       ["2027-01", 20, 3600],
       ["2026-12", 0, 4500],
     ]);
-    expect(await getSubscriptionSummary(prisma, actor.orgId, "2027-01")).toMatchObject({ expected: 3600, collected: 3600 });
+    expect(await getSubscriptionSummary(prisma, actor.orgId, "2027-01")).toMatchObject({
+      expected: 4500,
+      collected: 4500,
+      open: 0,
+    });
   });
 
   it("carries over to months created later, and shows in what is overdue", async () => {

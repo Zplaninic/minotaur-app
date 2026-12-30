@@ -291,8 +291,16 @@ export const leaveGroups = async (db: Prisma.TransactionClient, memberId: number
   await db.groupMonthMember.deleteMany({ where: { memberId, month: { gt: monthStart(monthOf(today)) } } });
 };
 
-// Hides the group and keeps its members, rosters, sessions and attendance for history.
-export const archiveGroup = async (db: Db, actor: Actor, groupId: string, now: Date): Promise<void> => {
+// Hides the group and keeps its members, sessions, attendance and the rosters
+// up to the current month for history. Nobody owes for later months, so their
+// rosters go. today is YYYY-MM-DD at the gym.
+export const archiveGroup = async (
+  db: Db,
+  actor: Actor,
+  groupId: string,
+  now: Date,
+  today: string,
+): Promise<void> => {
   const id = requireGroupId(groupId);
   await db.$transaction(async (tx) => {
     const { count } = await tx.group.updateMany({
@@ -302,6 +310,7 @@ export const archiveGroup = async (db: Db, actor: Actor, groupId: string, now: D
     if (count === 0) {
       throw groupNotFound();
     }
+    await tx.groupMonthMember.deleteMany({ where: { groupId: id, month: { gt: monthStart(monthOf(today)) } } });
     await recordEvent(tx, actor, { action: "group_archived", groupId: id });
   });
 };
