@@ -28,7 +28,7 @@ export const PaidMembers = ({ month, members, canUndo }: PaidMembersProps) => {
               <th scope="col">{t("payments.unpaidMembers.name")}</th>
               <th scope="col">{t("payments.table.subscription")}</th>
               <th scope="col" className={styles.number}>
-                {t("payments.table.collected")}
+                {t("paidMembers.amount")}
               </th>
               {canUndo ? <th scope="col">{t("payments.actions")}</th> : null}
             </tr>
@@ -38,7 +38,7 @@ export const PaidMembers = ({ month, members, canUndo }: PaidMembersProps) => {
               <tr key={member.id} className={styles.owing}>
                 <th scope="row">{formatPersonName(member)}</th>
                 <td data-label={t("payments.table.subscription")}>{member.subscription.name}</td>
-                <td className={styles.number} data-label={t("payments.table.collected")}>
+                <td className={styles.number} data-label={t("paidMembers.amount")}>
                   {formatMoney(member.paidAmount)}
                 </td>
                 {canUndo ? (

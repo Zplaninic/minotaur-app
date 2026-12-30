@@ -525,6 +525,7 @@ export const en = {
   "overdue.badge": "Unpaid: {months}",
   "paidMembers.title": "Members who have paid ({count})",
   "paidMembers.caption": "Members who have paid for {month}, by name",
+  "paidMembers.amount": "Amount paid",
   "undoPayment.button": "Undo payment",
   "undoPayment.label": "Undo the payment of {month} for {name}",
   "undoPayment.title": "Undo the payment of {name}?",
