@@ -30,6 +30,7 @@ export const en = {
   "collectEmails.payment.unpaid": "Not paid for the month",
   "collectEmails.payment.overdue": "Owing for earlier months",
   "collectEmails.month": "Month",
+  "collectEmails.month.earlier": "All earlier months",
   "collectEmails.group": "Group",
   "collectEmails.group.all": "All groups",
   "collectEmails.loading": "Collecting emails…",

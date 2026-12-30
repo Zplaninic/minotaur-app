@@ -33,6 +33,11 @@
   border-color: var(--color-green-dark);
 }
 
+.control:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .control[aria-invalid="true"] {
   border-color: var(--color-red);
 }

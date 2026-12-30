@@ -32,6 +32,7 @@ export const hr: Record<keyof typeof en, string> = {
   "collectEmails.payment.unpaid": "Nije plaćeno za mjesec",
   "collectEmails.payment.overdue": "Dug za ranije mjesece",
   "collectEmails.month": "Mjesec",
+  "collectEmails.month.earlier": "Svi raniji mjeseci",
   "collectEmails.group": "Grupa",
   "collectEmails.group.all": "Sve grupe",
   "collectEmails.loading": "Prikupljanje e-adresa…",

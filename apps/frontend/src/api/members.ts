@@ -46,8 +46,15 @@ export const useMemberHistory = (memberId: string, options: QueryToggle = {}) =>
 
 // Asked for anew each time and not kept: who has paid changes, and it is contact data.
 // Not on focus, or the list would reload when coming back from the mail app.
+// The previous list stays while the next one loads, so the popup keeps its size.
 export const useMemberEmails = (query: MemberEmailsQuery) =>
-  useQuery({ ...memberEmailsQueries.list(api, query), staleTime: 0, gcTime: 0, refetchOnWindowFocus: false });
+  useQuery({
+    ...memberEmailsQueries.list(api, query),
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
 
 // For those who may see payments.
 export const useMemberDiscount = (memberId: string) => useQuery(memberQueries.discount(api, memberId));
