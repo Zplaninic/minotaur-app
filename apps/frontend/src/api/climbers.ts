@@ -2,6 +2,7 @@ import type { LinkClimberMemberBody, SetUserPasswordBody } from "@repo/shared";
 import {
   archiveClimber,
   climberQueries,
+  eraseClimber,
   keysToInvalidateAfterClimberChange,
   linkClimberMember,
   setClimberPassword,
@@ -28,6 +29,20 @@ export const useLinkClimberMember = (userId: string) =>
   useClimberChange((body: LinkClimberMemberBody) => linkClimberMember(api, userId, body));
 
 export const useArchiveClimber = () => useClimberChange((userId: string) => archiveClimber(api, userId));
+
+// Climbers whose account was removed and whose data is still stored.
+export const useArchivedClimbers = () => useQuery(climberQueries.archived(api));
+
+// The name also shows on routes and in the log, so everything is asked for anew.
+export const useEraseClimber = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => eraseClimber(api, userId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+    },
+  });
+};
 
 // Nothing a list shows changes with a password.
 export const useSetClimberPassword = (userId: string) =>

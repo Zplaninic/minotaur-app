@@ -1,4 +1,4 @@
-import { errorResponse, climberResponse, joinCodeResponse, listClimbersResponse } from "@repo/shared";
+import { errorResponse, climberResponse, joinCodeResponse, listArchivedClimbersResponse, listClimbersResponse } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -8,6 +8,7 @@ import {
   createLoginMember,
   createOrg,
   createUser,
+  LOGGED_OUT,
   resetDb,
   TEST_PASSWORD,
 } from "../../test/db.js";
@@ -153,6 +154,56 @@ describe("DELETE /climbers/:id", () => {
 
   it("answers NOT_FOUND for an id that is not a number", async () => {
     expect((await app.inject({ method: "DELETE", url: "/climbers/abc", headers: admin })).statusCode).toBe(404);
+  });
+});
+
+describe("GET /climbers/archived and POST /climbers/:id/erase", () => {
+  const archived = (headers: Headers = admin) => app.inject({ method: "GET", url: "/climbers/archived", headers });
+  const erase = (id: number | string, headers: Headers = admin) =>
+    app.inject({ method: "POST", url: `/climbers/${id}/erase`, headers });
+  const archive = () => app.inject({ method: "DELETE", url: `/climbers/${climberId}`, headers: admin });
+  const archivedItems = async (headers: Headers = admin) =>
+    listArchivedClimbersResponse.parse((await archived(headers)).json()).items;
+
+  it("erases a removed climber's data and frees their email", async () => {
+    await archive();
+    expect(await archivedItems()).toMatchObject([{ id: String(climberId), email: "ana@example.com" }]);
+
+    expect((await erase(climberId)).statusCode).toBe(204);
+    expect(await archivedItems()).toEqual([]);
+    expect(
+      await app.db.user.findUniqueOrThrow({ where: { id: climberId }, include: { login: true } }),
+    ).toMatchObject({ name: "", surname: "", email: `erased-${climberId}@example.invalid`, login: null });
+    expect(await app.db.auditEvent.count({ where: { action: "user_erased", userId: climberId } })).toBe(1);
+    await createUser(app.db, orgId, "climber", "ana@example.com");
+    expect((await erase(climberId)).statusCode).toBe(404);
+  });
+
+  it("keeps the data of the club member the account was linked to", async () => {
+    const { memberId } = await createClubMember(app.db, orgId);
+    await link(climberId, String(memberId));
+    await archive();
+    expect((await erase(climberId)).statusCode).toBe(204);
+    expect(await app.db.member.findUniqueOrThrow({ where: { id: memberId } })).toMatchObject({ name: "Test" });
+  });
+
+  it("answers NOT_FOUND for an active climber, an archived trainer and an id that is not one", async () => {
+    const { userId } = await createUser(app.db, orgId, "trainer", "old-trainer@example.com");
+    await app.db.user.update({ where: { id: userId }, data: { deletedAt: new Date() } });
+    for (const id of [climberId, userId, "abc"]) {
+      expect((await erase(id)).statusCode).toBe(404);
+    }
+  });
+
+  it("is for the club's own admins only", async () => {
+    await archive();
+    expect((await archived(trainer)).statusCode).toBe(403);
+    expect((await erase(climberId, trainer)).statusCode).toBe(403);
+    expect((await erase(climberId, LOGGED_OUT)).statusCode).toBe(401);
+    const otherOrg = await createOrg(app.db, "Other club");
+    const other = await authHeaders(app.db, (await createLoginMember(app.db, otherOrg, "admin", "o@example.com")).userId);
+    expect(await archivedItems(other)).toEqual([]);
+    expect((await erase(climberId, other)).statusCode).toBe(404);
   });
 });
 

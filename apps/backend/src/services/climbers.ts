@@ -1,8 +1,15 @@
-import type { ClimberResponse, LinkClimberMemberBody, ListClimbersResponse, SetUserPasswordBody } from "@repo/shared";
+import type {
+  ClimberResponse,
+  LinkClimberMemberBody,
+  ListArchivedClimbersResponse,
+  ListClimbersResponse,
+  SetUserPasswordBody,
+} from "@repo/shared";
 import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
-import type { Actor } from "./audit.js";
+import { eraseAccount } from "./accountErasure.js";
+import { recordEvent, type Actor } from "./audit.js";
 import { requireDbId, toApiId } from "./ids.js";
 import { archiveUser, linkUserMember, setUserPassword } from "./users.js";
 
@@ -116,4 +123,38 @@ export const setClimberPassword = async (db: Db, actor: Actor, id: string, body:
 export const archiveClimber = async (db: Db, actor: Actor, id: string, now: Date): Promise<void> => {
   const userId = await requireClimber(db, actor.orgId, id);
   await archiveUser(db, actor, userId, now);
+};
+
+// Archived climbers whose data was not erased yet: an erased one has no name.
+const archivedClimberWhere = (orgId: number) => ({
+  orgId,
+  role: "climber" as const,
+  deletedAt: { not: null },
+  name: { not: "" },
+});
+
+export const listArchivedClimbers = async (db: Db, orgId: number): Promise<ListArchivedClimbersResponse> => {
+  const climbers = await db.user.findMany({
+    where: archivedClimberWhere(orgId),
+    select: { id: true, name: true, surname: true, email: true, deletedAt: true },
+    orderBy: [{ surname: "asc" }, { name: "asc" }, { id: "asc" }],
+  });
+  return {
+    items: climbers.flatMap(({ id, deletedAt, ...climber }) =>
+      deletedAt === null ? [] : [{ ...climber, id: toApiId(id), archivedAt: deletedAt.toISOString() }],
+    ),
+  };
+};
+
+// Only the account: a club member it was linked to keeps their data.
+export const eraseClimber = async (db: Db, actor: Actor, id: string): Promise<void> => {
+  const notFound = "Archived climber not found";
+  const userId = requireDbId(id, notFound);
+  await db.$transaction(async (tx) => {
+    if ((await tx.user.count({ where: { ...archivedClimberWhere(actor.orgId), id: userId } })) === 0) {
+      throw new AppError("NOT_FOUND", 404, notFound);
+    }
+    await eraseAccount(tx, userId);
+    await recordEvent(tx, actor, { action: "user_erased", userId });
+  });
 };

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   climberResponse,
+  listArchivedClimbersResponse,
   listClimbersResponse,
   type ClimberResponse,
   type LinkClimberMemberBody,
@@ -12,6 +13,7 @@ import { memberKeys } from "./members.js";
 export const climberKeys = {
   all: ["climbers"] as const,
   list: () => [...climberKeys.all, "list"] as const,
+  archived: () => [...climberKeys.all, "archived"] as const,
 };
 
 // Query options for TanStack Query: useQuery(climberQueries.list(api)).
@@ -19,6 +21,10 @@ export const climberQueries = {
   list: (api: ApiClient) => ({
     queryKey: climberKeys.list(),
     queryFn: () => api.fetch("/climbers", listClimbersResponse),
+  }),
+  archived: (api: ApiClient) => ({
+    queryKey: climberKeys.archived(),
+    queryFn: () => api.fetch("/climbers/archived", listArchivedClimbersResponse),
   }),
 };
 
@@ -40,6 +46,10 @@ export const setClimberPassword = (api: ApiClient, userId: string, body: SetUser
 // The climber can no longer log in; their logs stay. The server answers 204 with no body.
 export const archiveClimber = (api: ApiClient, userId: string): Promise<undefined> =>
   api.fetch(climberPath(userId), z.undefined(), { method: "DELETE" });
+
+// Removes a removed account's name, email and comments for good. The server answers 204 with no body.
+export const eraseClimber = (api: ApiClient, userId: string): Promise<undefined> =>
+  api.fetch(`${climberPath(userId)}/erase`, z.undefined(), { method: "POST" });
 
 // A link shows on the member too.
 export const keysToInvalidateAfterClimberChange = [climberKeys.all, memberKeys.all] as const;

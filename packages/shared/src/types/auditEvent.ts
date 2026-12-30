@@ -45,6 +45,7 @@ export const auditAction = z.enum([
   "user_member_linked",
   "user_member_unlinked",
   "user_archived",
+  "user_erased",
   "user_password_set",
   "org_join_code_reset",
 ]);

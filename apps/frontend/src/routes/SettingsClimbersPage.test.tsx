@@ -1,4 +1,4 @@
-import type { ClimberResponse, MeResponse, MemberResponse } from "@repo/shared";
+import type { ArchivedClimberResponse, ClimberResponse, MeResponse, MemberResponse } from "@repo/shared";
 import { ApiError } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
@@ -49,12 +49,16 @@ const ivaClimber: ClimberResponse = {
 
 let me: MeResponse;
 let climbers: ClimberResponse[];
+let archivedClimbers: ArchivedClimberResponse[];
 let joinCode: string;
 let requests: { method: string; path: string; body: unknown }[];
 
 beforeEach(() => {
   me = admin;
   climbers = [ivaClimber];
+  archivedClimbers = [
+    { id: "31", name: "Luka", surname: "Kos", email: "luka@example.com", archivedAt: "2026-12-21T18:00:00.000Z" },
+  ];
   joinCode = "ABCD2345";
   requests = [];
   fetchMock.mockReset();
@@ -69,6 +73,13 @@ beforeEach(() => {
     }
     if (path === "/climbers") {
       return { items: climbers };
+    }
+    if (path === "/climbers/archived") {
+      return { items: archivedClimbers };
+    }
+    if (path === "/climbers/31/erase" && method === "POST") {
+      archivedClimbers = [];
+      return undefined;
     }
     if (path.startsWith("/members?")) {
       return { items: [iva, member("5", "Leo", "Perić")], page: 1, pageSize: 100, total: 2 };
@@ -168,6 +179,18 @@ describe("SettingsClimbersPage", () => {
 
     expect(await screen.findByText(t("climbers.empty"))).toBeInTheDocument();
     expect(requests).toContainEqual({ method: "DELETE", path: "/climbers/30", body: undefined });
+  });
+
+  it("erases a removed climber's data after asking", async () => {
+    renderAt("/settings/climbers");
+    const label = t("archivedMembers.eraseLabel", { name: "Luka Kos" });
+    fireEvent.click(await screen.findByRole("button", { name: label }));
+    expect(requests).toEqual([]);
+    const confirm = screen.getByRole("dialog", { name: t("archivedMembers.confirmTitle", { name: "Luka Kos" }) });
+    fireEvent.click(within(confirm).getByRole("button", { name: t("archivedMembers.erase") }));
+
+    expect(await screen.findByText(t("archivedClimbers.empty"))).toBeInTheDocument();
+    expect(requests).toEqual([{ method: "POST", path: "/climbers/31/erase", body: undefined }]);
   });
 
   it("answers a trainer with no access", async () => {

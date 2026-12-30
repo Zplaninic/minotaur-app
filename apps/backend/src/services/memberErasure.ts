@@ -1,8 +1,8 @@
 import type { ListArchivedMembersResponse } from "@repo/shared";
-import { deleteUserSessions } from "../auth/sessions.js";
 import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
+import { eraseAccount } from "./accountErasure.js";
 import { recordEvent, type Actor } from "./audit.js";
 import { monthOf, nextMonth } from "./dates.js";
 import { requireDbId, toApiId } from "./ids.js";
@@ -72,20 +72,14 @@ const eraseEnrollment = async (tx: Tx, memberId: number): Promise<void> => {
 };
 
 // Accounts the member had. Archiving an account unlinks it, so the log is what
-// still knows whose it was. Their climbs stay, without a name.
+// still knows whose it was.
 const eraseArchivedAccounts = async (tx: Tx, memberId: number): Promise<void> => {
   const events = await tx.auditEvent.findMany({
     where: { memberId, action: "user_archived", user: { deletedAt: { not: null } } },
     select: { userId: true },
   });
   for (const userId of new Set(events.flatMap((event) => event.userId ?? []))) {
-    await tx.user.update({
-      where: { id: userId },
-      data: { name: "", surname: "", email: `erased-${userId}@example.invalid` },
-    });
-    await tx.login.deleteMany({ where: { userId } });
-    await tx.routeComment.deleteMany({ where: { userId } });
-    await deleteUserSessions(tx, userId);
+    await eraseAccount(tx, userId);
   }
 };
 

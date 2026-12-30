@@ -630,6 +630,7 @@ export const en = {
   "activity.action.user_member_linked": "Account linked to member",
   "activity.action.user_member_unlinked": "Account unlinked from member",
   "activity.action.user_archived": "Account archived",
+  "activity.action.user_erased": "Personal data of an account erased",
   "activity.action.user_password_set": "Account password set",
   "activity.action.org_join_code_reset": "Signup link renewed",
   "activity.field.name": "Name",
@@ -775,7 +776,7 @@ export const en = {
   "language.en": "English",
   "language.hr": "Hrvatski",
 
-  "person.erased": "Deleted member",
+  "person.erased": "Deleted person",
 
   "archivedMembers.title": "Archived members",
   "archivedMembers.intro":
@@ -892,6 +893,13 @@ export const en = {
   "climbers.archive.button": "Remove account",
   "climbers.archive.confirmTitle": "Remove the account of {name}?",
   "climbers.archive.confirmText": "They are logged out and can no longer log in. Their logged climbs stay.",
+  "archivedClimbers.title": "Removed accounts",
+  "archivedClimbers.intro": "Their name, email and comments stay here until you erase them, for example when they ask.",
+  "archivedClimbers.loading": "Loading removed accounts…",
+  "archivedClimbers.empty": "No removed accounts.",
+  "archivedClimbers.table.caption": "Climbers whose account was removed",
+  "archivedClimbers.table.removed": "Removed",
+  "archivedClimbers.confirmText": "Their name, email and comments are erased for good. Logged climbs stay without a name. If they are also a club member, the member’s data stays. This cannot be undone.",
   "signupLink.title": "Signup link",
   "signupLink.intro": "Climbers create their own account with this link, for example from a QR code at the front desk. They can see the routes and log their climbs.",
   "signupLink.loading": "Loading the signup link…",

@@ -634,6 +634,7 @@ export const hr: Record<keyof typeof en, string> = {
   "activity.action.user_member_linked": "Račun povezan s članom",
   "activity.action.user_member_unlinked": "Račun odvojen od člana",
   "activity.action.user_archived": "Račun arhiviran",
+  "activity.action.user_erased": "Osobni podaci računa izbrisani",
   "activity.action.user_password_set": "Lozinka računa postavljena",
   "activity.action.org_join_code_reset": "Poveznica za prijavu obnovljena",
   "activity.field.name": "Ime",
@@ -779,7 +780,7 @@ export const hr: Record<keyof typeof en, string> = {
   "language.en": "English",
   "language.hr": "Hrvatski",
 
-  "person.erased": "Izbrisani član",
+  "person.erased": "Izbrisana osoba",
 
   "archivedMembers.title": "Arhivirani članovi",
   "archivedMembers.intro":
@@ -896,6 +897,13 @@ export const hr: Record<keyof typeof en, string> = {
   "climbers.archive.button": "Ukloni račun",
   "climbers.archive.confirmTitle": "Ukloniti račun: {name}?",
   "climbers.archive.confirmText": "Odjavljuju se i više se ne mogu prijaviti. Zabilježeni usponi ostaju.",
+  "archivedClimbers.title": "Uklonjeni računi",
+  "archivedClimbers.intro": "Njihovo ime, e-pošta i komentari ostaju ovdje dok ih ne izbrišete, na primjer kada to zatraže.",
+  "archivedClimbers.loading": "Učitavanje uklonjenih računa…",
+  "archivedClimbers.empty": "Nema uklonjenih računa.",
+  "archivedClimbers.table.caption": "Penjači čiji je račun uklonjen",
+  "archivedClimbers.table.removed": "Uklonjen",
+  "archivedClimbers.confirmText": "Ime, e-pošta i komentari trajno se brišu. Zabilježeni usponi ostaju bez imena. Ako je osoba i član kluba, podaci člana ostaju. Ovo se ne može poništiti.",
   "signupLink.title": "Poveznica za prijavu",
   "signupLink.intro": "Penjači putem ove poveznice sami izrađuju račun, na primjer preko QR koda na recepciji. Mogu vidjeti smjerove i bilježiti svoje uspone.",
   "signupLink.loading": "Učitavanje poveznice za prijavu…",
