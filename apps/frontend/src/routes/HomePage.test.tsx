@@ -275,7 +275,7 @@ describe("HomePage", () => {
       expect(writeText).toHaveBeenCalledWith("mum@example.com, dad@example.com");
     });
 
-    it("combines the filters, and has no month for earlier unpaid months", async () => {
+    it("combines the filters, and offers no month for earlier unpaid months", async () => {
       await open();
       const group = await screen.findByLabelText(t("collectEmails.group"));
       await within(group).findAllByRole("option", { name: /Ana/ });
@@ -284,7 +284,30 @@ describe("HomePage", () => {
       await waitFor(() => expect(paths().at(-1)).toMatch(/^\/members\/emails\?payment=unpaid&month=\d{4}-\d{2}&groupId=2$/));
       fireEvent.change(screen.getByLabelText(t("collectEmails.payment")), { target: { value: "overdue" } });
       await waitFor(() => expect(paths().at(-1)).toBe("/members/emails?payment=overdue&groupId=2"));
-      expect(screen.queryByLabelText(t("collectEmails.month"))).not.toBeInTheDocument();
+      expect(screen.getByLabelText(t("collectEmails.month"))).toBeDisabled();
+    });
+
+    it("does not offer the old list while the next one loads", async () => {
+      await open();
+      const copied = { name: t("collectEmails.copy") };
+      fireEvent.click(await screen.findByRole("button", copied));
+      await screen.findByText(t("collectEmails.copied"));
+      let finish = () => {};
+      const answer = fetchMock.getMockImplementation();
+      fetchMock.mockImplementation(async (path, schema, init) => {
+        if (path.startsWith("/members/emails")) {
+          await new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+        }
+        return answer?.(path, schema, init);
+      });
+      fireEvent.change(screen.getByLabelText(t("collectEmails.payment")), { target: { value: "unpaid" } });
+      expect(await screen.findByText(t("collectEmails.loading"))).toBeInTheDocument();
+      expect(screen.queryByText(t("collectEmails.copied"))).not.toBeInTheDocument();
+      finish();
+      await waitFor(() => expect(screen.queryByText(t("collectEmails.loading"))).not.toBeInTheDocument());
+      expect(screen.getByRole("button", copied)).toBeInTheDocument();
     });
 
     it("is not offered to trainers", async () => {

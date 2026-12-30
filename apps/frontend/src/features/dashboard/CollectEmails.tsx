@@ -36,6 +36,7 @@ export const CollectEmails = () => {
   const [month, setMonth] = useState("");
   const [groupId, setGroupId] = useState("");
   const query = toQuery(payment, month || currentMonth, groupId);
+  const isOverdue = query.payment === "overdue";
 
   return (
     <div className={styles.form}>
@@ -50,16 +51,16 @@ export const CollectEmails = () => {
           { value: "overdue", label: t("collectEmails.payment.overdue") },
         ]}
       />
-      {query.payment === "overdue" ? null : (
-        <SelectField
-          filter
-          label={t("collectEmails.month")}
-          placeholder={formatMonth(currentMonth)}
-          value={month}
-          onChange={setMonth}
-          options={earlierMonths(currentMonth).map((value) => ({ value, label: formatMonth(value) }))}
-        />
-      )}
+      {/* Disabled, not removed, so the popup keeps its size. */}
+      <SelectField
+        filter
+        label={t("collectEmails.month")}
+        placeholder={isOverdue ? t("collectEmails.month.earlier") : formatMonth(currentMonth)}
+        value={isOverdue ? "" : month}
+        onChange={setMonth}
+        options={earlierMonths(currentMonth).map((value) => ({ value, label: formatMonth(value) }))}
+        disabled={isOverdue}
+      />
       {groups.isError ? (
         <SectionError error={groups.error} onRetry={() => void groups.refetch()} />
       ) : (
@@ -72,8 +73,7 @@ export const CollectEmails = () => {
           options={(groups.data?.items ?? []).map((group) => ({ value: group.id, label: groupName(group, t) }))}
         />
       )}
-      {/* Keyed by the filters, so "copied" never stands beside other emails. */}
-      <EmailList key={JSON.stringify(query)} query={query} />
+      <EmailList query={query} />
     </div>
   );
 };

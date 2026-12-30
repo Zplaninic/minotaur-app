@@ -4,6 +4,34 @@
   min-width: 0;
 }
 
+/* As tall as a usual result with its messages, so the popup does not jump. */
+.results {
+  display: grid;
+  align-items: start;
+  min-width: 0;
+  min-height: calc(var(--space-16) * 6 + var(--space-6));
+}
+
+/* The result and its loader share one cell. */
+.result,
+.loading {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.result {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.replaced {
+  visibility: hidden;
+}
+
+.loading {
+  place-self: center;
+}
+
 .emails {
   resize: vertical;
 }

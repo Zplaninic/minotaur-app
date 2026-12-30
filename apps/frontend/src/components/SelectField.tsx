@@ -45,6 +45,7 @@ type SelectFieldProps = {
   filter?: boolean;
   // Takes the focus when it appears, so Enter submits the form around it.
   initialFocus?: boolean;
+  disabled?: boolean;
 };
 
 export const SelectField = ({
@@ -57,6 +58,7 @@ export const SelectField = ({
   required = false,
   filter = false,
   initialFocus = false,
+  disabled = false,
 }: SelectFieldProps) => {
   const id = useId();
   const errorId = `${id}-error`;
@@ -70,6 +72,7 @@ export const SelectField = ({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         required={required}
+        disabled={disabled}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
       >
