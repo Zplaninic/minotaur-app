@@ -90,7 +90,11 @@ describe("eraseMember", () => {
       erasedAt: NOW,
     });
     expect(await prisma.guardian.count()).toBe(0);
-    expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).toEqual(before);
+    expect(before.collected).toBe(4500);
+    expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).toEqual({
+      ...before,
+      paidMembers: before.paidMembers.map((member) => ({ ...member, name: "", surname: null })),
+    });
     const { members } = await getGroupAttendance(prisma, actor.orgId, groupId, "2026-12");
     expect(members).toMatchObject([{ id: ana.id, name: "", comment: null, paid: true, paidAmount: 4500 }]);
     expect(await listArchivedMembers(prisma, actor.orgId, TODAY)).toEqual({ items: [] });

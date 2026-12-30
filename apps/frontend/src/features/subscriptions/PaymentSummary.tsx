@@ -7,6 +7,8 @@ import { formatMoney, formatMonth, formatNumber, formatPersonName } from "../../
 import { useMessages } from "../../lib/messages";
 import { useToday } from "../../lib/useToday";
 import navStyles from "../attendance/Attendance.module.css";
+import { PaidMembers } from "./PaidMembers";
+import { UndoPaymentButton } from "./UndoPaymentButton";
 import { WaivedMembers } from "./WaivedMembers";
 import { WaiveMonthButton } from "./WaiveMonthButton";
 import styles from "./PaymentSummary.module.css";
@@ -16,7 +18,7 @@ import { TableSkeleton } from "../../components/TableSkeleton";
 // who has not paid.
 export const PaymentSummary = () => {
   const { errorMessage, t } = useMessages();
-  const canWaive = useAbility().can("update", "Subscription");
+  const canUpdate = useAbility().can("update", "Subscription");
   const today = useToday();
   // An ISO date starts with its month.
   const currentMonth = today.slice(0, 7);
@@ -42,7 +44,7 @@ export const PaymentSummary = () => {
       );
     }
     const data = summary.data;
-    const waived = <WaivedMembers key={month} month={month} members={data.waivedMembers} canUndo={canWaive} />;
+    const waived = <WaivedMembers key={month} month={month} members={data.waivedMembers} canUndo={canUpdate} />;
     if (data.members === 0) {
       return data.waivedMembers.length > 0 ? (
         waived
@@ -122,7 +124,7 @@ export const PaymentSummary = () => {
                   <th scope="col" className={styles.number}>
                     {t("payments.unpaidMembers.trainings")}
                   </th>
-                  {canWaive ? <th scope="col">{t("payments.actions")}</th> : null}
+                  {canUpdate ? <th scope="col">{t("payments.actions")}</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -143,9 +145,17 @@ export const PaymentSummary = () => {
                     <td className={styles.number} data-label={t("payments.unpaidMembers.trainings")}>
                       {formatNumber(member.attendedSessions)}
                     </td>
-                    {canWaive ? (
+                    {canUpdate ? (
                       <td data-label={t("payments.actions")}>
                         <WaiveMonthButton memberId={member.id} name={formatPersonName(member)} month={month} />
+                        {member.paidAmount ? (
+                          <UndoPaymentButton
+                            memberId={member.id}
+                            name={formatPersonName(member)}
+                            month={month}
+                            paidAmount={member.paidAmount}
+                          />
+                        ) : null}
                       </td>
                     ) : null}
                   </tr>
@@ -154,6 +164,7 @@ export const PaymentSummary = () => {
             </table>
           </div>
         )}
+        <PaidMembers key={`paid-${month}`} month={month} members={data.paidMembers} canUndo={canUpdate} />
         {waived}
       </>
     );

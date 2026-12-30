@@ -21,12 +21,12 @@ export const useSubscriptionSummary = (month: Month, options: QueryToggle = {}) 
 export const useOverduePayments = (options: QueryToggle = {}) =>
   useQuery({ ...subscriptionQueries.overdue(api), ...options });
 
-// Marks an unpaid past month paid, whether or not the member or group is archived.
-export const useMarkMonthPaid = () => {
+// Marks a month paid, or undoes it, whether or not the member or group is archived.
+export const useSetMonthPaid = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ memberId, month }: { memberId: string; month: Month }) =>
-      setMemberMonthPaid(api, memberId, month, true),
+    mutationFn: ({ memberId, month, paid }: { memberId: string; month: Month; paid: boolean }) =>
+      setMemberMonthPaid(api, memberId, month, paid),
     onSuccess: async () => {
       await Promise.all(
         keysToInvalidateAfterMonthPaymentChange.map((queryKey) => queryClient.invalidateQueries({ queryKey })),

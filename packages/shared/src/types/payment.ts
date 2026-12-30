@@ -44,6 +44,17 @@ export const subscriptionSummaryResponse = z.object({
       paidAmount: totalCents.nullable(),
     }),
   ),
+  // Members who paid for the month in full, by name. Someone who paid a part is
+  // in unpaidMembers.
+  paidMembers: z.array(
+    z.object({
+      id,
+      name: z.string(),
+      surname: z.string().nullable(),
+      subscription: z.object({ id, name: z.string() }),
+      paidAmount: totalCents,
+    }),
+  ),
   // Members who need not pay the month, by name. In none of the figures above.
   waivedMembers: z.array(
     z.object({

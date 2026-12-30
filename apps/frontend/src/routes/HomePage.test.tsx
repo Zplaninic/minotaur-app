@@ -70,6 +70,7 @@ beforeEach(() => {
     open: 9000,
     bySubscription: [],
     unpaidMembers: [],
+    paidMembers: [],
     waivedMembers: [],
   };
   overdue = {

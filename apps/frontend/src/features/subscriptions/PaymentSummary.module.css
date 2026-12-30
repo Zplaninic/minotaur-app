@@ -109,6 +109,12 @@
   column-gap: var(--space-4);
 }
 
+.details summary {
+  padding-block: var(--space-3);
+  cursor: pointer;
+  font-weight: var(--weight-semibold);
+}
+
 .secondary {
   display: block;
   font-size: var(--text-sm);

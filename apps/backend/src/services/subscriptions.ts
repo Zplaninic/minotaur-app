@@ -116,6 +116,7 @@ type SummaryRow = {
   owed: number;
   // Nothing is owed any more.
   paid: boolean;
+  waived: boolean;
   member: { id: number; name: string; surname: string | null };
 };
 
@@ -196,6 +197,7 @@ export const getSubscriptionSummary = async (
         paidAmount,
         owed: stillOwed,
         paid: paid || row.waived,
+        waived: row.waived,
         member: row.member,
       },
     ];
@@ -234,6 +236,20 @@ export const getSubscriptionSummary = async (
       owed,
       paidAmount,
     })),
+    // A free month counts as paid, but there is no payment to list.
+    paidMembers: rows.flatMap(({ member, subscriptionId, name, paid, paidAmount, waived }) =>
+      paid && !waived && paidAmount
+        ? [
+            {
+              id: toApiId(member.id),
+              name: member.name,
+              surname: member.surname,
+              subscription: { id: toApiId(subscriptionId), name },
+              paidAmount,
+            },
+          ]
+        : [],
+    ),
     waivedMembers: memberMonths.flatMap(({ member, subscription, waived, waivedReason }) =>
       waived && subscription
         ? [

@@ -1,6 +1,6 @@
 import type { Month } from "@repo/shared";
 import { toErrorCode } from "@repo/shared/client";
-import { useMarkMonthPaid } from "../../api/subscriptions";
+import { useSetMonthPaid } from "../../api/subscriptions";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { formatMoney, formatMonth } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
@@ -13,10 +13,10 @@ type MarkPaidDialogProps = {
   onClose: () => void;
 };
 
-// Asks first: a paid month leaves the list, and an archived group has no sheet to undo it on.
+// Asks first: a paid month leaves the list. It can be undone in the monthly payments.
 export const MarkPaidDialog = ({ memberId, name, month, amount, onClose }: MarkPaidDialogProps) => {
   const { errorMessage, t } = useMessages();
-  const markPaid = useMarkMonthPaid();
+  const markPaid = useSetMonthPaid();
   return (
     <ConfirmDialog
       open
@@ -26,7 +26,7 @@ export const MarkPaidDialog = ({ memberId, name, month, amount, onClose }: MarkP
       pendingLabel={t("overdue.markPaid.saving")}
       pending={markPaid.isPending}
       error={markPaid.error ? errorMessage(toErrorCode(markPaid.error)) : undefined}
-      onConfirm={() => markPaid.mutate({ memberId, month }, { onSuccess: onClose })}
+      onConfirm={() => markPaid.mutate({ memberId, month, paid: true }, { onSuccess: onClose })}
       onCancel={onClose}
     />
   );
