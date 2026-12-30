@@ -11,7 +11,7 @@ export const MAX_PASSWORD_LENGTH = 128;
 // so a later change of these rules never locks anyone out.
 export const newPassword = z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH);
 
-// "cookie" for the web app (httpOnly cookie), "token" for the mobile app (bearer token).
+// "cookie" for the web app (httpOnly cookie), "token" for clients without cookies (bearer token).
 export const sessionTransport = z.enum(["cookie", "token"]);
 export type SessionTransport = z.infer<typeof sessionTransport>;
 

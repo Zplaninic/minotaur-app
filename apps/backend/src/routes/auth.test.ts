@@ -46,7 +46,7 @@ describe("POST /auth/login", () => {
     expect(cookie).toMatch(/SameSite=Lax/);
   });
 
-  it("returns a token for the mobile app", async () => {
+  it("returns a token to a client without cookies", async () => {
     await createLoginMember(app.db, orgId, "trainer");
     const response = await login({ email: "trainer@example.com", password: TEST_PASSWORD, transport: "token" });
     expect(response.statusCode).toBe(200);

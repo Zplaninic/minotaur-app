@@ -30,7 +30,7 @@ export type ApiClient = {
 };
 
 export type ApiClientOptions = {
-  // Extra headers for every request, e.g. the mobile app's bearer token.
+  // Extra headers for every request, e.g. a bearer token.
   getHeaders?: () => Promise<Record<string, string>>;
 };
 

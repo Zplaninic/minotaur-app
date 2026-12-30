@@ -196,7 +196,6 @@ overrides:
   cross-spawn@7: 7.1.2
   effect@3: 3.22.6
   mysql2@3: 3.27.0
-  node-forge@1: 1.6.0
   terser@5: 5.51.4
 
 importers:
