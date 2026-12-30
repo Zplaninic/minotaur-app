@@ -35,16 +35,6 @@ apps/
       components/           small reusable UI components, no business logic
       lib/                  utilities, formatting helpers
       routes/               page-level components or router config
-  mobile/                   @repo/mobile: Expo (React Native), Expo Router, TanStack Query
-    app.config.ts           Expo config, config plugins
-    app/                    file-based routes (Expo Router)
-      _layout.tsx           root layout, providers
-    src/
-      api/                  typed fetch client, one file per resource (hooks)
-      features/             one folder per feature: components, hooks, local types
-      components/           small reusable UI components, no business logic
-      theme/                design tokens from DESIGN.md
-      lib/                  utilities, formatting helpers
 packages/
   shared/                   @repo/shared: zod schemas, types, and client code
     src/
@@ -54,7 +44,7 @@ packages/
       auth/                 imported as "@repo/shared/auth", by all apps
         roles.ts            STAFF_ROLES: the user roles on the team (trainer, admin)
         abilities.ts        defineAbilityFor: CASL rules, what each role may do
-      client/               imported as "@repo/shared/client", by frontend and mobile
+      client/               imported as "@repo/shared/client", by frontend
         apiClient.ts        createApiClient: fetch, parse with zod, ApiError
         <resource>.ts       query keys, query options, requests for one resource
         <name>Draft.ts      form logic: draft to request body, field error codes
@@ -68,24 +58,23 @@ packages/
 ```
 
 ## Boundaries
-- Dependency direction: backend -> shared, frontend -> shared,
-  mobile -> shared. The three apps never import from each other. Shared
-  imports only zod and @casl/ability, and must run in the browser, Node, and
-  React Native.
+- Dependency direction: backend -> shared, frontend -> shared. The two apps
+  never import from each other. Shared imports only zod and @casl/ability, and
+  must run in the browser and Node.
+- Phones use the frontend, installed as a PWA.
 - The backend imports only `@repo/shared`, never `@repo/shared/client`.
 - Apps may import `@repo/enrollment`. It imports nothing: no other workspace
   package, no Prisma, Fastify, React, or DOM APIs. Its tests use fake data
   only.
-- Code that frontend and mobile both need, and that does not touch the DOM,
-  React Native, or React, goes in shared `client/` instead of being copied.
+- API client code and form logic that does not touch the DOM or React goes in
+  shared `client/`.
 - All API request/response schemas live in shared as zod schemas. Types are
   inferred with z.infer. Never duplicate a type or hand-write an interface a
   schema covers.
 - One zod version, the same in all packages.
 - Only edit the package the task concerns, unless I say otherwise.
 - When adding a dependency, install the latest stable version, then pin it
-  (exact, no ^ or ~). Mobile: use the latest Expo SDK, and for packages the
-  SDK manages, the version `npx expo install` picks.
+  (exact, no ^ or ~).
 
 ## Commands
 Tooling: Node 26 (`.nvmrc`), pnpm 12, TypeScript 7, oxlint. Versions shared
@@ -102,18 +91,12 @@ Always run per package, never for the whole repo.
   1. pnpm --filter @repo/shared build
   2. pnpm --filter @repo/backend typecheck
   3. pnpm --filter @repo/frontend typecheck
-  4. pnpm --filter @repo/mobile typecheck
   If an app reports a shared type or export that looks wrong, rebuild shared
   before debugging the app.
 - The same holds for enrollment: after a change, run
   `pnpm --filter @repo/enrollment build`, then typecheck backend and frontend.
-- Tests use Vitest. Mobile is the exception: Jest with the `jest-expo` preset.
-- Single test file or test, Vitest packages (shared, enrollment, backend, frontend):
+- Tests use Vitest. Single test file or test:
   pnpm --filter @repo/<pkg> test <path/to/file.test.ts> -t "<test name>"
-- Single test file or test, mobile (Jest):
-  pnpm --filter @repo/mobile test <path/to/file.test.tsx> -t "<test name>"
-- Mobile has no `build` script. `dev` runs `expo start`; app builds go
-  through EAS.
 
 ## Conventions
 - API errors: one response shape for all errors, defined once in shared
@@ -135,12 +118,12 @@ Always run per package, never for the whole repo.
 - `auth/`: roles that may log in and the CASL abilities. Every permission
   rule lives in `defineAbilityFor`; routes and screens only ask
   `ability.can(action, subject)`, never check a role directly.
-- `client/`: pure functions for the client apps (API client, query keys and
+- `client/`: pure functions for the client app (API client, query keys and
   query options, request functions, form logic, formatting). No React or
-  TanStack Query imports: export plain query option objects and let each app
-  wrap them in hooks, so an app never bundles two copies of React. No side
-  effects at import time. Form logic returns error codes; each app maps them
-  to its own messages.
+  TanStack Query imports: export plain query option objects and let the
+  app wrap them in hooks, so it never bundles two copies of React. No side
+  effects at import time. Form logic returns error codes; the app maps them
+  to its messages.
 - Response schemas describe what clients receive, not database rows. Never
   include password hashes or internal flags.
 - Dates use zod's ISO datetime validator, never a plain string.
@@ -237,72 +220,6 @@ Testing
   client, not React internals.
 - Every new feature needs at least one test for its main flow.
 
-## Mobile
-Setup
-- Expo with Expo Router. The ios/ and android/ folders are generated by
-  prebuild and never committed or edited by hand. Native configuration goes
-  through app.config.ts and config plugins.
-- Prefer Expo SDK packages over third-party native modules. Ask me before
-  adding a native module or a config plugin.
-- Add Expo packages with `npx expo install` so the version matches the SDK,
-  then pin the version it wrote to an exact one.
-- The app must work on both iOS and Android. Use `Platform.select` or
-  `.ios.tsx` / `.android.tsx` files only where the platforms really differ.
-
-Components
-- Function components with hooks. One component per file, named exports,
-  PascalCase file names.
-- Data fetching lives in hooks in api/ or features/, not inline in JSX.
-- Handle loading, error, empty, and no-connection states for every
-  data-driven screen.
-- Respect safe areas and the on-screen keyboard on every screen.
-- Use `FlatList` or `SectionList` for lists of unknown length, never `map`
-  inside a `ScrollView`.
-- Accessibility: `accessibilityLabel` and `accessibilityRole` on interactive
-  elements, touch targets at least 44x44 points.
-
-Navigation
-- Routes are files in app/. Route files stay thin: read params, render a
-  screen component from features/. No business logic or data fetching in them.
-- Enable Expo Router typed routes. Never build route paths by string
-  concatenation.
-
-Data
-- All server communication goes through the typed client in src/api. No raw
-  `fetch` anywhere else.
-- TanStack Query for server state, with the same rules as the frontend:
-  stable query keys per resource, invalidate after a successful mutation, no
-  copying server data into local state.
-- Parse API responses with the shared zod response schema.
-- The API base URL and other environment values come from `EXPO_PUBLIC_`
-  variables, validated with zod at startup. They are bundled into the app
-  and readable by anyone, so never put a secret in one.
-- Tokens and other sensitive values go in `expo-secure-store`, never in
-  AsyncStorage.
-
-Forms
-- Validate with the same request schemas from @repo/shared.
-- Show field-level errors next to the input. Disable submit while the request
-  is in flight. Set the right keyboard type and autofill hints per input.
-
-Text
-- Same rules as the frontend: no hardcoded user-facing strings, one central
-  messages file referenced by key, error messages keyed by the API error
-  `code`, and all date, time, number, and money formatting through a helper
-  in lib/.
-
-Styling
-- Follow DESIGN.md. Do not invent colors, fonts, or spacing values.
-- Design tokens are defined once in theme/. Styles use `StyleSheet.create`
-  and the tokens, never raw hex values or loose numbers.
-- Layouts must hold on small and large phones and with larger system font sizes.
-
-Testing
-- Jest (`jest-expo` preset) and React Native Testing Library, focused on
-  user-visible behavior.
-  Mock the API client, not React Native internals.
-- Every new feature needs at least one test for its main flow.
-
 ## Code style
 - Strict TypeScript, no `any`, no non-null assertions without a comment.
 - Prefer small, pure functions. No dead code, no commented-out code.
@@ -321,14 +238,12 @@ Ask me before any of these. Do not guess.
 - New dependencies, libraries, global state, i18n, or styling approaches.
 - Design values not in DESIGN.md.
 - New device permissions (camera, location, notifications, contacts).
-- EAS builds, store submissions, and over-the-air updates.
 - Destructive commands (`migrate reset`, `db push`, deleting files or branches).
 
 ## Working method
-- For cross-cutting work, go in order: shared, backend, frontend, mobile.
+- For cross-cutting work, go in order: shared, backend, frontend.
 - Before finishing, run typecheck, lint, and tests for every package you touched.
-  Mobile is the exception: the app is frozen, so skip its tests unless I ask.
 - Finish with a short summary: what changed, which shared schema fields
   changed, and for UI work what I must check visually (breakpoints, contrast,
-  focus states; on mobile both platforms, small and large screens).
+  focus states).
 - If blocked or unsure, stop and ask.
