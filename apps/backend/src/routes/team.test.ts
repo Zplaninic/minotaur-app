@@ -1,7 +1,15 @@
 import { errorResponse, listTeamResponse, teamMemberResponse } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createLoginMember, createOrg, createUser, resetDb, TEST_PASSWORD } from "../../test/db.js";
+import {
+  authHeaders,
+  type AuthHeaders,
+  createLoginMember,
+  createOrg,
+  createUser,
+  resetDb,
+  TEST_PASSWORD,
+} from "../../test/db.js";
 import { buildServer } from "../server.js";
 import { systemActor } from "../services/audit.js";
 import { login } from "../services/auth.js";
@@ -15,8 +23,8 @@ let orgId: string;
 let adminId: number;
 let trainerId: number;
 let trainerMemberId: number;
-let admin: { authorization: string };
-let trainer: { authorization: string };
+let admin: AuthHeaders;
+let trainer: AuthHeaders;
 
 beforeAll(async () => {
   app = await buildServer();

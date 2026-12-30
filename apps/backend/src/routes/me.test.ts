@@ -1,7 +1,7 @@
 import { errorResponse, meResponse } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createLoginMember, createOrg, resetDb, TEST_PASSWORD } from "../../test/db.js";
+import { authHeaders, type AuthHeaders, createLoginMember, createOrg, resetDb, TEST_PASSWORD } from "../../test/db.js";
 import { buildServer } from "../server.js";
 import { login } from "../services/auth.js";
 
@@ -11,7 +11,7 @@ const NEW_PASSWORD = "a brand new password";
 // its own server and stays under that unless it tests the limit.
 let app: FastifyInstance;
 let userId: number;
-let headers: { authorization: string };
+let headers: AuthHeaders;
 
 beforeAll(async () => {
   app = await buildServer();

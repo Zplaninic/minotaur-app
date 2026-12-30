@@ -9,7 +9,16 @@ import {
 } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { authHeaders, createClubMember, createLoginMember, createOrg, loggedInAs, resetDb } from "../../test/db.js";
+import {
+  authHeaders,
+  type AuthHeaders,
+  createClubMember,
+  createLoginMember,
+  createOrg,
+  LOGGED_OUT,
+  loggedInAs,
+  resetDb,
+} from "../../test/db.js";
 import { buildServer } from "../server.js";
 import {
   addTrainingSession,
@@ -26,7 +35,7 @@ import { createSubscription } from "../services/subscriptions.js";
 
 let app: FastifyInstance;
 let orgId: string;
-let headers: { authorization: string };
+let headers: AuthHeaders;
 
 beforeAll(async () => {
   app = await buildServer();
@@ -466,8 +475,8 @@ describe("/members/:id/discount", () => {
   });
 
   it("answers UNAUTHORIZED without a session", async () => {
-    expect((await get("1", { authorization: "" })).statusCode).toBe(401);
-    expect((await put("1", { discountId: null }, { authorization: "" })).statusCode).toBe(401);
+    expect((await get("1", LOGGED_OUT)).statusCode).toBe(401);
+    expect((await put("1", { discountId: null }, LOGGED_OUT)).statusCode).toBe(401);
   });
 });
 
@@ -555,7 +564,7 @@ describe("GET /members/:id/history", () => {
   });
 
   it("answers UNAUTHORIZED without a session", async () => {
-    expect((await history("1", { authorization: "" })).statusCode).toBe(401);
+    expect((await history("1", LOGGED_OUT)).statusCode).toBe(401);
   });
 });
 
@@ -598,7 +607,7 @@ describe("PUT /members/:id/months/:month/paid and /waived", () => {
     const id = await unpaidMember(orgId);
     const trainer = await loggedInAs(app.db, orgId, "trainer");
     expect((await setPaid(id, "2026-12", { paid: true }, trainer)).statusCode).toBe(403);
-    expect((await setPaid(id, "2026-12", { paid: true }, { authorization: "" })).statusCode).toBe(401);
+    expect((await setPaid(id, "2026-12", { paid: true }, LOGGED_OUT)).statusCode).toBe(401);
     expect(await isPaid(id)).toBe(false);
   });
 
@@ -673,7 +682,7 @@ describe("GET /members/archived and POST /members/:id/erase", () => {
     const trainer = await loggedInAs(app.db, orgId, "trainer");
     expect((await archived(trainer)).statusCode).toBe(403);
     expect((await erase(id, trainer)).statusCode).toBe(403);
-    expect((await erase(id, { authorization: "" })).statusCode).toBe(401);
+    expect((await erase(id, LOGGED_OUT)).statusCode).toBe(401);
     const otherOrg = await createOrg(app.db, "Other club");
     const { userId } = await createLoginMember(app.db, otherOrg, "admin", "other-admin@example.com");
     const other = await authHeaders(app.db, userId);

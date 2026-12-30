@@ -89,7 +89,7 @@ describe("login", () => {
       "/auth/login",
       expect.anything(),
       expect.objectContaining({
-        body: JSON.stringify({ email: "admin@example.com", password: "correct horse battery", transport: "cookie" }),
+        body: JSON.stringify({ email: "admin@example.com", password: "correct horse battery" }),
       }),
     );
   });

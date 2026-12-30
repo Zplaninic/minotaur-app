@@ -20,7 +20,7 @@ export const useAbility = (): AppAbility => {
 export const useLogin = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: LoginInput) => login(api, loginBody.parse({ ...input, transport: "cookie" })),
+    mutationFn: (input: LoginInput) => login(api, loginBody.parse(input)),
     onSuccess: (result) => {
       queryClient.setQueryData(authKeys.me(), result.me);
     },
@@ -31,7 +31,7 @@ export const useLogin = () => {
 export const useSignup = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: SignupInput) => signup(api, signupBody.parse({ ...input, transport: "cookie" })),
+    mutationFn: (input: SignupInput) => signup(api, signupBody.parse(input)),
     onSuccess: (result) => {
       queryClient.setQueryData(authKeys.me(), result.me);
     },

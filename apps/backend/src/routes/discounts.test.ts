@@ -1,14 +1,14 @@
 import { discountResponse, errorResponse, listDiscountsResponse } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createOrg, loggedInAs, resetDb } from "../../test/db.js";
+import { type AuthHeaders, createOrg, LOGGED_OUT, loggedInAs, resetDb } from "../../test/db.js";
 import { buildServer } from "../server.js";
 import { systemActor } from "../services/audit.js";
 import { createDiscount } from "../services/discounts.js";
 
 let app: FastifyInstance;
 let orgId: string;
-let admin: { authorization: string };
+let admin: AuthHeaders;
 
 const family = { name: "Family, 2 members", percent: 10 };
 
@@ -74,7 +74,7 @@ describe("/discounts", () => {
 
   it("refuses a trainer and a caller without a session", async () => {
     const trainer = await loggedInAs(app.db, orgId, "trainer");
-    for (const [headers, status] of [[trainer, 403], [{ authorization: "" }, 401]] as const) {
+    for (const [headers, status] of [[trainer, 403], [LOGGED_OUT, 401]] as const) {
       expect((await call("GET", "/discounts", undefined, headers)).statusCode).toBe(status);
       expect((await call("POST", "/discounts", family, headers)).statusCode).toBe(status);
       expect((await call("PUT", "/discounts/1", family, headers)).statusCode).toBe(status);

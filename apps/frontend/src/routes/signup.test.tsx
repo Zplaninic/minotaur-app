@@ -92,7 +92,6 @@ describe("signup", () => {
           surname: "Horvat",
           email: "ana@example.com",
           password: PASSWORD,
-          transport: "cookie",
         }),
       }),
     );

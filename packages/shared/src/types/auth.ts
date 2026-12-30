@@ -11,14 +11,9 @@ export const MAX_PASSWORD_LENGTH = 128;
 // so a later change of these rules never locks anyone out.
 export const newPassword = z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH);
 
-// "cookie" for the web app (httpOnly cookie), "token" for clients without cookies (bearer token).
-export const sessionTransport = z.enum(["cookie", "token"]);
-export type SessionTransport = z.infer<typeof sessionTransport>;
-
 export const loginBody = z.object({
   email,
   password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
-  transport: sessionTransport.default("cookie"),
 });
 export type LoginBody = z.infer<typeof loginBody>;
 export type LoginInput = z.input<typeof loginBody>;
@@ -31,7 +26,6 @@ export const signupBody = z.object({
   surname: personName,
   email,
   password: newPassword,
-  transport: sessionTransport.default("cookie"),
 });
 export type SignupBody = z.infer<typeof signupBody>;
 export type SignupInput = z.input<typeof signupBody>;
@@ -55,10 +49,6 @@ export const meResponse = z.object({
 });
 export type MeResponse = z.infer<typeof meResponse>;
 
-// Answers login and signup. token and expiresAt are only sent for the "token" transport.
-export const loginResponse = z.object({
-  me: meResponse,
-  token: z.string().optional(),
-  expiresAt: z.iso.datetime().optional(),
-});
+// Answers login and signup. The session itself travels in an httpOnly cookie.
+export const loginResponse = z.object({ me: meResponse });
 export type LoginResponse = z.infer<typeof loginResponse>;

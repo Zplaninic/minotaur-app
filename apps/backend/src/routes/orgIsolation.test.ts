@@ -19,7 +19,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { authHeaders, createLoginMember, createOrg, createUser, resetDb } from "../../test/db.js";
+import { authHeaders, type AuthHeaders, createLoginMember, createOrg, createUser, resetDb } from "../../test/db.js";
 import { fakeJpeg } from "../../test/jpeg.js";
 import { multipartFile } from "../../test/multipart.js";
 import { config } from "../config.js";
@@ -59,7 +59,7 @@ type Club = {
 
 let app: FastifyInstance;
 let adminId: number;
-let admin: { authorization: string };
+let admin: AuthHeaders;
 let ours: Club;
 let theirs: Club;
 

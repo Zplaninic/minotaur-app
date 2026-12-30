@@ -1,7 +1,16 @@
 import { errorResponse, climberResponse, joinCodeResponse, listClimbersResponse } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createClubMember, createLoginMember, createOrg, createUser, resetDb, TEST_PASSWORD } from "../../test/db.js";
+import {
+  authHeaders,
+  type AuthHeaders,
+  createClubMember,
+  createLoginMember,
+  createOrg,
+  createUser,
+  resetDb,
+  TEST_PASSWORD,
+} from "../../test/db.js";
 import { buildServer } from "../server.js";
 import { login } from "../services/auth.js";
 
@@ -9,8 +18,8 @@ const NEW_PASSWORD = "a brand new password";
 
 let app: FastifyInstance;
 let orgId: string;
-let admin: { authorization: string };
-let trainer: { authorization: string };
+let admin: AuthHeaders;
+let trainer: AuthHeaders;
 let climberId: number;
 
 beforeAll(async () => {

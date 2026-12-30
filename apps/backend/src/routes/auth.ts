@@ -1,5 +1,4 @@
 import { loginBody, loginResponse, signupBody } from "@repo/shared";
-import type { SessionTransport } from "@repo/shared";
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -14,11 +13,8 @@ const LOGIN_RATE_LIMIT = { max: 5, timeWindow: "1 minute" };
 // scans the signup code behind one address.
 const SIGNUP_RATE_LIMIT = { max: 50, timeWindow: "1 hour" };
 
-// The token travels in the body for the "token" transport, else in a cookie.
-const startSession = (reply: FastifyReply, transport: SessionTransport, result: LoginResult) => {
-  if (transport === "token") {
-    return { me: result.me, token: result.token, expiresAt: result.expiresAt.toISOString() };
-  }
+// The token travels only in an httpOnly cookie, never in a body.
+const startSession = (reply: FastifyReply, result: LoginResult) => {
   reply.setCookie(SESSION_COOKIE, result.token, sessionCookieOptions(result.expiresAt));
   return { me: result.me };
 };
@@ -37,7 +33,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     },
     async (request, reply) => {
       const result = await login(app.db, request.body, new Date());
-      return startSession(reply, request.body.transport, result);
+      return startSession(reply, result);
     },
   );
 
@@ -52,9 +48,8 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       },
     },
     async (request, reply) => {
-      const { transport, ...body } = request.body;
-      const result = await signup(app.db, body, new Date());
-      return startSession(reply.status(201), transport, result);
+      const result = await signup(app.db, request.body, new Date());
+      return startSession(reply.status(201), result);
     },
   );
 

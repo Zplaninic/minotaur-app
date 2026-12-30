@@ -1,4 +1,4 @@
-import { errorResponse, loginResponse, meResponse } from "@repo/shared";
+import { errorResponse, loginResponse } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { authHeaders, createClubMember, createLoginMember, createOrg, createUser, resetDb, TEST_PASSWORD } from "../../test/db.js";
@@ -46,16 +46,16 @@ describe("POST /auth/login", () => {
     expect(cookie).toMatch(/SameSite=Lax/);
   });
 
-  it("returns a token to a client without cookies", async () => {
+  it("sends the session only in the cookie, and accepts it nowhere else", async () => {
     await createLoginMember(app.db, orgId, "trainer");
     const response = await login({ email: "trainer@example.com", password: TEST_PASSWORD, transport: "token" });
     expect(response.statusCode).toBe(200);
-    const body = loginResponse.parse(response.json());
-    expect(body.token).toEqual(expect.any(String));
-    expect(sessionCookie(response.headers["set-cookie"])).toBeUndefined();
+    expect(Object.keys(response.json() as object)).toEqual(["me"]);
+    const token = sessionCookie(response.headers["set-cookie"])?.split(";")[0]?.replace("session=", "") ?? "";
+    expect(token).not.toBe("");
 
-    const me = await app.inject({ method: "GET", url: "/me", headers: { authorization: `Bearer ${body.token}` } });
-    expect(meResponse.parse(me.json()).role).toBe("trainer");
+    const me = await app.inject({ method: "GET", url: "/me", headers: { authorization: `Bearer ${token}` } });
+    expect(me.statusCode).toBe(401);
   });
 
   it.each([
