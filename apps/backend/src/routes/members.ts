@@ -3,6 +3,7 @@ import {
   importMembersBody,
   importMembersResponse,
   listMembersQuery,
+  listArchivedMembersResponse,
   listMembersResponse,
   memberDiscountResponse,
   memberEmailsQuery,
@@ -37,6 +38,7 @@ import {
   setMemberNew,
   updateMember,
 } from "../services/members.js";
+import { eraseMember, listArchivedMembers } from "../services/memberErasure.js";
 import { actorOf, orgIdOf } from "./actor.js";
 import { guardedErrorResponses } from "./responses.js";
 
@@ -109,6 +111,32 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
       },
     },
     async (request) => listMemberEmails(app.db, orgIdOf(request), request.query, todayAtGym()),
+  );
+
+  routes.get(
+    "/archived",
+    {
+      // Shows what they owe, so it takes both.
+      onRequest: [app.requireAbility("delete", "Member"), app.requireAbility("read", "Subscription")],
+      schema: { response: { 200: listArchivedMembersResponse, ...guardedErrorResponses() } },
+    },
+    async (request) => listArchivedMembers(app.db, orgIdOf(request), todayAtGym()),
+  );
+
+  routes.post(
+    "/:id/erase",
+    {
+      onRequest: [app.requireAbility("delete", "Member"), app.requireAbility("read", "Subscription")],
+      schema: {
+        params: memberParams,
+        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404, 409) },
+      },
+    },
+    async (request, reply) => {
+      const now = new Date();
+      await eraseMember(app.db, actorOf(request), request.params.id, now, isoDateIn(now, config.GYM_TIME_ZONE));
+      return reply.status(204).send();
+    },
   );
 
   routes.get(

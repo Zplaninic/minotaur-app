@@ -1,4 +1,4 @@
-import type { EnrollmentRequestState } from "@repo/shared";
+import { ENROLLMENT_RETENTION_DAYS, type EnrollmentRequestState } from "@repo/shared";
 import { useState } from "react";
 import { useAbility } from "../api/auth";
 import { Button } from "../components/Button";
@@ -6,6 +6,7 @@ import { Dialog } from "../components/Dialog";
 import { NoAccess } from "../components/NoAccess";
 import { AddEnrollmentRequest } from "../features/enrollments/AddEnrollmentRequest";
 import { EnrollmentRequestList } from "../features/enrollments/EnrollmentRequestList";
+import { formatNumber } from "../lib/format";
 import { enrollmentStateKey, useMessages } from "../lib/messages";
 import styles from "./EnrollmentsPage.module.css";
 
@@ -43,6 +44,7 @@ export const EnrollmentsPage = () => {
           </Button>
         ))}
       </fieldset>
+      {state === "open" ? null : <p>{t("enrollments.retention", { days: formatNumber(ENROLLMENT_RETENTION_DAYS) })}</p>}
       {/* Keyed by state, so each list starts on its first page. */}
       <EnrollmentRequestList key={state} state={state} />
       <Dialog open={adding} onClose={close} title={t("enrollmentForm.title")}>

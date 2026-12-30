@@ -1,6 +1,7 @@
 import {
   errorResponse,
   importMembersResponse,
+  listArchivedMembersResponse,
   listMembersResponse,
   memberDiscountResponse,
   memberHistoryResponse,
@@ -635,5 +636,48 @@ describe("PUT /members/:id/months/:month/paid and /waived", () => {
     const { userId } = await createLoginMember(app.db, otherOrg, "admin", "other-admin@example.com");
     const other = await authHeaders(app.db, userId);
     expect((await setWaived(id, waiver, other)).statusCode).toBe(404);
+  });
+});
+
+describe("GET /members/archived and POST /members/:id/erase", () => {
+  const archived = (as = headers) => app.inject({ method: "GET", url: "/members/archived", headers: as });
+  const erase = (id: string, as = headers) => app.inject({ method: "POST", url: `/members/${id}/erase`, headers: as });
+  const archivedMember = async (org: string) => {
+    const { memberId } = await createClubMember(app.db, org);
+    await app.db.member.update({ where: { id: memberId }, data: { deletedAt: new Date() } });
+    return String(memberId);
+  };
+
+  it("lists an archived member and erases their data", async () => {
+    const id = await archivedMember(orgId);
+    const response = await archived();
+    expect(response.statusCode).toBe(200);
+    expect(listArchivedMembersResponse.parse(response.json()).items).toMatchObject([
+      { id, name: "Test", owed: 0, hasAccount: false },
+    ]);
+    expect((await erase(id)).statusCode).toBe(204);
+    expect(listArchivedMembersResponse.parse((await archived()).json()).items).toEqual([]);
+  });
+
+  it("answers NOT_FOUND for an id that is not one, and for an active member", async () => {
+    const { memberId } = await createClubMember(app.db, orgId);
+    for (const id of ["not-an-id", String(memberId)]) {
+      const response = await erase(id);
+      expect(response.statusCode).toBe(404);
+      expect(errorResponse.parse(response.json()).code).toBe("NOT_FOUND");
+    }
+  });
+
+  it("is for the club's admins only", async () => {
+    const id = await archivedMember(orgId);
+    const trainer = await loggedInAs(app.db, orgId, "trainer");
+    expect((await archived(trainer)).statusCode).toBe(403);
+    expect((await erase(id, trainer)).statusCode).toBe(403);
+    expect((await erase(id, { authorization: "" })).statusCode).toBe(401);
+    const otherOrg = await createOrg(app.db, "Other club");
+    const { userId } = await createLoginMember(app.db, otherOrg, "admin", "other-admin@example.com");
+    const other = await authHeaders(app.db, userId);
+    expect((await erase(id, other)).statusCode).toBe(404);
+    expect(listArchivedMembersResponse.parse((await archived(other)).json()).items).toEqual([]);
   });
 });

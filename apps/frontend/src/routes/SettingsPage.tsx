@@ -38,6 +38,11 @@ export const SettingsPage = () => {
               {t("settings.climbers")}
             </Link>
           ) : null}
+          {ability.can("delete", "Member") ? (
+            <Link to="/settings/archived-members" className={styles.section} activeProps={{ "aria-current": "page" }}>
+              {t("settings.archivedMembers")}
+            </Link>
+          ) : null}
           {ability.can("read", "Org") ? (
             <Link to="/settings/signup" className={styles.section} activeProps={{ "aria-current": "page" }}>
               {t("settings.signup")}

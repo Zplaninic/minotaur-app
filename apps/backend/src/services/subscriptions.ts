@@ -254,7 +254,11 @@ export const getSubscriptionSummary = async (
 // subscription for, did not pay in full and that was not waived. A daily month without an attended day owes
 // nothing. Archived members still owe theirs.
 // today is YYYY-MM-DD at the gym.
-export const listOverduePayments = async (db: Db, orgId: number, today: string): Promise<OverduePaymentsResponse> => {
+export const listOverduePayments = async (
+  db: Db | Prisma.TransactionClient,
+  orgId: number,
+  today: string,
+): Promise<OverduePaymentsResponse> => {
   const months = await db.memberMonth.findMany({
     where: {
       month: { gte: monthStart(FIRST_MONTH), lt: monthStart(monthOf(today)) },

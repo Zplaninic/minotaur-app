@@ -586,6 +586,7 @@ export const en = {
   "activity.action.member_created": "Member added",
   "activity.action.member_updated": "Member edited",
   "activity.action.member_archived": "Member deleted",
+  "activity.action.member_erased": "Personal data erased",
   "activity.action.member_role_changed": "Role changed",
   "activity.action.member_new_set": "New badge changed",
   "activity.action.member_discount_set": "Member's discount changed",
@@ -667,6 +668,8 @@ export const en = {
   "enrollments.open": "Open",
   "enrollments.closed": "Done",
   "enrollments.rejected": "Rejected",
+  "enrollments.retention":
+    "Handled requests are deleted for good {days} days after their last change. A request stays longer if it holds the only contact of an active member.",
   "enrollments.empty.open": "No open requests. Add one from an enrollment email.",
   "enrollments.empty.closed": "No finished requests yet.",
   "enrollments.empty.rejected": "No rejected children.",
@@ -765,10 +768,31 @@ export const en = {
   "language.en": "English",
   "language.hr": "Hrvatski",
 
+  "person.erased": "Deleted member",
+
+  "archivedMembers.title": "Archived members",
+  "archivedMembers.intro":
+    "Members who were deleted from the club list. Their data stays here until you erase it, for example when a parent asks.",
+  "archivedMembers.loading": "Loading archived members…",
+  "archivedMembers.empty": "No archived members.",
+  "archivedMembers.table.caption": "Archived members, by name",
+  "archivedMembers.table.name": "Member",
+  "archivedMembers.table.archived": "Archived",
+  "archivedMembers.table.erase": "Personal data",
+  "archivedMembers.erase": "Erase data",
+  "archivedMembers.eraseLabel": "Erase the data of {name}",
+  "archivedMembers.erasing": "Erasing…",
+  "archivedMembers.owes": "Owes {amount}. Mark it paid or waive it first.",
+  "archivedMembers.hasAccount": "Has an account. Remove it first, under Climbers or Team.",
+  "archivedMembers.confirmTitle": "Erase the data of {name}?",
+  "archivedMembers.confirmText":
+    "Their name, birthday, OIB, contacts, comments and enrollment are erased for good, and so are guardians without another child in the club. Attendance and payments stay without a name. This cannot be undone.",
+
   "settings.title": "Settings",
   "settings.sections": "Settings sections",
   "settings.team": "Team",
   "settings.climbers": "Climbers",
+  "settings.archivedMembers": "Archived members",
   "settings.signup": "Signup link",
   "settings.gradeColors": "Grade colors",
   "settings.activity": "Activity",

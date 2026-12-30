@@ -590,6 +590,7 @@ export const hr: Record<keyof typeof en, string> = {
   "activity.action.member_created": "Član dodan",
   "activity.action.member_updated": "Član uređen",
   "activity.action.member_archived": "Član obrisan",
+  "activity.action.member_erased": "Osobni podaci izbrisani",
   "activity.action.member_role_changed": "Uloga promijenjena",
   "activity.action.member_new_set": "Oznaka Novi promijenjena",
   "activity.action.member_discount_set": "Popust člana promijenjen",
@@ -671,6 +672,8 @@ export const hr: Record<keyof typeof en, string> = {
   "enrollments.open": "Otvoreni",
   "enrollments.closed": "Riješeni",
   "enrollments.rejected": "Odbijeni",
+  "enrollments.retention":
+    "Riješeni zahtjevi trajno se brišu {days} dana nakon zadnje promjene. Zahtjev ostaje dulje ako sadrži jedini kontakt aktivnog člana.",
   "enrollments.empty.open": "Nema otvorenih zahtjeva. Dodajte ga iz e-maila za upis.",
   "enrollments.empty.closed": "Još nema riješenih zahtjeva.",
   "enrollments.empty.rejected": "Nema odbijene djece.",
@@ -769,10 +772,31 @@ export const hr: Record<keyof typeof en, string> = {
   "language.en": "English",
   "language.hr": "Hrvatski",
 
+  "person.erased": "Izbrisani član",
+
+  "archivedMembers.title": "Arhivirani članovi",
+  "archivedMembers.intro":
+    "Članovi koji su obrisani s popisa kluba. Njihovi podaci ostaju ovdje dok ih ne izbrišete, na primjer kada to zatraži roditelj.",
+  "archivedMembers.loading": "Učitavanje arhiviranih članova…",
+  "archivedMembers.empty": "Nema arhiviranih članova.",
+  "archivedMembers.table.caption": "Arhivirani članovi, po imenu",
+  "archivedMembers.table.name": "Član",
+  "archivedMembers.table.archived": "Arhivirano",
+  "archivedMembers.table.erase": "Osobni podaci",
+  "archivedMembers.erase": "Izbriši podatke",
+  "archivedMembers.eraseLabel": "Izbriši podatke: {name}",
+  "archivedMembers.erasing": "Brisanje…",
+  "archivedMembers.owes": "Duguje {amount}. Prvo označite plaćeno ili oslobodite plaćanja.",
+  "archivedMembers.hasAccount": "Ima korisnički račun. Prvo ga uklonite, pod Penjači ili Tim.",
+  "archivedMembers.confirmTitle": "Izbrisati podatke: {name}?",
+  "archivedMembers.confirmText":
+    "Ime, datum rođenja, OIB, kontakti, komentari i upis trajno se brišu, kao i skrbnici koji nemaju drugo dijete u klubu. Dolasci i uplate ostaju bez imena. Ovo se ne može poništiti.",
+
   "settings.title": "Postavke",
   "settings.sections": "Odjeljci postavki",
   "settings.team": "Tim",
   "settings.climbers": "Penjači",
+  "settings.archivedMembers": "Arhivirani članovi",
   "settings.signup": "Poveznica za prijavu",
   "settings.gradeColors": "Boje ocjena",
   "settings.activity": "Aktivnost",

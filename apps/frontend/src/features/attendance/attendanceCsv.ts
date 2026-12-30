@@ -1,5 +1,5 @@
 import type { GroupAttendanceResponse } from "@repo/shared";
-import { formatDecimal } from "../../lib/format";
+import { formatDecimal, formatFirstName } from "../../lib/format";
 import type { Translate } from "../../lib/messages";
 
 // One row per member under a header row: a column per session, marked when
@@ -31,7 +31,7 @@ export const attendanceCsvRows = (
     const attended = new Set(member.attendedSessionIds);
     const marks = attendance.sessions.map((session) => (attended.has(session.id) ? t("export.present") : ""));
     return [
-      member.name,
+      formatFirstName(member.name),
       member.surname ?? "",
       ...marks,
       String(marks.filter((mark) => mark !== "").length),

@@ -366,3 +366,14 @@ describe("listRouteSetters", () => {
     expect(await surnames("stripped")).toEqual(["admin"]);
   });
 });
+
+describe("one send per climber and route", () => {
+  it("saves only one of two sends made at the same moment", async () => {
+    const { id } = await createRoute(prisma, actor, route(), TODAY);
+    const send = () =>
+      createRouteLog(prisma, actor, id, { status: "redpoint", climbedOn: TODAY }, NOW, "Europe/Zagreb");
+    const results = await Promise.allSettled([send(), send(), send()]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(await prisma.routeLog.count({ where: { routeId: Number(id) } })).toBe(1);
+  });
+});

@@ -39,6 +39,7 @@ enum AuditAction {
   member_created
   member_updated
   member_archived
+  member_erased
   member_role_changed
   member_new_set
   member_discount_set
@@ -152,6 +153,9 @@ model Member {
   updatedAt        DateTime           @updatedAt @db.Timestamptz
   // Set when the member is archived. Archived members are hidden but kept for history.
   deletedAt        DateTime?          @db.Timestamptz
+  // Set when an admin erased an archived member's personal data. The name is
+  // then empty; attendance and payments stay.
+  erasedAt         DateTime?          @db.Timestamptz
   org              Org                @relation(fields: [orgId], references: [id], onDelete: Restrict)
   discount         Discount?          @relation(fields: [discountId], references: [id], onDelete: Restrict)
   guardians        MemberGuardian[]
@@ -625,6 +629,8 @@ model RouteLog {
   route     Route        @relation(fields: [routeId], references: [id], onDelete: Cascade)
   user      User         @relation(fields: [userId], references: [id], onDelete: Restrict)
 
+  // At most one send per climber and route, also when two requests come at once.
+  @@unique([routeId, userId], map: "route_log_one_send_key", where: raw("(status <> 'attempt'::ascent_status)"))
   @@index([routeId])
   @@index([userId])
   @@map("route_log")
