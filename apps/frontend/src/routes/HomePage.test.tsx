@@ -9,7 +9,7 @@ import { ApiError } from "@repo/shared/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import styles from "../features/dashboard/Dashboard.module.css";
 import { translate as t } from "../lib/messages";
@@ -235,5 +235,63 @@ describe("HomePage", () => {
     dashboardFails = false;
     fireEvent.click(within(overview).getByRole("button", { name: t("common.retry") }));
     expect(await within(overview).findByText("42")).toBeInTheDocument();
+  });
+
+  describe("collecting emails", () => {
+    const paths = () => fetchMock.mock.calls.map(([path]) => path).filter((path) => path.startsWith("/members/emails"));
+    const writeText = vi.fn();
+
+    beforeEach(() => {
+      me = admin;
+      writeText.mockReset().mockResolvedValue(undefined);
+      vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+      const answer = fetchMock.getMockImplementation();
+      fetchMock.mockImplementation(async (path, schema, init) =>
+        path.startsWith("/members/emails")
+          ? {
+              memberCount: 3,
+              emails: ["mum@example.com", "dad@example.com"],
+              membersWithoutEmail: [{ id: "9", name: "Cvita", surname: "Novak" }],
+            }
+          : answer?.(path, schema, init),
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const open = async () => {
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: t("collectEmails.open") }));
+    };
+
+    it("shows the month's emails and copies them", async () => {
+      await open();
+      expect(await screen.findByLabelText("Emails: 2 (members: 3)")).toHaveValue("mum@example.com, dad@example.com");
+      expect(screen.getByText("Cvita Novak")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: t("collectEmails.copy") }));
+      expect(await screen.findByText(t("collectEmails.copied"))).toBeInTheDocument();
+      expect(writeText).toHaveBeenCalledWith("mum@example.com, dad@example.com");
+    });
+
+    it("combines the filters, and has no month for earlier unpaid months", async () => {
+      await open();
+      const group = await screen.findByLabelText(t("collectEmails.group"));
+      await within(group).findAllByRole("option", { name: /Ana/ });
+      fireEvent.change(screen.getByLabelText(t("collectEmails.payment")), { target: { value: "unpaid" } });
+      fireEvent.change(group, { target: { value: "2" } });
+      await waitFor(() => expect(paths().at(-1)).toMatch(/^\/members\/emails\?payment=unpaid&month=\d{4}-\d{2}&groupId=2$/));
+      fireEvent.change(screen.getByLabelText(t("collectEmails.payment")), { target: { value: "overdue" } });
+      await waitFor(() => expect(paths().at(-1)).toBe("/members/emails?payment=overdue&groupId=2"));
+      expect(screen.queryByLabelText(t("collectEmails.month"))).not.toBeInTheDocument();
+    });
+
+    it("is not offered to trainers", async () => {
+      me = trainer;
+      renderPage();
+      await screen.findByRole("heading", { level: 1, name: t("home.greeting", { name: "Iva" }) });
+      expect(screen.queryByRole("button", { name: t("collectEmails.open") })).not.toBeInTheDocument();
+    });
   });
 });

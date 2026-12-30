@@ -1,0 +1,19 @@
+.form {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.emails {
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.missing {
+  display: grid;
+  gap: var(--space-1);
+}

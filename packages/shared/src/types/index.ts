@@ -11,6 +11,7 @@ export * from "./guardian.js";
 export * from "./grade.js";
 export * from "./gradeBand.js";
 export * from "./member.js";
+export * from "./memberEmails.js";
 export * from "./memberHistory.js";
 export * from "./memberImport.js";
 export * from "./org.js";

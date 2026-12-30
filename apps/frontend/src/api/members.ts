@@ -1,4 +1,4 @@
-import type { CreateMemberBody, GroupResponse, ImportMembersBody, ListMembersResponse, MemberResponse, SetMemberDiscountBody, UpdateMemberBody } from "@repo/shared";
+import type { CreateMemberBody, GroupResponse, ImportMembersBody, ListMembersResponse, MemberEmailsQuery, MemberResponse, SetMemberDiscountBody, UpdateMemberBody } from "@repo/shared";
 import {
   archiveMember,
   setMemberDiscount,
@@ -13,6 +13,7 @@ import {
   keysToInvalidateAfterImportMembers,
   keysToInvalidateAfterMonthPaymentChange,
   keysToInvalidateAfterUpdateMember,
+  memberEmailsQueries,
   memberHistoryQueries,
   memberKeys,
   memberQueries,
@@ -42,6 +43,11 @@ export const useMember = (memberId: string, options: QueryToggle = {}) => {
 // The member's groups and months: subscription, payment, attendance, comment.
 export const useMemberHistory = (memberId: string, options: QueryToggle = {}) =>
   useQuery({ ...memberHistoryQueries.detail(api, memberId), ...options });
+
+// Asked for anew each time and not kept: who has paid changes, and it is contact data.
+// Not on focus, or the list would reload when coming back from the mail app.
+export const useMemberEmails = (query: MemberEmailsQuery) =>
+  useQuery({ ...memberEmailsQueries.list(api, query), staleTime: 0, gcTime: 0, refetchOnWindowFocus: false });
 
 // For those who may see payments.
 export const useMemberDiscount = (memberId: string) => useQuery(memberQueries.discount(api, memberId));
