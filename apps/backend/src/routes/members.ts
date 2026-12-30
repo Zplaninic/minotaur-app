@@ -5,6 +5,8 @@ import {
   listMembersQuery,
   listMembersResponse,
   memberDiscountResponse,
+  memberEmailsQuery,
+  memberEmailsResponse,
   memberHistoryResponse,
   memberParams,
   memberResponse,
@@ -18,6 +20,7 @@ import { z } from "zod";
 import { config } from "../config.js";
 import { AppError } from "../errors.js";
 import { isoDateIn } from "../services/dates.js";
+import { listMemberEmails } from "../services/memberEmails.js";
 import { getMemberHistory } from "../services/memberHistory.js";
 import { importMembers } from "../services/memberImport.js";
 import {
@@ -89,6 +92,19 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
       },
     },
     async (request) => importMembers(app.db, actorOf(request), request.body, todayAtGym()),
+  );
+
+  routes.get(
+    "/emails",
+    {
+      // Takes contact data out of the app, and tells who has not paid.
+      onRequest: [app.requireAbility("export", "Member"), app.requireAbility("read", "Subscription")],
+      schema: {
+        querystring: memberEmailsQuery,
+        response: { 200: memberEmailsResponse, ...guardedErrorResponses(400, 404) },
+      },
+    },
+    async (request) => listMemberEmails(app.db, orgIdOf(request), request.query, todayAtGym()),
   );
 
   routes.get(
