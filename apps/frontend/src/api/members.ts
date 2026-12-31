@@ -1,6 +1,7 @@
 import type { CreateMemberBody, GroupResponse, ImportMembersBody, ListMembersResponse, MemberEmailsQuery, MemberResponse, SetMemberDiscountBody, UpdateMemberBody } from "@repo/shared";
 import {
   archiveMember,
+  eraseMember,
   setMemberDiscount,
   setMemberNew,
   createMember,
@@ -55,6 +56,20 @@ export const useMemberEmails = (query: MemberEmailsQuery) =>
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
+
+// For those who may delete members and see payments.
+export const useArchivedMembers = () => useQuery(memberQueries.archived(api));
+
+// The name also shows in groups, sheets, payments, enrollments and the log, so everything is asked for anew.
+export const useEraseMember = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (memberId: string) => eraseMember(api, memberId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+    },
+  });
+};
 
 // For those who may see payments.
 export const useMemberDiscount = (memberId: string) => useQuery(memberQueries.discount(api, memberId));

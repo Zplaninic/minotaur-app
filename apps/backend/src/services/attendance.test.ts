@@ -9,11 +9,10 @@ import {
   getGroupAttendance,
   markAttendance,
   removeMonthMember,
-  setMonthComment,
-  setMonthPaid,
-  setMonthSubscription,
   unmarkAttendance,
 } from "./attendance.js";
+import { setMonthComment, setMonthSubscription } from "./memberMonths.js";
+import { setMonthPaid } from "./payments.js";
 import { systemActor, type Actor } from "./audit.js";
 import { trainingDates } from "./dates.js";
 import { addGroupMember, archiveGroup, createGroup, listGroupMembers, removeGroupMember } from "./groups.js";
@@ -117,6 +116,8 @@ describe("getGroupAttendance", () => {
         attendedSessionIds: [second],
         subscription: null,
         paid: false,
+        paidAmount: null,
+        waived: null,
         comment: null,
         isNew: false,
       },
@@ -274,7 +275,7 @@ describe("month rosters", () => {
 
   it("refuses ticks on a session of an archived group", async () => {
     const sessionId = await sessionOn("2026-11-09");
-    await archiveGroup(prisma, actor, groupId, new Date());
+    await archiveGroup(prisma, actor, groupId, new Date(), TODAY);
     const target = { groupId, sessionId, memberId: childId };
     await expect(markAttendance(prisma, actor, target, TODAY)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(unmarkAttendance(prisma, actor, target)).rejects.toMatchObject({ code: "NOT_FOUND" });

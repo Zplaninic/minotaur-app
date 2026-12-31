@@ -16,7 +16,6 @@ export type AuthContext = {
   actor: Actor;
   ability: AppAbility;
   token: string;
-  transport: "cookie" | "token";
 };
 
 declare module "fastify" {
@@ -44,38 +43,27 @@ export const sessionCookieOptions = (expires: Date) =>
     expires,
   }) as const;
 
-const readToken = (request: FastifyRequest): { token: string; transport: "cookie" | "token" } | null => {
-  const header = request.headers.authorization;
-  if (header?.startsWith("Bearer ")) {
-    return { token: header.slice("Bearer ".length), transport: "token" };
-  }
-  const cookie = request.cookies[SESSION_COOKIE];
-  return cookie ? { token: cookie, transport: "cookie" } : null;
-};
-
 const unauthorized = () => new AppError("UNAUTHORIZED", 401, "Log in first");
 
 const authenticate = async (request: FastifyRequest, reply: FastifyReply): Promise<AuthContext> => {
-  const found = readToken(request);
-  if (!found) {
+  const token = request.cookies[SESSION_COOKIE];
+  if (!token) {
     throw unauthorized();
   }
 
   // Cookies are sent by the browser on its own, so a data-changing request
-  // with a cookie must come from our web app (protects against CSRF).
-  if (found.transport === "cookie" && !SAFE_METHODS.has(request.method) && request.headers.origin !== config.WEB_ORIGIN) {
+  // must come from our web app (protects against CSRF).
+  if (!SAFE_METHODS.has(request.method) && request.headers.origin !== config.WEB_ORIGIN) {
     throw new AppError("FORBIDDEN", 403, "Request origin not allowed");
   }
 
-  const session = await validateSession(request.server.db, found.token, new Date());
+  const session = await validateSession(request.server.db, token, new Date());
   if (!session) {
-    if (found.transport === "cookie") {
-      reply.clearCookie(SESSION_COOKIE, { path: "/" });
-    }
+    reply.clearCookie(SESSION_COOKIE, { path: "/" });
     throw unauthorized();
   }
-  if (session.renewed && found.transport === "cookie") {
-    reply.setCookie(SESSION_COOKIE, found.token, sessionCookieOptions(session.expiresAt));
+  if (session.renewed) {
+    reply.setCookie(SESSION_COOKIE, token, sessionCookieOptions(session.expiresAt));
   }
 
   const me = toMeResponse(session.user);
@@ -83,8 +71,7 @@ const authenticate = async (request: FastifyRequest, reply: FastifyReply): Promi
     me,
     actor: { orgId: session.user.org.id, userId: session.user.id },
     ability: defineAbilityFor({ userId: me.userId, role: me.role }),
-    token: found.token,
-    transport: found.transport,
+    token,
   };
   request.auth = auth;
   return auth;

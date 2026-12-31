@@ -1,6 +1,6 @@
 import { groupAgeRangeKind } from "@repo/shared/client";
 import type { GroupResponse } from "@repo/shared";
-import { formatNumber, formatTimeOfDay } from "../../lib/format";
+import { formatFirstName, formatNumber, formatTimeOfDay } from "../../lib/format";
 import { groupAgeKey, type Translate, weekdayKey } from "../../lib/messages";
 
 const formatAge = (age: number | null): string => (age === null ? "" : formatNumber(age));
@@ -18,7 +18,7 @@ export const groupName = (
   t: Translate,
 ): string => {
   const params = {
-    trainer: group.owner.name,
+    trainer: formatFirstName(group.owner.name),
     days: group.days.map((day) => t(weekdayKey(day))).join(", "),
     from: formatTimeOfDay(group.from),
     to: formatTimeOfDay(group.to),

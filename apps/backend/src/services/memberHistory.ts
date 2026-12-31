@@ -3,9 +3,9 @@ import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { monthStart, toIsoDate, toTimeOfDay } from "./dates.js";
-import { toMonthMemberSubscription, type DiscountOptions } from "./attendance.js";
+import { toMonthMemberSubscription, type DiscountOptions } from "./memberMonths.js";
 import { requireDbId, toApiId } from "./ids.js";
-import { loadAttendedDays } from "./monthCost.js";
+import { countedMonthWhere, loadAttendedDays, visiblePayment } from "./monthCost.js";
 
 const groupSelect = {
   id: true,
@@ -53,7 +53,7 @@ const countBy = (keys: readonly string[]): Map<string, number> => {
 };
 
 // A member's current groups and every month from FIRST_MONTH on that
-// they were on a roster, newest first, with how many of each group's sessions they attended.
+// they were on a roster or paid for, newest first, with how many of each group's sessions they attended.
 export const getMemberHistory = async (
   db: Db,
   orgId: number,
@@ -70,7 +70,7 @@ export const getMemberHistory = async (
         orderBy: groupOrder,
       },
       months: {
-        where: { month: { gte: monthStart(FIRST_MONTH) } },
+        where: { month: { gte: monthStart(FIRST_MONTH) }, ...countedMonthWhere },
         select: {
           month: true,
           subscriptionPrice: true,
@@ -78,6 +78,9 @@ export const getMemberHistory = async (
           subscriptionSessionsPerWeek: true,
           subscription: { select: { id: true, name: true, billing: true } },
           paid: true,
+          paidAmount: true,
+          waived: true,
+          waivedReason: true,
           comment: true,
           rosters: { select: { group: { select: groupSelect } }, orderBy: groupOrder },
         },
@@ -107,16 +110,24 @@ export const getMemberHistory = async (
 
   return {
     groups: member.groupMemberships.map(({ group }) => toHistoryGroup(group)),
-    months: member.months.map((row) => ({
-      month: toIsoDate(row.month).slice(0, 7),
-      subscription: toMonthMemberSubscription(row, attendedDays({ memberId: memberDbId, month: row.month }), options),
-      paid: row.paid,
-      comment: row.comment,
-      groups: row.rosters.map(({ group }) => ({
-        group: toHistoryGroup(group),
-        sessions: sessionCounts.get(countKey(group.id, row.month)) ?? 0,
-        attended: attendedCounts.get(countKey(group.id, row.month)) ?? 0,
-      })),
-    })),
+    months: member.months.map((row) => {
+      const subscription = toMonthMemberSubscription(
+        row,
+        attendedDays({ memberId: memberDbId, month: row.month }),
+        options,
+      );
+      return {
+        month: toIsoDate(row.month).slice(0, 7),
+        subscription,
+        ...visiblePayment(row, subscription?.amount ?? 0, options.withDiscounts === true),
+        waivedReason: options.withDiscounts ? row.waivedReason : null,
+        comment: row.comment,
+        groups: row.rosters.map(({ group }) => ({
+          group: toHistoryGroup(group),
+          sessions: sessionCounts.get(countKey(group.id, row.month)) ?? 0,
+          attended: attendedCounts.get(countKey(group.id, row.month)) ?? 0,
+        })),
+      };
+    }),
   };
 };

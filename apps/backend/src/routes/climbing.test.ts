@@ -16,7 +16,7 @@ import {
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createLoginMember, createOrg, createUser, resetDb } from "../../test/db.js";
+import { authHeaders, type AuthHeaders, createLoginMember, createOrg, createUser, resetDb } from "../../test/db.js";
 import { fakeJpeg } from "../../test/jpeg.js";
 import { multipartFile } from "../../test/multipart.js";
 import { config } from "../config.js";
@@ -24,10 +24,10 @@ import { buildServer } from "../server.js";
 import { jpegSize } from "../services/jpeg.js";
 
 let app: FastifyInstance;
-let trainer: { authorization: string };
-let admin: { authorization: string };
+let trainer: AuthHeaders;
+let admin: AuthHeaders;
 let trainerId: string;
-let climber: { authorization: string };
+let climber: AuthHeaders;
 let climberId: string;
 
 beforeAll(async () => {
@@ -385,9 +385,9 @@ describe("route logs", () => {
 });
 
 describe("route comments", () => {
-  const commentAs = (id: string, headers: { authorization: string }, text: string) =>
+  const commentAs = (id: string, headers: AuthHeaders, text: string) =>
     app.inject({ method: "POST", url: `/routes/${id}/comments`, payload: { text }, headers });
-  const commentsOf = async (id: string, headers: { authorization: string }) =>
+  const commentsOf = async (id: string, headers: AuthHeaders) =>
     listRouteCommentsResponse.parse((await app.inject({ method: "GET", url: `/routes/${id}/comments`, headers })).json()).items;
 
   it("lets everyone comment and read every comment, newest first", async () => {
@@ -443,7 +443,7 @@ describe("route comments", () => {
 });
 
 describe("a climber", () => {
-  const logAs = (id: string, headers: { authorization: string }, status = "redpoint") =>
+  const logAs = (id: string, headers: AuthHeaders, status = "redpoint") =>
     app.inject({ method: "POST", url: `/routes/${id}/logs`, payload: { status, climbedOn: "2026-12-18" }, headers });
 
   it("browses the routes, setters and grade bands", async () => {

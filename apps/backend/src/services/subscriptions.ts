@@ -14,7 +14,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { diff, hasChanges, initial, recordEvent, type Actor } from "./audit.js";
 import { monthOf, monthRange, monthStart, toIsoDate } from "./dates.js";
 import { toApiId, toDbId } from "./ids.js";
-import { loadAttendedDays, monthCost } from "./monthCost.js";
+import { countedMonthWhere, loadAttendedDays, monthCost, monthPayment } from "./monthCost.js";
 
 const subscriptionSelect = {
   id: true,
@@ -110,8 +110,13 @@ const sum = (values: readonly number[]): number => values.reduce((total, value) 
 type SummaryRow = {
   subscriptionId: number;
   name: string;
-  amount: number;
+  // What the month costs, or what was paid if that was more.
+  expected: number;
+  paidAmount: number | null;
+  owed: number;
+  // Nothing is owed any more.
   paid: boolean;
+  waived: boolean;
   member: { id: number; name: string; surname: string | null };
 };
 
@@ -120,8 +125,8 @@ const totals = (rows: readonly SummaryRow[]) => {
   return {
     members: rows.length,
     paid: paid.length,
-    expected: sum(rows.map((row) => row.amount)),
-    collected: sum(paid.map((row) => row.amount)),
+    expected: sum(rows.map((row) => row.expected)),
+    collected: sum(rows.map((row) => row.paidAmount ?? 0)),
   };
 };
 
@@ -146,20 +151,24 @@ const countAttendedSessions = async (
 
 // One month's money over the members who have a subscription that month,
 // at the prices and discounts copied to it. A daily subscription costs nothing
-// until the member attends, so members without a day are left out.
+// until the member attends, so members without a day are left out. What
+// is waived is only listed, not counted.
 export const getSubscriptionSummary = async (
   db: Db,
   orgId: number,
   month: Month,
 ): Promise<SubscriptionSummaryResponse> => {
   const memberMonths = await db.memberMonth.findMany({
-    where: { month: monthStart(month), subscriptionId: { not: null }, member: { orgId } },
+    where: { month: monthStart(month), subscriptionId: { not: null }, member: { orgId }, ...countedMonthWhere },
     select: {
       memberId: true,
       month: true,
       subscriptionPrice: true,
       discountPercent: true,
       paid: true,
+      paidAmount: true,
+      waived: true,
+      waivedReason: true,
       subscription: { select: { id: true, name: true, billing: true } },
       member: { select: { id: true, name: true, surname: true } },
     },
@@ -174,17 +183,24 @@ export const getSubscriptionSummary = async (
       { billing: row.subscription.billing, price: row.subscriptionPrice, discountPercent: row.discountPercent },
       attendedDays(row),
     );
-    return days === 0
-      ? []
-      : [
-          {
-            subscriptionId: row.subscription.id,
-            name: row.subscription.name,
-            amount,
-            paid: row.paid,
-            member: row.member,
-          },
-        ];
+    const { paid, paidAmount, owed } = monthPayment(row, amount);
+    // Nothing was paid and nothing is owed.
+    if (!paidAmount && (days === 0 || row.waived)) {
+      return [];
+    }
+    const stillOwed = row.waived ? 0 : owed;
+    return [
+      {
+        subscriptionId: row.subscription.id,
+        name: row.subscription.name,
+        expected: (paidAmount ?? 0) + stillOwed,
+        paidAmount,
+        owed: stillOwed,
+        paid: paid || row.waived,
+        waived: row.waived,
+        member: row.member,
+      },
+    ];
   });
 
   const unpaidRows = rows.filter((row) => !row.paid);
@@ -211,43 +227,79 @@ export const getSubscriptionSummary = async (
     unpaid: all.members - all.paid,
     open: all.expected - all.collected,
     bySubscription,
-    unpaidMembers: unpaidRows.map(({ member, subscriptionId, name }) => ({
+    unpaidMembers: unpaidRows.map(({ member, subscriptionId, name, owed, paidAmount }) => ({
       id: toApiId(member.id),
       name: member.name,
       surname: member.surname,
       subscription: { id: toApiId(subscriptionId), name },
       attendedSessions: attendedSessions.get(member.id) ?? 0,
+      owed,
+      paidAmount,
     })),
+    // A free month counts as paid, but there is no payment to list.
+    paidMembers: rows.flatMap(({ member, subscriptionId, name, paid, paidAmount, waived }) =>
+      paid && !waived && paidAmount
+        ? [
+            {
+              id: toApiId(member.id),
+              name: member.name,
+              surname: member.surname,
+              subscription: { id: toApiId(subscriptionId), name },
+              paidAmount,
+            },
+          ]
+        : [],
+    ),
+    waivedMembers: memberMonths.flatMap(({ member, subscription, waived, waivedReason }) =>
+      waived && subscription
+        ? [
+            {
+              id: toApiId(member.id),
+              name: member.name,
+              surname: member.surname,
+              subscription: { id: toApiId(subscription.id), name: subscription.name },
+              reason: waivedReason,
+            },
+          ]
+        : [],
+    ),
   };
 };
 
 // Past months, from FIRST_MONTH to before the current one at the gym, that a member had a
-// subscription for and did not pay. A daily month without an attended day owes
-// nothing. Archived members are left out.
+// subscription for, did not pay in full and that was not waived. A daily month without an attended day owes
+// nothing. Archived members still owe theirs.
 // today is YYYY-MM-DD at the gym.
-export const listOverduePayments = async (db: Db, orgId: number, today: string): Promise<OverduePaymentsResponse> => {
-  const unpaid = await db.memberMonth.findMany({
+export const listOverduePayments = async (
+  db: Db | Prisma.TransactionClient,
+  orgId: number,
+  today: string,
+): Promise<OverduePaymentsResponse> => {
+  const months = await db.memberMonth.findMany({
     where: {
       month: { gte: monthStart(FIRST_MONTH), lt: monthStart(monthOf(today)) },
       subscriptionId: { not: null },
-      paid: false,
-      member: { orgId, deletedAt: null },
+      waived: false,
+      member: { orgId },
+      ...countedMonthWhere,
     },
     select: {
       memberId: true,
       month: true,
       subscriptionPrice: true,
       discountPercent: true,
+      paid: true,
+      paidAmount: true,
       subscription: { select: { id: true, name: true, billing: true } },
-      member: { select: { id: true, name: true, surname: true } },
+      member: { select: { id: true, name: true, surname: true, deletedAt: true } },
     },
     orderBy: [{ member: { name: "asc" } }, { member: { surname: "asc" } }, { memberId: "asc" }, { month: "asc" }],
   });
 
-  const attendedDays = await loadAttendedDays(db, dailyMemberIds(unpaid), { from: FIRST_MONTH });
+  const attendedDays = await loadAttendedDays(db, dailyMemberIds(months), { from: FIRST_MONTH });
 
   const items: OverduePaymentsResponse["items"] = [];
-  for (const row of unpaid) {
+  for (const row of months) {
     if (!row.subscription || row.subscriptionPrice === null) {
       continue;
     }
@@ -255,22 +307,31 @@ export const listOverduePayments = async (db: Db, orgId: number, today: string):
       { billing: row.subscription.billing, price: row.subscriptionPrice, discountPercent: row.discountPercent },
       attendedDays(row),
     );
-    if (days === 0) {
+    const { paid, paidAmount, owed } = monthPayment(row, amount);
+    if (paid || days === 0) {
       continue;
     }
     const memberId = toApiId(row.member.id);
     let item = items.at(-1);
     if (item?.id !== memberId) {
-      item = { id: memberId, name: row.member.name, surname: row.member.surname, months: [], total: 0 };
+      item = {
+        id: memberId,
+        name: row.member.name,
+        surname: row.member.surname,
+        archived: row.member.deletedAt !== null,
+        months: [],
+        total: 0,
+      };
       items.push(item);
     }
     item.months.push({
       month: monthOf(toIsoDate(row.month)),
       subscription: { id: toApiId(row.subscription.id), name: row.subscription.name },
       days,
-      amount,
+      amount: owed,
+      paidAmount,
     });
-    item.total += amount;
+    item.total += owed;
   }
   return { items, total: sum(items.map((item) => item.total)) };
 };

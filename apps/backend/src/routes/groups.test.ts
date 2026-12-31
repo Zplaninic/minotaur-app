@@ -7,12 +7,19 @@ import {
 } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import {
+  authHeaders,
+  type AuthHeaders,
+  createClubMember,
+  createLoginMember,
+  createOrg,
+  resetDb,
+} from "../../test/db.js";
 import { buildServer } from "../server.js";
 
 let app: FastifyInstance;
-let admin: { authorization: string };
-let trainer: { authorization: string };
+let admin: AuthHeaders;
+let trainer: AuthHeaders;
 let trainerId: string;
 let trainerMemberId: string;
 let childId: string;

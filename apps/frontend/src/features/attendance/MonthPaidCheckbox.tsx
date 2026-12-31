@@ -1,7 +1,7 @@
 import type { AttendanceMemberResponse, Month } from "@repo/shared";
 import { toErrorCode } from "@repo/shared/client";
 import { useSetMonthPaid } from "../../api/attendance";
-import { formatMonth, formatPersonName } from "../../lib/format";
+import { formatMoney, formatMonth, formatPersonName } from "../../lib/format";
 import { useMessages } from "../../lib/messages";
 import styles from "./AttendanceCheckbox.module.css";
 import selectStyles from "./MonthSubscriptionSelect.module.css";
@@ -16,13 +16,18 @@ type MonthPaidCheckboxProps = {
 };
 
 // Whether the member paid for the month, the same in all their groups.
-// Saves as soon as it changes. Only a month with a subscription can be paid.
+// Unticked again when the month comes to cost more than was paid; ticking it then
+// settles the rest. Saves as soon as it changes. Only a month with a subscription can be paid,
+// and not one an admin waived.
 export const MonthPaidCheckbox = ({ groupId, month, member, disabled, layout }: MonthPaidCheckboxProps) => {
   const { errorMessage, t } = useMessages();
   const setPaid = useSetMonthPaid(groupId, month, member.id);
   // While saving, show the value being saved rather than jumping back.
   const checked = setPaid.isPending ? setPaid.variables : member.paid;
 
+  if (member.waived) {
+    return <span>{t("attendance.waived")}</span>;
+  }
   return (
     <div>
       <label className={styles[layout]}>
@@ -36,6 +41,14 @@ export const MonthPaidCheckbox = ({ groupId, month, member, disabled, layout }: 
         />
         {layout === "row" ? t("attendance.paid") : null}
       </label>
+      {!member.paid && member.paidAmount !== null && member.subscription ? (
+        <p className={selectStyles.discount}>
+          {t("payment.partlyPaid", {
+            paid: formatMoney(member.paidAmount),
+            total: formatMoney(member.subscription.amount),
+          })}
+        </p>
+      ) : null}
       {setPaid.error ? (
         <p role="alert" className={selectStyles.error}>
           {errorMessage(toErrorCode(setPaid.error))}

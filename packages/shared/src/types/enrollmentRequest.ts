@@ -10,6 +10,9 @@ export const MAX_ENROLLMENT_AGE = 99.9;
 export const MAX_ENROLLMENT_CHILDREN = 10;
 export const MAX_ENROLLMENT_TEXT_LENGTH = 10_000;
 
+// A request with no waiting child is deleted this long after its last change.
+export const ENROLLMENT_RETENTION_DAYS = 90;
+
 // Years with at most one decimal, as parents write them: 4.5. Compared with a
 // tolerance because 4.1 * 10 is not exactly 41 in floating point.
 export const enrollmentAge = z

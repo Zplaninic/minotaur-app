@@ -1,13 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
-import {
-  createMonthSessions,
-  deleteTrainingSession,
-  getGroupAttendance,
-  markAttendance,
-  setMonthSubscription,
-} from "./attendance.js";
+import { createMonthSessions, deleteTrainingSession, getGroupAttendance, markAttendance } from "./attendance.js";
+import { setMonthSubscription } from "./memberMonths.js";
 import { systemActor, type Actor } from "./audit.js";
 import { getDashboard } from "./dashboard.js";
 import { addGroupMember, archiveGroup, createGroup } from "./groups.js";
@@ -123,7 +118,7 @@ describe("getDashboard", () => {
   it("leaves out archived groups", async () => {
     const leo = await child("Perić");
     const climbing = await groupWith(["monday"], [leo]);
-    await archiveGroup(prisma, actor, climbing, new Date());
+    await archiveGroup(prisma, actor, climbing, new Date(), TODAY);
 
     expect(await getDashboard(prisma, actor.orgId, TODAY)).toMatchObject({
       todayGroupIds: [],

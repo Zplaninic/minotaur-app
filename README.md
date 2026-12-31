@@ -3,8 +3,8 @@
 Climbing gym app for the climbing club Minotaur.
 
 TypeScript monorepo (pnpm workspaces): a Fastify + Prisma + PostgreSQL
-backend, a React + Vite web frontend, an Expo mobile app, and a shared
-package of zod schemas.
+backend, a React + Vite web frontend that phones install as an app (PWA),
+and a shared package of zod schemas.
 
 ## Requirements
 
@@ -18,7 +18,6 @@ package of zod schemas.
 pnpm install
 docker compose up -d
 cp apps/backend/.env.example apps/backend/.env
-cp apps/mobile/.env.example apps/mobile/.env
 pnpm --filter @repo/shared build
 pnpm --filter @repo/enrollment build
 pnpm --filter @repo/backend prisma migrate deploy
@@ -46,13 +45,12 @@ after every change to `packages/shared`.
 ## Run
 
 All at once: `pnpm dev` starts the database, then shared (build in watch
-mode), backend, frontend, mobile, and mobile-web (the mobile app in a
-browser) in a grid of panes. `pnpm dev dev` is the same; `pnpm dev prod`
+mode), backend and frontend in a grid of panes. `pnpm dev dev` is the same; `pnpm dev prod`
 uses the prod database instead (see [Another database](#another-database)).
 
-- In iTerm: a new tab in the current window, split into the five panes.
+- In iTerm: a new tab in the current window, split into the three panes.
   Stop a service with Ctrl+C in its pane.
-- Elsewhere: one tmux session (`brew install tmux`) with the five panes.
+- Elsewhere: one tmux session (`brew install tmux`) with the three panes.
   Running `pnpm dev` again reattaches; `pnpm dev:stop` stops every server.
 
 Or one at a time:
@@ -60,20 +58,7 @@ Or one at a time:
 ```sh
 pnpm --filter @repo/backend dev     # API on http://127.0.0.1:3000
 pnpm --filter @repo/frontend dev    # web app on http://localhost:5173
-pnpm --filter @repo/mobile dev      # Expo dev server
 ```
-
-The mobile app in a browser, for a quick look without a phone or simulator:
-
-```sh
-pnpm --filter @repo/mobile dev:web  # http://localhost:8082
-```
-
-`pnpm dev` starts it too. The backend sends no CORS headers, so this dev
-server forwards the app's `/api` requests to the backend (`metro.config.js`).
-The browser build keeps the login in memory only, so reloading the page logs
-out. Native behaviour (safe areas, keyboard, pickers, tap-to-call) still needs
-a simulator or a phone.
 
 ### Another database
 
@@ -164,6 +149,5 @@ The code is released under the [MIT License](LICENSE).
 The Minotaur and SPK Minotaur names, logos, and visual identity are not
 covered by that license, including the logo files in earlier commits of this
 repository. They belong to the club and may not be used without its written
-permission. The logo files in `apps/frontend/src/assets/` and
-`apps/mobile/assets/` are neutral placeholders; if you fork this project,
-replace them with your own.
+permission. The logo files in `apps/frontend/src/assets/` are
+neutral placeholders; if you fork this project, replace them with your own.

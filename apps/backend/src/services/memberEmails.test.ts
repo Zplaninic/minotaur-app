@@ -2,13 +2,9 @@ import type { MemberEmailsQuery } from "@repo/shared";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
-import {
-  createMonthSessions,
-  getGroupAttendance,
-  markAttendance,
-  setMonthPaid,
-  setMonthSubscription,
-} from "./attendance.js";
+import { createMonthSessions, getGroupAttendance, markAttendance } from "./attendance.js";
+import { setMonthSubscription } from "./memberMonths.js";
+import { setMonthPaid } from "./payments.js";
 import { systemActor, type Actor } from "./audit.js";
 import { addGroupMember, createGroup } from "./groups.js";
 import { listMemberEmails } from "./memberEmails.js";

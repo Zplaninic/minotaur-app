@@ -97,8 +97,8 @@ const searchWhere = async (db: Db, orgId: number, search: string | undefined): P
   return { id: { in: matches.map((member) => member.id) } };
 };
 
-// With unpaid, only members who owe money for a past month, the same ones that
-// listOverduePayments lists. today is YYYY-MM-DD at the gym.
+// With unpaid, only members who owe money for a past month: the ones that
+// listOverduePayments lists, without the archived. today is YYYY-MM-DD at the gym.
 const unpaidWhere = async (db: Db, orgId: number, today: string): Promise<Prisma.MemberWhereInput> => {
   const { items } = await listOverduePayments(db, orgId, today);
   return { id: { in: items.map((item) => requireDbId(item.id, "Member not found")) } };

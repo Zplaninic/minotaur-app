@@ -15,7 +15,7 @@ type MonthSubscriptionSelectProps = {
 };
 
 // The member's subscription for the month, the same in all their groups.
-// Saves as soon as it changes. A paid month cannot go without one.
+// Saves as soon as it changes. A paid, partly paid or waived month cannot go without one.
 export const MonthSubscriptionSelect = ({ groupId, month, member, disabled }: MonthSubscriptionSelectProps) => {
   const { errorMessage, t } = useMessages();
   const errorId = useId();
@@ -43,7 +43,7 @@ export const MonthSubscriptionSelect = ({ groupId, month, member, disabled }: Mo
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
       >
-        <option value="" disabled={member.paid}>
+        <option value="" disabled={member.paidAmount !== null || member.waived === true}>
           {t("attendance.noSubscription")}
         </option>
         {options.map((subscription) => (

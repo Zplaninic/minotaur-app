@@ -21,7 +21,7 @@ export type LoginResult = { me: MeResponse; token: string; expiresAt: Date };
 // wrong password or from a user who may not log in.
 const invalidCredentials = () => new AppError("UNAUTHORIZED", 401, "Email or password is wrong");
 
-export const login = async (db: Db, body: Pick<LoginBody, "email" | "password">, now: Date): Promise<LoginResult> => {
+export const login = async (db: Db, body: LoginBody, now: Date): Promise<LoginResult> => {
   const user = await db.user.findFirst({
     where: { email: body.email, deletedAt: null, login: { isNot: null } },
     select: { ...sessionUserSelect, login: { select: { passwordHash: true } } },
@@ -39,7 +39,7 @@ export const login = async (db: Db, body: Pick<LoginBody, "email" | "password">,
 // A climber account from the gym's signup link, logged in right away. A taken
 // email gets the same answer as a wrong code, so the form cannot be used to
 // find out who has an account.
-export const signup = async (db: Db, body: Omit<SignupBody, "transport">, now: Date): Promise<LoginResult> => {
+export const signup = async (db: Db, body: SignupBody, now: Date): Promise<LoginResult> => {
   const org = await db.org.findUnique({ where: { joinCode: body.joinCode }, select: { id: true } });
   const taken = (await db.user.count({ where: { email: body.email, deletedAt: null } })) > 0;
   if (!org || taken) {

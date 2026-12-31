@@ -1,18 +1,19 @@
-import {
-  canTrainInGroups,
-  type GroupAttendanceResponse,
-  type Month,
-  type MonthMemberSubscription,
-  type SubscriptionBilling,
-  type TrainingSessionResponse,
-} from "@repo/shared";
+import { canTrainInGroups, type GroupAttendanceResponse, type Month, type TrainingSessionResponse } from "@repo/shared";
 import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
-import { recordEvent, type Actor, type StoredChanges } from "./audit.js";
+import { recordEvent, type Actor } from "./audit.js";
 import { monthOf, monthRange, monthStart, nextMonth, toDbDate, toIsoDate, trainingDates } from "./dates.js";
+import {
+  groupNotFound,
+  memberNotFound,
+  requireGroup,
+  requireOnRoster,
+  type MonthMemberTarget,
+} from "./groupRoster.js";
 import { requireDbId, toApiId, toDbId } from "./ids.js";
-import { loadAttendedDays, monthCost } from "./monthCost.js";
+import { ensureMemberMonths, toMonthMemberSubscription, type DiscountOptions } from "./memberMonths.js";
+import { loadAttendedDays, visiblePayment } from "./monthCost.js";
 
 type DbClient = Db | Prisma.TransactionClient;
 
@@ -24,127 +25,12 @@ const requireCreatableMonth = (month: Month, today: string): void => {
   }
 };
 
-const groupNotFound = (): AppError => new AppError("NOT_FOUND", 404, "Group not found");
 const sessionNotFound = (): AppError => new AppError("NOT_FOUND", 404, "Session not found");
-const memberNotFound = (): AppError => new AppError("NOT_FOUND", 404, "Member not found");
-const subscriptionNotFound = (): AppError => new AppError("NOT_FOUND", 404, "Subscription not found");
-
-// A group of another org is as unknown as one that does not exist.
-const requireGroup = async (db: DbClient, orgId: number, groupId: number) => {
-  const group = await db.group.findUnique({
-    where: { id: groupId, orgId, deletedAt: null },
-    select: { id: true, days: true },
-  });
-  if (!group) {
-    throw groupNotFound();
-  }
-  return group;
-};
 
 const toSessionResponse = (session: { id: number; date: Date }): TrainingSessionResponse => ({
   id: toApiId(session.id),
   date: toIsoDate(session.date),
 });
-
-type MonthSubscriptionRow = {
-  subscriptionPrice: number | null;
-  subscriptionSessionsPerWeek: number | null;
-  discountPercent: number;
-  subscription: { id: number; name: string; billing: SubscriptionBilling } | null;
-};
-
-// Discounts are for viewers who may see payments; left out unless asked for.
-export type DiscountOptions = { withDiscounts?: boolean };
-
-export const toMonthMemberSubscription = (
-  row: MonthSubscriptionRow,
-  attendedDays: number,
-  { withDiscounts = false }: DiscountOptions = {},
-): MonthMemberSubscription | null =>
-  row.subscription && row.subscriptionPrice !== null
-    ? {
-        id: toApiId(row.subscription.id),
-        name: row.subscription.name,
-        billing: row.subscription.billing,
-        sessionsPerWeek: row.subscriptionSessionsPerWeek,
-        price: row.subscriptionPrice,
-        discountPercent: withDiscounts ? row.discountPercent : null,
-        ...monthCost(
-          { billing: row.subscription.billing, price: row.subscriptionPrice, discountPercent: row.discountPercent },
-          attendedDays,
-        ),
-      }
-    : null;
-
-// The subscription columns of a member's month: a subscription with its
-// current price and sessions copied in, or all three cleared.
-type MonthSubscriptionFields = {
-  subscriptionId: number | null;
-  subscriptionPrice: number | null;
-  subscriptionSessionsPerWeek: number | null;
-};
-
-const noSubscription: MonthSubscriptionFields = {
-  subscriptionId: null,
-  subscriptionPrice: null,
-  subscriptionSessionsPerWeek: null,
-};
-
-export const subscriptionFields = (subscription: {
-  id: number;
-  price: number;
-  sessionsPerWeek: number | null;
-}): MonthSubscriptionFields => ({
-  subscriptionId: subscription.id,
-  subscriptionPrice: subscription.price,
-  subscriptionSessionsPerWeek: subscription.sessionsPerWeek,
-});
-
-// Call before members join a month's roster: gives each member who has no
-// row for the month yet the subscription of their latest earlier month, in
-// any group, at its current price and sessions, and the member's current
-// discount. Every month starts unpaid.
-export const ensureMemberMonths = async (
-  db: DbClient,
-  month: Month,
-  memberIds: readonly number[],
-): Promise<void> => {
-  const existing = await db.memberMonth.findMany({
-    where: { memberId: { in: [...memberIds] }, month: monthStart(month) },
-    select: { memberId: true },
-  });
-  const have = new Set(existing.map((row) => row.memberId));
-  const missing = memberIds.filter((memberId) => !have.has(memberId));
-  if (missing.length === 0) {
-    return;
-  }
-
-  const earlier = await db.memberMonth.findMany({
-    where: { memberId: { in: missing }, month: { lt: monthStart(month) } },
-    select: { memberId: true, subscription: { select: { id: true, price: true, sessionsPerWeek: true } } },
-    orderBy: { month: "desc" },
-  });
-  const carried = new Map<number, MonthSubscriptionFields>();
-  for (const row of earlier) {
-    if (!carried.has(row.memberId)) {
-      carried.set(row.memberId, row.subscription ? subscriptionFields(row.subscription) : noSubscription);
-    }
-  }
-  const members = await db.member.findMany({
-    where: { id: { in: missing } },
-    select: { id: true, discount: { select: { percent: true } } },
-  });
-  const discounts = new Map(members.map((member) => [member.id, member.discount?.percent ?? 0]));
-  await db.memberMonth.createMany({
-    data: missing.map((memberId) => ({
-      memberId,
-      month: monthStart(month),
-      ...(carried.get(memberId) ?? noSubscription),
-      discountPercent: discounts.get(memberId) ?? 0,
-    })),
-    skipDuplicates: true,
-  });
-};
 
 export const getGroupAttendance = async (
   db: Db,
@@ -172,6 +58,8 @@ export const getGroupAttendance = async (
               subscriptionSessionsPerWeek: true,
               subscription: { select: { id: true, name: true, billing: true } },
               paid: true,
+              paidAmount: true,
+              waived: true,
               comment: true,
             },
           },
@@ -204,20 +92,23 @@ export const getGroupAttendance = async (
 
   return {
     sessions: group.sessions.map(toSessionResponse),
-    members: group.monthMembers.map((row) => ({
-      id: toApiId(row.member.id),
-      name: row.member.name,
-      surname: row.member.surname,
-      attendedSessionIds: sessionIdsByMember.get(row.member.id) ?? [],
-      subscription: toMonthMemberSubscription(
+    members: group.monthMembers.map((row) => {
+      const subscription = toMonthMemberSubscription(
         row.memberMonth,
         attendedDays({ memberId: row.member.id, month: monthStart(month) }),
         options,
-      ),
-      paid: row.memberMonth.paid,
-      comment: row.memberMonth.comment,
-      isNew: row.member.isNew,
-    })),
+      );
+      return {
+        id: toApiId(row.member.id),
+        name: row.member.name,
+        surname: row.member.surname,
+        attendedSessionIds: sessionIdsByMember.get(row.member.id) ?? [],
+        subscription,
+        ...visiblePayment(row.memberMonth, subscription?.amount ?? 0, options.withDiscounts === true),
+        comment: row.memberMonth.comment,
+        isNew: row.member.isNew,
+      };
+    }),
   };
 };
 
@@ -338,31 +229,6 @@ const requireSession = async (db: DbClient, orgId: number, groupId: number, sess
   return session;
 };
 
-// A member who is not where the request needs them: NOT_FOUND when the member
-// does not exist in the org at all, otherwise a validation error with the reason.
-const refuseMember = async (db: DbClient, orgId: number, memberId: number, reason: string): Promise<never> => {
-  if (!(await db.member.findUnique({ where: { id: memberId, orgId, deletedAt: null }, select: { id: true } }))) {
-    throw memberNotFound();
-  }
-  throw new AppError("VALIDATION_ERROR", 400, reason);
-};
-
-const requireOnRoster = async (
-  db: DbClient,
-  orgId: number,
-  groupId: number,
-  month: Month,
-  memberId: number,
-): Promise<void> => {
-  const onRoster = await db.groupMonthMember.findUnique({
-    where: { groupId_month_memberId: { groupId, month: monthStart(month), memberId } },
-    select: { memberId: true },
-  });
-  if (!onRoster) {
-    await refuseMember(db, orgId, memberId, "The member is not on this month's roster");
-  }
-};
-
 // Ticking a member who is already ticked changes nothing.
 export const markAttendance = async (db: Db, actor: Actor, target: AttendanceTarget, today: string): Promise<void> => {
   const groupDbId = requireDbId(target.groupId, "Group not found");
@@ -417,8 +283,6 @@ export const unmarkAttendance = async (db: Db, actor: Actor, target: AttendanceT
     }
   });
 };
-
-type MonthMemberTarget = { groupId: string; month: Month; memberId: string };
 
 // Adding a member who is already on the roster changes nothing. Any child or
 // member can be added, and only to a month that has sessions. With joinGroup
@@ -494,127 +358,6 @@ export const removeMonthMember = async (db: Db, actor: Actor, target: MonthMembe
         memberId: memberDbId,
         month: target.month,
       });
-    }
-  });
-};
-
-// The subscription and payment are the member's for the whole month, but
-// they are changed from a group's sheet, so the member must be on its roster.
-const requireGroupRoster = async (
-  db: DbClient,
-  orgId: number,
-  groupId: number,
-  month: Month,
-  memberId: number,
-): Promise<void> => {
-  await requireGroup(db, orgId, groupId);
-  await requireOnRoster(db, orgId, groupId, month, memberId);
-};
-
-// Sets a member's subscription for one month, in all their groups, copying
-// its current price and sessions. null clears it, which a paid month refuses.
-// The month's row of a member on the group's roster, as it is before a change.
-const requireMemberMonth = async (db: DbClient, orgId: number, groupId: number, month: Month, memberId: number) => {
-  await requireGroupRoster(db, orgId, groupId, month, memberId);
-  return db.memberMonth.findUniqueOrThrow({
-    where: { memberId_month: { memberId, month: monthStart(month) } },
-    select: { subscriptionId: true, paid: true, comment: true },
-  });
-};
-
-const recordMonthEvent = (
-  db: DbClient,
-  actor: Actor,
-  action: "month_subscription_set" | "month_paid_set" | "month_comment_set",
-  target: { groupId: number; memberId: number; month: Month },
-  subscriptionId: number | null,
-  changes: StoredChanges,
-): Promise<void> => recordEvent(db, actor, { action, ...target, subscriptionId, changes });
-
-export const setMonthSubscription = async (
-  db: Db,
-  actor: Actor,
-  target: MonthMemberTarget,
-  subscriptionId: string | null,
-): Promise<void> => {
-  const groupDbId = requireDbId(target.groupId, "Group not found");
-  const memberDbId = requireDbId(target.memberId, "Member not found");
-  const subscriptionDbId = subscriptionId === null ? null : requireDbId(subscriptionId, "Subscription not found");
-  const eventTarget = { groupId: groupDbId, memberId: memberDbId, month: target.month };
-
-  await db.$transaction(async (tx) => {
-    const before = await requireMemberMonth(tx, actor.orgId, groupDbId, target.month, memberDbId);
-    const key = { memberId: memberDbId, month: monthStart(target.month) };
-
-    if (subscriptionDbId === null) {
-      // One statement, so a month marked paid meanwhile is not cleared.
-      const { count } = await tx.memberMonth.updateMany({ where: { ...key, paid: false }, data: noSubscription });
-      if (count === 0) {
-        throw new AppError("CONFLICT", 409, "A paid month keeps its subscription");
-      }
-    } else {
-      const subscription = await tx.subscription.findUnique({
-        where: { id: subscriptionDbId, orgId: actor.orgId },
-        select: { id: true, price: true, sessionsPerWeek: true },
-      });
-      if (!subscription) {
-        throw subscriptionNotFound();
-      }
-      await tx.memberMonth.update({ where: { memberId_month: key }, data: subscriptionFields(subscription) });
-    }
-
-    if (before.subscriptionId !== subscriptionDbId) {
-      await recordMonthEvent(tx, actor, "month_subscription_set", eventTarget, subscriptionDbId, {
-        subscription: { from: before.subscriptionId, to: subscriptionDbId },
-      });
-    }
-  });
-};
-
-// Marks whether a member paid for the month, in all their groups. Only a
-// month with a subscription can be paid.
-export const setMonthPaid = async (db: Db, actor: Actor, target: MonthMemberTarget, paid: boolean): Promise<void> => {
-  const groupDbId = requireDbId(target.groupId, "Group not found");
-  const memberDbId = requireDbId(target.memberId, "Member not found");
-  await db.$transaction(async (tx) => {
-    const before = await requireMemberMonth(tx, actor.orgId, groupDbId, target.month, memberDbId);
-    const key = { memberId: memberDbId, month: monthStart(target.month) };
-    // One statement, so a subscription cleared meanwhile is not paid.
-    const { count } = await tx.memberMonth.updateMany({
-      where: paid ? { ...key, subscriptionId: { not: null } } : key,
-      data: { paid },
-    });
-    if (count === 0) {
-      throw new AppError("VALIDATION_ERROR", 400, "Only a month with a subscription can be paid");
-    }
-    if (before.paid !== paid) {
-      const eventTarget = { groupId: groupDbId, memberId: memberDbId, month: target.month };
-      await recordMonthEvent(tx, actor, "month_paid_set", eventTarget, before.subscriptionId, {
-        paid: { from: before.paid, to: paid },
-      });
-    }
-  });
-};
-
-// Sets or clears (null) the member's comment for the month, in all their groups.
-// The comment is free text about a member, so the log only marks that it changed.
-export const setMonthComment = async (
-  db: Db,
-  actor: Actor,
-  target: MonthMemberTarget,
-  comment: string | null,
-): Promise<void> => {
-  const groupDbId = requireDbId(target.groupId, "Group not found");
-  const memberDbId = requireDbId(target.memberId, "Member not found");
-  await db.$transaction(async (tx) => {
-    const before = await requireMemberMonth(tx, actor.orgId, groupDbId, target.month, memberDbId);
-    await tx.memberMonth.update({
-      where: { memberId_month: { memberId: memberDbId, month: monthStart(target.month) } },
-      data: { comment },
-    });
-    if (before.comment !== comment) {
-      const eventTarget = { groupId: groupDbId, memberId: memberDbId, month: target.month };
-      await recordMonthEvent(tx, actor, "month_comment_set", eventTarget, null, { comment: { changed: true } });
     }
   });
 };

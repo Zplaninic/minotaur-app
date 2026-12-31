@@ -1,6 +1,7 @@
 import { recommendGroups, type GroupCapacity } from "@repo/enrollment";
 import {
   ADULT_AGE,
+  ENROLLMENT_RETENTION_DAYS,
   type AcceptEnrollmentChildBody,
   type CreateEnrollmentRequestBody,
   type EnrollmentChildStatus,
@@ -13,7 +14,7 @@ import type { Db } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { joinGroup } from "./attendance.js";
-import { recordEvent, type Actor } from "./audit.js";
+import { recordEvent, systemActor, type Actor } from "./audit.js";
 import { requireDbId, toApiId } from "./ids.js";
 
 type Tx = Prisma.TransactionClient;
@@ -520,4 +521,47 @@ export const deleteEnrollmentRequest = async (db: Db, actor: Actor, requestId: s
     // The request is gone, so the event cannot point at it.
     await recordEvent(tx, actor, { action: "enrollment_request_deleted" });
   });
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Handled requests older than ENROLLMENT_RETENTION_DAYS, in every org. One that
+// holds an active member's only contact stays: adults join without a guardian,
+// so their email and phone are nowhere else.
+const oldRequestWhere = (now: Date) => {
+  const before = { lt: new Date(now.getTime() - ENROLLMENT_RETENTION_DAYS * DAY_MS) };
+  return {
+    updatedAt: before,
+    children: {
+      every: { status: { not: "pending" }, updatedAt: before },
+      none: {
+        member: {
+          is: {
+            deletedAt: null,
+            email: null,
+            phone: null,
+            guardians: { none: { guardian: { OR: [{ email: { not: null } }, { phone: { not: null } }] } } },
+          },
+        },
+      },
+    },
+  } satisfies Prisma.EnrollmentRequestWhereInput;
+};
+
+// Deletes the old requests for good, as the system. Returns how many.
+export const deleteOldEnrollmentRequests = async (db: Db, now: Date): Promise<number> => {
+  const where = oldRequestWhere(now);
+  const old = await db.enrollmentRequest.findMany({ where, select: { id: true, orgId: true } });
+  let deleted = 0;
+  for (const { id, orgId } of old) {
+    await db.$transaction(async (tx) => {
+      // Checked again, so a request reopened meanwhile stays.
+      const { count } = await tx.enrollmentRequest.deleteMany({ where: { ...where, id } });
+      if (count > 0) {
+        await recordEvent(tx, systemActor(orgId), { action: "enrollment_request_deleted" });
+        deleted += 1;
+      }
+    });
+  }
+  return deleted;
 };

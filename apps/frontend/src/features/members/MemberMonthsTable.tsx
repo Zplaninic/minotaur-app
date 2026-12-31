@@ -31,7 +31,7 @@ export const MemberMonthsTable = ({ months }: MemberMonthsTableProps) => {
           </tr>
         </thead>
         <tbody>
-          {months.map(({ month, groups, subscription, paid, comment }) => (
+          {months.map(({ month, groups, subscription, paid, paidAmount, waived, waivedReason, comment }) => (
             <tr key={month}>
               <th scope="row">{formatMonth(month)}</th>
               <td data-label={t("member.months.attendance")} data-empty={groups.length === 0 || undefined}>
@@ -83,13 +83,31 @@ export const MemberMonthsTable = ({ months }: MemberMonthsTableProps) => {
                 data-label={t("member.months.payment")}
                 data-empty={subscription === null || undefined}
               >
-                {subscription !== null && paid ? (
-                  t("member.months.paid")
+                {subscription !== null && waived ? (
+                  <>
+                    {t("member.months.waived")}
+                    {waivedReason ? <span className={styles.secondary}>{waivedReason}</span> : null}
+                  </>
+                ) : subscription !== null && paid ? (
+                  <>
+                    {t("member.months.paid")}
+                    {/* Fixed when it was paid, so it can differ from what the month costs now. */}
+                    {paidAmount !== null && paidAmount !== subscription.amount ? (
+                      <span className={styles.secondary}>{formatMoney(paidAmount)}</span>
+                    ) : null}
+                  </>
                 ) : subscription === null || subscription.days === 0 ? (
                   // Nothing to pay: no subscription, or a daily one without a day.
                   t("common.empty")
                 ) : (
-                  <span className={styles.unpaid}>{t("member.months.notPaid")}</span>
+                  <span className={styles.unpaid}>
+                    {paidAmount === null
+                      ? t("member.months.notPaid")
+                      : t("payment.partlyPaid", {
+                          paid: formatMoney(paidAmount),
+                          total: formatMoney(subscription.amount),
+                        })}
+                  </span>
                 )}
               </td>
               <td data-label={t("member.months.comment")} data-empty={!comment || undefined}>

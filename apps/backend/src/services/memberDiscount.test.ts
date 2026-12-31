@@ -1,7 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
-import { createMonthSessions, setMonthPaid, setMonthSubscription } from "./attendance.js";
+import { createMonthSessions } from "./attendance.js";
+import { setMonthSubscription } from "./memberMonths.js";
+import { setMonthPaid } from "./payments.js";
 import { listAuditEvents, systemActor, type Actor } from "./audit.js";
 import { createDiscount, updateDiscount } from "./discounts.js";
 import { addGroupMember, createGroup } from "./groups.js";
@@ -68,7 +70,11 @@ describe("setMemberDiscount", () => {
       ["2027-01", 20, 3600],
       ["2026-12", 0, 4500],
     ]);
-    expect(await getSubscriptionSummary(prisma, actor.orgId, "2027-01")).toMatchObject({ expected: 3600, collected: 3600 });
+    expect(await getSubscriptionSummary(prisma, actor.orgId, "2027-01")).toMatchObject({
+      expected: 4500,
+      collected: 4500,
+      open: 0,
+    });
   });
 
   it("carries over to months created later, and shows in what is overdue", async () => {

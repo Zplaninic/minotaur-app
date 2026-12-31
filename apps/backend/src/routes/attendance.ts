@@ -25,11 +25,10 @@ import {
   getGroupAttendance,
   markAttendance,
   removeMonthMember,
-  setMonthComment,
-  setMonthPaid,
-  setMonthSubscription,
   unmarkAttendance,
 } from "../services/attendance.js";
+import { setMonthComment, setMonthSubscription } from "../services/memberMonths.js";
+import { setMonthPaid } from "../services/payments.js";
 import { isoDateIn } from "../services/dates.js";
 import { actorOf, orgIdOf } from "./actor.js";
 import { guardedErrorResponses } from "./responses.js";
@@ -181,7 +180,7 @@ export const attendanceRoutes: FastifyPluginAsync = async (app) => {
       schema: {
         params: monthMemberParams,
         body: setMonthSubscriptionBody,
-        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404) },
+        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404, 409) },
       },
     },
     async (request, reply) => {
@@ -203,7 +202,7 @@ export const attendanceRoutes: FastifyPluginAsync = async (app) => {
       schema: {
         params: monthMemberParams,
         body: setMonthPaidBody,
-        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404) },
+        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404, 409) },
       },
     },
     async (request, reply) => {

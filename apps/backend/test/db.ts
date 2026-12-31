@@ -1,6 +1,7 @@
 import type { UserRole } from "@repo/shared";
 import { hashPassword } from "../src/auth/password.js";
-import { createSession } from "../src/auth/sessions.js";
+import { createSession, SESSION_COOKIE } from "../src/auth/sessions.js";
+import { config } from "../src/config.js";
 import type { Db } from "../src/db/client.js";
 import { newJoinCode } from "../src/services/orgs.js";
 
@@ -117,12 +118,16 @@ export const createLoginMember = async (
   return { memberId: member.id, userId: member.user.id, email };
 };
 
-// Request headers of a logged-in user, without going through the
-// rate-limited login route.
-export const authHeaders = async (db: Db, userId: number): Promise<{ authorization: string }> => {
+export type AuthHeaders = { cookie: string; origin: string };
+
+// Request headers of a user logged in to the web app, without going through
+// the rate-limited login route.
+export const authHeaders = async (db: Db, userId: number): Promise<AuthHeaders> => {
   const { token } = await createSession(db, userId, new Date());
-  return { authorization: `Bearer ${token}` };
+  return { cookie: `${SESSION_COOKIE}=${token}`, origin: config.WEB_ORIGIN };
 };
+
+export const LOGGED_OUT: AuthHeaders = { cookie: "", origin: config.WEB_ORIGIN };
 
 export const loggedInAs = async (db: Db, orgId: string, role: UserRole) => {
   const { userId } = await createLoginMember(db, orgId, role);

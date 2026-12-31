@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MAX_PAGE_SIZE, type PaginationQuery } from "../types/common.js";
 import {
+  listArchivedMembersResponse,
   listMembersResponse,
   memberDiscountResponse,
   memberResponse,
@@ -22,6 +23,7 @@ export const memberKeys = {
   pages: (pageSize: number, unpaid = false, search = "") =>
     [...memberKeys.all, "pages", pageSize, unpaid, search.trim()] as const,
   everyone: () => [...memberKeys.all, "everyone"] as const,
+  archived: () => [...memberKeys.all, "archived"] as const,
   detail: (memberId: string) => [...memberKeys.all, "detail", memberId] as const,
   discount: (memberId: string) => [...memberKeys.all, "discount", memberId] as const,
 };
@@ -74,6 +76,10 @@ export const memberQueries = {
   discount: (api: ApiClient, memberId: string) => ({
     queryKey: memberKeys.discount(memberId),
     queryFn: () => api.fetch(`/members/${encodeURIComponent(memberId)}/discount`, memberDiscountResponse),
+  }),
+  archived: (api: ApiClient) => ({
+    queryKey: memberKeys.archived(),
+    queryFn: () => api.fetch("/members/archived", listArchivedMembersResponse),
   }),
   everyone: (api: ApiClient) => ({
     queryKey: memberKeys.everyone(),
@@ -136,3 +142,7 @@ export const archiveMember = (api: ApiClient, memberId: string): Promise<undefin
 
 // An archived member leaves every list, their groups, and the future month rosters.
 export const keysToInvalidateAfterArchiveMember = [memberKeys.all, groupKeys.all, attendanceKeys.all] as const;
+
+// Erases an archived member's personal data for good. The server answers 204 with no body.
+export const eraseMember = (api: ApiClient, memberId: string): Promise<undefined> =>
+  api.fetch(`/members/${encodeURIComponent(memberId)}/erase`, z.undefined(), { method: "POST" });

@@ -3,15 +3,19 @@ import {
   importMembersBody,
   importMembersResponse,
   listMembersQuery,
+  listArchivedMembersResponse,
   listMembersResponse,
   memberDiscountResponse,
   memberEmailsQuery,
   memberEmailsResponse,
   memberHistoryResponse,
+  memberMonthParams,
   memberParams,
   memberResponse,
   setMemberDiscountBody,
   setMemberNewBody,
+  setMonthPaidBody,
+  setMonthWaivedBody,
   updateMemberBody,
 } from "@repo/shared";
 import type { FastifyPluginAsync } from "fastify";
@@ -19,6 +23,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { config } from "../config.js";
 import { AppError } from "../errors.js";
+import { setMemberMonthPaid, setMemberMonthWaived } from "../services/payments.js";
 import { isoDateIn } from "../services/dates.js";
 import { listMemberEmails } from "../services/memberEmails.js";
 import { getMemberHistory } from "../services/memberHistory.js";
@@ -33,6 +38,7 @@ import {
   setMemberNew,
   updateMember,
 } from "../services/members.js";
+import { eraseMember, listArchivedMembers } from "../services/memberErasure.js";
 import { actorOf, orgIdOf } from "./actor.js";
 import { guardedErrorResponses } from "./responses.js";
 
@@ -108,6 +114,32 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
   );
 
   routes.get(
+    "/archived",
+    {
+      // Shows what they owe, so it takes both.
+      onRequest: [app.requireAbility("delete", "Member"), app.requireAbility("read", "Subscription")],
+      schema: { response: { 200: listArchivedMembersResponse, ...guardedErrorResponses() } },
+    },
+    async (request) => listArchivedMembers(app.db, orgIdOf(request), todayAtGym()),
+  );
+
+  routes.post(
+    "/:id/erase",
+    {
+      onRequest: [app.requireAbility("delete", "Member"), app.requireAbility("read", "Subscription")],
+      schema: {
+        params: memberParams,
+        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404, 409) },
+      },
+    },
+    async (request, reply) => {
+      const now = new Date();
+      await eraseMember(app.db, actorOf(request), request.params.id, now, isoDateIn(now, config.GYM_TIME_ZONE));
+      return reply.status(204).send();
+    },
+  );
+
+  routes.get(
     "/:id",
     {
       onRequest: app.requireAbility("read", "Member"),
@@ -160,6 +192,41 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
     },
     async (request, reply) => {
       await setMemberDiscount(app.db, actorOf(request), request.params.id, request.body, todayAtGym());
+      return reply.status(204).send();
+    },
+  );
+
+  routes.put(
+    "/:id/months/:month/paid",
+    {
+      // Trainers mark payments on their groups' sheets; this also reaches archived members and groups.
+      onRequest: app.requireAbility("update", "Subscription"),
+      schema: {
+        params: memberMonthParams,
+        body: setMonthPaidBody,
+        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404, 409) },
+      },
+    },
+    async (request, reply) => {
+      const { id, month } = request.params;
+      await setMemberMonthPaid(app.db, actorOf(request), { memberId: id, month }, request.body.paid);
+      return reply.status(204).send();
+    },
+  );
+
+  routes.put(
+    "/:id/months/:month/waived",
+    {
+      onRequest: app.requireAbility("update", "Subscription"),
+      schema: {
+        params: memberMonthParams,
+        body: setMonthWaivedBody,
+        response: { 204: z.undefined(), ...guardedErrorResponses(400, 404, 409) },
+      },
+    },
+    async (request, reply) => {
+      const { id, month } = request.params;
+      await setMemberMonthWaived(app.db, actorOf(request), { memberId: id, month }, request.body);
       return reply.status(204).send();
     },
   );

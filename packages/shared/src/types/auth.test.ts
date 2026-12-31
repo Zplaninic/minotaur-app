@@ -15,7 +15,6 @@ describe("signupBody", () => {
       ...valid,
       joinCode: "ABCD2345",
       email: "ana@example.com",
-      transport: "cookie",
     });
   });
 

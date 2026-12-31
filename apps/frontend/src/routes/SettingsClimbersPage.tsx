@@ -1,9 +1,10 @@
-import type { ClimberResponse } from "@repo/shared";
+import type { ArchivedClimberResponse, ClimberResponse } from "@repo/shared";
 import { toErrorCode } from "@repo/shared/client";
 import { useState } from "react";
-import { useArchiveClimber } from "../api/climbers";
+import { useArchiveClimber, useEraseClimber } from "../api/climbers";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
+import { ArchivedClimbersTable } from "../features/settings/ArchivedClimbersTable";
 import { ClimbersTable } from "../features/settings/ClimbersTable";
 import { ManageClimber } from "../features/settings/ManageClimber";
 import { formatPersonName } from "../lib/format";
@@ -16,6 +17,12 @@ export const SettingsClimbersPage = () => {
   const archiveClimber = useArchiveClimber();
   const [managing, setManaging] = useState<ClimberResponse | undefined>();
   const [archiving, setArchiving] = useState<ClimberResponse | undefined>();
+  const eraseClimber = useEraseClimber();
+  const [erasing, setErasing] = useState<ArchivedClimberResponse | undefined>();
+  const closeErase = () => {
+    setErasing(undefined);
+    eraseClimber.reset();
+  };
   const closeManage = () => setManaging(undefined);
   const closeArchive = () => {
     setArchiving(undefined);
@@ -29,6 +36,9 @@ export const SettingsClimbersPage = () => {
       </div>
       <p>{t("climbers.intro")}</p>
       <ClimbersTable onManage={setManaging} />
+      <h3>{t("archivedClimbers.title")}</h3>
+      <p>{t("archivedClimbers.intro")}</p>
+      <ArchivedClimbersTable onErase={setErasing} />
 
       <Dialog
         open={managing !== undefined}
@@ -58,6 +68,17 @@ export const SettingsClimbersPage = () => {
         error={archiveClimber.error ? errorMessage(toErrorCode(archiveClimber.error)) : undefined}
         onConfirm={() => archiving && archiveClimber.mutate(archiving.id, { onSuccess: closeArchive })}
         onCancel={closeArchive}
+      />
+      <ConfirmDialog
+        open={erasing !== undefined}
+        title={erasing ? t("archivedMembers.confirmTitle", { name: formatPersonName(erasing) }) : ""}
+        message={t("archivedClimbers.confirmText")}
+        confirmLabel={t("archivedMembers.erase")}
+        pendingLabel={t("archivedMembers.erasing")}
+        pending={eraseClimber.isPending}
+        error={eraseClimber.error ? errorMessage(toErrorCode(eraseClimber.error)) : undefined}
+        onConfirm={() => erasing && eraseClimber.mutate(erasing.id, { onSuccess: closeErase })}
+        onCancel={closeErase}
       />
     </>
   );

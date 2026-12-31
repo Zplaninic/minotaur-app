@@ -87,8 +87,8 @@ describe("applyAttendanceChange", () => {
   const data = {
     sessions,
     members: [
-      { id: "7", name: "Leo", surname: "Perić", attendedSessionIds: ["1"], subscription: null, paid: false, comment: null, isNew: false },
-      { id: "8", name: "Nora", surname: "Jurić", attendedSessionIds: [], subscription: null, paid: false, comment: null, isNew: false },
+      { id: "7", name: "Leo", surname: "Perić", attendedSessionIds: ["1"], subscription: null, paid: false, paidAmount: null, waived: false, comment: null, isNew: false },
+      { id: "8", name: "Nora", surname: "Jurić", attendedSessionIds: [], subscription: null, paid: false, paidAmount: null, waived: false, comment: null, isNew: false },
     ],
   };
 

@@ -1,8 +1,22 @@
-import { climberParams, climberResponse, linkClimberMemberBody, listClimbersResponse, setUserPasswordBody } from "@repo/shared";
+import {
+  climberParams,
+  climberResponse,
+  linkClimberMemberBody,
+  listArchivedClimbersResponse,
+  listClimbersResponse,
+  setUserPasswordBody,
+} from "@repo/shared";
 import type { FastifyPluginAsync } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { archiveClimber, linkClimberMember, listClimbers, setClimberPassword } from "../services/climbers.js";
+import {
+  archiveClimber,
+  eraseClimber,
+  linkClimberMember,
+  listArchivedClimbers,
+  listClimbers,
+  setClimberPassword,
+} from "../services/climbers.js";
 import { actorOf, orgIdOf } from "./actor.js";
 import { guardedErrorResponses } from "./responses.js";
 
@@ -17,6 +31,27 @@ export const climberRoutes: FastifyPluginAsync = async (app) => {
       schema: { response: { 200: listClimbersResponse, ...guardedErrorResponses() } },
     },
     async (request) => listClimbers(app.db, orgIdOf(request)),
+  );
+
+  routes.get(
+    "/archived",
+    {
+      onRequest: app.requireAbility("delete", "Climber"),
+      schema: { response: { 200: listArchivedClimbersResponse, ...guardedErrorResponses() } },
+    },
+    async (request) => listArchivedClimbers(app.db, orgIdOf(request)),
+  );
+
+  routes.post(
+    "/:id/erase",
+    {
+      onRequest: app.requireAbility("delete", "Climber"),
+      schema: { params: climberParams, response: { 204: z.undefined(), ...guardedErrorResponses(400, 404) } },
+    },
+    async (request, reply) => {
+      await eraseClimber(app.db, actorOf(request), request.params.id);
+      return reply.status(204).send();
+    },
   );
 
   routes.put(

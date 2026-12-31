@@ -2,7 +2,7 @@ import type { AuditEventResponse } from "@repo/shared";
 import { toErrorCode, type AuditEventFilters } from "@repo/shared/client";
 import { useAuditEvents } from "../../api/auditEvents";
 import { Button } from "../../components/Button";
-import { formatDateTime, formatMonth, formatPersonName, formatSessionDate, formatTimeOfDay } from "../../lib/format";
+import { formatDateTime, formatFirstName, formatMonth, formatPersonName, formatSessionDate, formatTimeOfDay } from "../../lib/format";
 import { auditActionKey, type Translate, useMessages, weekdayKey } from "../../lib/messages";
 import { describeChanges } from "./describeChanges";
 import styles from "./ActivityTable.module.css";
@@ -19,7 +19,7 @@ const targetLines = (event: AuditEventResponse, t: Translate): string[] => [
   ...(event.group
     ? [
         t("groups.name", {
-          trainer: event.group.owner.name,
+          trainer: formatFirstName(event.group.owner.name),
           days: event.group.days.map((day) => t(weekdayKey(day))).join(", "),
           from: formatTimeOfDay(event.group.from),
           to: formatTimeOfDay(event.group.to),

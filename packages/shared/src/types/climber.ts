@@ -22,6 +22,19 @@ export const listClimbersResponse = z.object({
 });
 export type ListClimbersResponse = z.infer<typeof listClimbersResponse>;
 
+// Climbers whose account was removed but whose name and email are still stored.
+export const archivedClimberResponse = z.object({
+  id,
+  name: z.string(),
+  surname: z.string(),
+  email: z.string(),
+  archivedAt: z.iso.datetime(),
+});
+export type ArchivedClimberResponse = z.infer<typeof archivedClimberResponse>;
+
+export const listArchivedClimbersResponse = z.object({ items: z.array(archivedClimberResponse) });
+export type ListArchivedClimbersResponse = z.infer<typeof listArchivedClimbersResponse>;
+
 export const climberParams = z.object({ id });
 export type ClimberParams = z.infer<typeof climberParams>;
 

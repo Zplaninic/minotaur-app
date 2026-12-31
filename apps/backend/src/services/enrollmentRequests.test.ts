@@ -7,6 +7,7 @@ import {
   acceptEnrollmentChild,
   createEnrollmentRequest,
   deleteEnrollmentRequest,
+  deleteOldEnrollmentRequests,
   listEnrollmentRequests,
   rejectEnrollmentChild,
   reopenEnrollmentChild,
@@ -94,7 +95,7 @@ describe("createEnrollmentRequest", () => {
   });
 
   it("skips archived groups", async () => {
-    await archiveGroup(prisma, actor, await addGroup(null, null), new Date());
+    await archiveGroup(prisma, actor, await addGroup(null, null), new Date(), TODAY);
     const created = await createEnrollmentRequest(prisma, actor, body([{ name: "Jan", age: 5 }]));
     expect(created.children[0]?.groupId).toBeNull();
   });
@@ -153,7 +154,7 @@ describe("acceptEnrollmentChild", () => {
   it("answers NOT_FOUND for an archived group", async () => {
     const groupId = await addGroup(null, null);
     const request = await createEnrollmentRequest(prisma, actor, body([{ name: "Jan", age: 9 }]));
-    await archiveGroup(prisma, actor, groupId, new Date());
+    await archiveGroup(prisma, actor, groupId, new Date(), TODAY);
     await expect(
       acceptEnrollmentChild(
         prisma,
@@ -331,7 +332,7 @@ describe("review fixes", () => {
         { name: "Eva", age: 5 },
       ]),
     );
-    await archiveGroup(prisma, actor, archived, new Date());
+    await archiveGroup(prisma, actor, archived, new Date(), TODAY);
 
     const list = await listEnrollmentRequests(prisma, actor.orgId, { state: "open", page: 1, pageSize: 20 });
     expect(list.items[0]?.children.map((child) => child.groupId)).toEqual([kept, null]);
@@ -358,5 +359,50 @@ describe("review fixes", () => {
       id: request.children[0]?.id,
       name: "Jan",
     });
+  });
+});
+
+describe("deleteOldEnrollmentRequests", () => {
+  const daysFromNow = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+
+  it("deletes a handled request 90 days after its last change, with its children", async () => {
+    const request = await createEnrollmentRequest(prisma, actor, body([{ name: "Jan", age: 9 }]));
+    await rejectEnrollmentChild(prisma, actor, request.id, request.children[0]?.id ?? "");
+
+    expect(await deleteOldEnrollmentRequests(prisma, daysFromNow(89))).toBe(0);
+    expect(await deleteOldEnrollmentRequests(prisma, daysFromNow(91))).toBe(1);
+    expect(await prisma.enrollmentChild.count()).toBe(0);
+    const { items } = await listAuditEvents(prisma, actor.orgId, { action: "enrollment_request_deleted", limit: 10 });
+    expect(items).toMatchObject([{ actor: null }]);
+  });
+
+  it("keeps a request with a child still waiting", async () => {
+    const request = await createEnrollmentRequest(
+      prisma,
+      actor,
+      body([
+        { name: "Jan", age: 9 },
+        { name: "Eva", age: 7 },
+      ]),
+    );
+    await rejectEnrollmentChild(prisma, actor, request.id, request.children[0]?.id ?? "");
+    expect(await deleteOldEnrollmentRequests(prisma, daysFromNow(400))).toBe(0);
+  });
+
+  it("keeps the only contact of an adult member until the member has one", async () => {
+    const groupId = await addGroup(null, null);
+    const accept = async (name: string, age: number) => {
+      const request = await createEnrollmentRequest(prisma, actor, body([{ name, age }]));
+      const childId = request.children[0]?.id ?? "";
+      return (await acceptEnrollmentChild(prisma, actor, request.id, childId, { groupId }, TODAY)).children[0]?.memberId;
+    };
+    // The child's guardian has the contact, so only the adult's request stays.
+    await accept("Jan", 9);
+    const adultId = Number(await accept("Petra", 30));
+    expect(await deleteOldEnrollmentRequests(prisma, daysFromNow(91))).toBe(1);
+
+    await prisma.member.update({ where: { id: adultId }, data: { email: "petra@example.com" } });
+    expect(await deleteOldEnrollmentRequests(prisma, daysFromNow(91))).toBe(1);
+    expect(await prisma.member.count({ where: { id: adultId } })).toBe(1);
   });
 });

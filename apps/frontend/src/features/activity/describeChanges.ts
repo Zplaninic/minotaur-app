@@ -27,7 +27,7 @@ const formatValue = (field: string, value: AuditValue, t: Translate): string => 
     if (field === "percent" || field === "discountPercent") {
       return formatPercent(value / 100);
     }
-    return field === "price" ? formatMoney(value) : formatNumber(value);
+    return field === "price" || field === "paidAmount" ? formatMoney(value) : formatNumber(value);
   }
   if (field === "from" || field === "to") {
     return formatTimeOfDay(value);

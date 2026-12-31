@@ -7,7 +7,14 @@ import {
 } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import {
+  authHeaders,
+  type AuthHeaders,
+  createClubMember,
+  createLoginMember,
+  createOrg,
+  resetDb,
+} from "../../test/db.js";
 import { config } from "../config.js";
 import { buildServer } from "../server.js";
 import { systemActor } from "../services/audit.js";
@@ -26,7 +33,7 @@ const nextMonth = monthNumber === 12 ? `${year + 1}-01` : `${year}-${String(mont
 const firstOfThisMonth = `${thisMonth}-01`;
 
 let app: FastifyInstance;
-let trainer: { authorization: string };
+let trainer: AuthHeaders;
 let groupId: string;
 let childId: string;
 let orgId: string;

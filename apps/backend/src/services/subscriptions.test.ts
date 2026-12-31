@@ -2,14 +2,16 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createClubMember, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { prisma } from "../db/client.js";
 import {
+  addMonthMember,
   createMonthSessions,
   getGroupAttendance,
   markAttendance,
-  setMonthPaid,
-  setMonthSubscription,
+  removeMonthMember,
 } from "./attendance.js";
+import { setMonthSubscription } from "./memberMonths.js";
+import { setMemberMonthPaid, setMemberMonthWaived, setMonthPaid } from "./payments.js";
 import { systemActor, type Actor } from "./audit.js";
-import { addGroupMember, createGroup } from "./groups.js";
+import { addGroupMember, archiveGroup, createGroup, removeGroupMember } from "./groups.js";
 import { getMemberHistory } from "./memberHistory.js";
 import { archiveMember, listMembers } from "./members.js";
 import {
@@ -163,9 +165,13 @@ describe("payments", () => {
           { id: adults.id, name: "Adults 3x", members: 1, paid: 0, expected: 6000, collected: 0 },
           { id: expect.any(String), name: "Kids 2x", members: 2, paid: 1, expected: 9000, collected: 4500 },
         ],
+        paidMembers: [
+          { id: leo, name: "Test", surname: "Perić", subscription: { id: expect.any(String), name: "Kids 2x" }, paidAmount: 4500 },
+        ],
+        waivedMembers: [],
         unpaidMembers: [
-          { id: nora, name: "Test", surname: "Jurić", subscription: { id: expect.any(String), name: "Kids 2x" }, attendedSessions: 0 },
-          { id: mia, name: "Test", surname: "Novak", subscription: { id: adults.id, name: "Adults 3x" }, attendedSessions: 0 },
+          { id: nora, name: "Test", surname: "Jurić", subscription: { id: expect.any(String), name: "Kids 2x" }, attendedSessions: 0, owed: 4500, paidAmount: null },
+          { id: mia, name: "Test", surname: "Novak", subscription: { id: adults.id, name: "Adults 3x" }, attendedSessions: 0, owed: 6000, paidAmount: null },
         ],
       });
     });
@@ -204,14 +210,16 @@ describe("payments", () => {
             id: nora,
             name: "Test",
             surname: "Jurić",
-            months: [{ month: "2026-12", subscription: { id: expect.any(String), name: "Kids 2x" }, days: null, amount: 4500 }],
+            archived: false,
+            months: [{ month: "2026-12", subscription: { id: expect.any(String), name: "Kids 2x" }, days: null, amount: 4500, paidAmount: null }],
             total: 4500,
           },
           {
             id: leo,
             name: "Test",
             surname: "Perić",
-            months: [{ month: "2026-12", subscription: { id: expect.any(String), name: "Kids 2x" }, days: null, amount: 4500 }],
+            archived: false,
+            months: [{ month: "2026-12", subscription: { id: expect.any(String), name: "Kids 2x" }, days: null, amount: 4500, paidAmount: null }],
             total: 4500,
           },
         ],
@@ -219,10 +227,12 @@ describe("payments", () => {
       });
     });
 
-    it("leaves out paid months, the current month and archived members", async () => {
+    it("leaves out paid months and the current month, and keeps archived members", async () => {
       await pay(leo, "2026-12");
       await archiveMember(prisma, { orgId: actor.orgId, userId: Number(adminId) }, nora, new Date(), TODAY);
-      expect(await listOverduePayments(prisma, actor.orgId, TODAY)).toEqual({ items: [], total: 0 });
+      const overdue = await listOverduePayments(prisma, actor.orgId, TODAY);
+      expect(overdue).toMatchObject({ items: [{ id: nora, archived: true, months: [{ month: "2026-12" }] }], total: 4500 });
+      expect(await unpaidMemberIds(TODAY)).toEqual([]);
     });
 
     it("lists the current month once it has passed", async () => {
@@ -244,6 +254,216 @@ describe("payments", () => {
       expect(await unpaidMemberIds(TODAY)).toEqual([nora, leo]);
       await pay(leo, "2026-12");
       expect(await unpaidMemberIds(TODAY)).toEqual([nora]);
+    });
+  });
+
+  describe("a month the member is on no roster of", () => {
+    const historyMonths = async (memberId: string) =>
+      (await getMemberHistory(prisma, actor.orgId, memberId)).months.map((row) => row.month);
+
+    it("owes nothing after the member is removed from it, until they are back", async () => {
+      const target = { groupId, month: "2026-12", memberId: leo };
+      await removeMonthMember(prisma, actor, target);
+
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).toMatchObject({ members: 1, expected: 4500 });
+      expect(await unpaidMemberIds(TODAY)).toEqual([nora]);
+      expect(await historyMonths(leo)).toEqual(["2027-01"]);
+
+      await addMonthMember(prisma, actor, target, { joinGroup: false, today: TODAY });
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).toMatchObject({ members: 2, expected: 9000 });
+      expect(await unpaidMemberIds(TODAY)).toEqual([nora, leo]);
+    });
+
+    it("owes nothing after the member leaves the group or is archived", async () => {
+      await createMonthSessions(prisma, actor, groupId, "2027-02", TODAY);
+      await removeGroupMember(prisma, actor, groupId, leo, TODAY);
+      await archiveMember(prisma, actor, nora, new Date(), TODAY);
+
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2027-02")).toMatchObject({ members: 0, expected: 0 });
+      const overdue = await listOverduePayments(prisma, actor.orgId, "2027-03-01");
+      expect(overdue.items.map((item) => [item.id, item.months.map((entry) => entry.month)])).toEqual([
+        [nora, ["2026-12", "2027-01"]],
+        [leo, ["2026-12", "2027-01"]],
+      ]);
+    });
+
+    it("owes nothing for months after the one its group was archived in", async () => {
+      await createMonthSessions(prisma, actor, groupId, "2027-02", TODAY);
+      await archiveGroup(prisma, actor, groupId, new Date(), TODAY);
+
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2027-01")).toMatchObject({ members: 2 });
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2027-02")).toMatchObject({ members: 0, expected: 0 });
+    });
+
+    it("still counts as collected when it was paid", async () => {
+      await pay(leo, "2026-12");
+      await removeMonthMember(prisma, actor, { groupId, month: "2026-12", memberId: leo });
+
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).toMatchObject({ paid: 1, collected: 4500 });
+      expect(await historyMonths(leo)).toEqual(["2027-01", "2026-12"]);
+    });
+  });
+
+  describe("the amount paid", () => {
+    it("stays when the subscription changes to a cheaper one, also when marked paid again", async () => {
+      await pay(leo, "2026-12");
+      const cheaper = await createSubscription(prisma, actor, { ...kids2x, name: "Kids 1x", sessionsPerWeek: 1, price: 3000 });
+      await setMonthSubscription(prisma, actor, { groupId, month: "2026-12", memberId: leo }, cheaper.id);
+      await pay(leo, "2026-12");
+
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).toMatchObject({
+        paid: 1,
+        expected: 9000,
+        collected: 4500,
+      });
+      expect(await unpaidMemberIds(TODAY)).toEqual([nora]);
+    });
+
+    it("leaves the difference owed when it changes to a dearer one", async () => {
+      await pay(leo, "2026-12");
+      const dearer = await createSubscription(prisma, actor, { ...kids2x, name: "Kids 3x", sessionsPerWeek: 3, price: 6000 });
+      await setMonthSubscription(prisma, actor, { groupId, month: "2026-12", memberId: leo }, dearer.id);
+
+      const { unpaidMembers, collected } = await getSubscriptionSummary(prisma, actor.orgId, "2026-12");
+      expect(collected).toBe(4500);
+      expect(unpaidMembers.find((member) => member.id === leo)).toMatchObject({ owed: 1500, paidAmount: 4500 });
+    });
+
+    it("is gone when the month is marked unpaid", async () => {
+      await pay(leo, "2026-12");
+      await setMonthPaid(prisma, actor, { groupId, month: "2026-12", memberId: leo }, false);
+      expect((await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).collected).toBe(0);
+    });
+  });
+
+  describe("setMemberMonthPaid", () => {
+    it("settles a debt when both the group and the member are archived", async () => {
+      await archiveGroup(prisma, actor, groupId, new Date(), TODAY);
+      await archiveMember(prisma, actor, leo, new Date(), TODAY);
+      await setMemberMonthPaid(prisma, actor, { memberId: leo, month: "2026-12" }, true);
+
+      expect((await listOverduePayments(prisma, actor.orgId, TODAY)).items.map((item) => item.id)).toEqual([nora]);
+      expect(await prisma.auditEvent.count({ where: { action: "month_paid_set", memberId: Number(leo) } })).toBe(1);
+    });
+
+    it("undoes a payment when both the group and the member are archived", async () => {
+      await pay(leo, "2026-12");
+      await archiveGroup(prisma, actor, groupId, new Date(), TODAY);
+      await archiveMember(prisma, actor, leo, new Date(), TODAY);
+      await setMemberMonthPaid(prisma, actor, { memberId: leo, month: "2026-12" }, false);
+
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).toMatchObject({ collected: 0, paidMembers: [] });
+      expect((await listOverduePayments(prisma, actor.orgId, TODAY)).items.map((item) => item.id)).toEqual([nora, leo]);
+    });
+
+    it("lists no payment for a month that is waived after a part was paid", async () => {
+      await pay(leo, "2026-12");
+      const dearer = await createSubscription(prisma, actor, { ...kids2x, name: "Kids 3x", sessionsPerWeek: 3, price: 6000 });
+      await setMonthSubscription(prisma, actor, { groupId, month: "2026-12", memberId: leo }, dearer.id);
+      expect((await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).paidMembers).toEqual([]);
+      await setMemberMonthWaived(prisma, actor, { memberId: leo, month: "2026-12" }, { waived: true, reason: null });
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).toMatchObject({ collected: 4500, paidMembers: [] });
+    });
+
+    it("refuses a month without a subscription, and one the member is on no roster of", async () => {
+      await expect(
+        setMemberMonthPaid(prisma, actor, { memberId: mia, month: "2026-12" }, true),
+      ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+      await removeMonthMember(prisma, actor, { groupId, month: "2026-12", memberId: leo });
+      await expect(
+        setMemberMonthPaid(prisma, actor, { memberId: leo, month: "2026-12" }, true),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("setMemberMonthWaived", () => {
+    const december = () => ({ memberId: leo, month: "2026-12" });
+    const waive = (reason: string | null = null) =>
+      setMemberMonthWaived(prisma, actor, december(), { waived: true, reason });
+
+    it("leaves a waived month out of what is owed and collected, and lists it", async () => {
+      await waive("Injury");
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).toMatchObject({
+        members: 1,
+        expected: 4500,
+        collected: 0,
+        unpaidMembers: [{ id: nora }],
+        waivedMembers: [{ id: leo, reason: "Injury", subscription: { name: "Kids 2x" } }],
+      });
+      expect(await unpaidMemberIds(TODAY)).toEqual([nora]);
+    });
+
+    it("carries the subscription into later months, which are owed", async () => {
+      await setMemberMonthWaived(prisma, actor, { memberId: leo, month: "2027-01" }, { waived: true, reason: null });
+      await createMonthSessions(prisma, actor, groupId, "2027-02", TODAY);
+      const { members } = await getGroupAttendance(prisma, actor.orgId, groupId, "2027-02", {
+        withDiscounts: true,
+      });
+      expect(members.find((member) => member.id === leo)).toMatchObject({
+        subscription: { name: "Kids 2x" },
+        waived: false,
+      });
+    });
+
+    it("can be undone, which drops the reason, also when group and member are archived", async () => {
+      await archiveGroup(prisma, actor, groupId, new Date(), TODAY);
+      await archiveMember(prisma, actor, leo, new Date(), TODAY);
+      await waive("Injury");
+      await setMemberMonthWaived(prisma, actor, december(), { waived: false, reason: null });
+
+      expect((await listOverduePayments(prisma, actor.orgId, TODAY)).items.map((item) => item.id)).toEqual([nora, leo]);
+      const events = await prisma.auditEvent.findMany({ where: { action: "month_waived_set" }, orderBy: { id: "asc" } });
+      expect(events.map((event) => event.changes)).toEqual([
+        { waived: { from: false, to: true } },
+        { waived: { from: true, to: false } },
+      ]);
+    });
+
+    it("is never paid and waived at once, and keeps its subscription", async () => {
+      await pay(nora, "2026-12");
+      await expect(
+        setMemberMonthWaived(prisma, actor, { memberId: nora, month: "2026-12" }, { waived: true, reason: null }),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+
+      await waive("Injury");
+      await expect(
+        setMonthSubscription(prisma, actor, { groupId, ...december() }, null),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+
+      await pay(leo, "2026-12");
+      expect(await getSubscriptionSummary(prisma, actor.orgId, "2026-12")).toMatchObject({
+        collected: 9000,
+        waivedMembers: [],
+      });
+    });
+
+    it("looks paid to those who may not see payments, and unticking it changes nothing", async () => {
+      await waive("Injury");
+      const onSheet = async (withDiscounts: boolean) =>
+        (await getGroupAttendance(prisma, actor.orgId, groupId, "2026-12", { withDiscounts })).members.find(
+          (member) => member.id === leo,
+        );
+      expect(await onSheet(false)).toMatchObject({ paid: true, paidAmount: 4500, waived: null });
+      expect(await onSheet(true)).toMatchObject({ paid: false, paidAmount: null, waived: true });
+      const { months } = await getMemberHistory(prisma, actor.orgId, leo);
+      expect(months.at(-1)).toMatchObject({ paid: true, waived: null, waivedReason: null });
+
+      await setMonthPaid(prisma, actor, { groupId, ...december() }, false);
+      expect(await onSheet(true)).toMatchObject({ paid: false, waived: true });
+    });
+
+    it("refuses a month without a subscription", async () => {
+      await expect(
+        setMemberMonthWaived(prisma, actor, { memberId: mia, month: "2026-12" }, { waived: true, reason: null }),
+      ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    });
+
+    it("shows the reason in the history only to those who may see payments", async () => {
+      await waive("Injury");
+      const reasons = async (withDiscounts: boolean) =>
+        (await getMemberHistory(prisma, actor.orgId, leo, { withDiscounts })).months.map((row) => row.waivedReason);
+      expect(await reasons(true)).toEqual([null, "Injury"]);
+      expect(await reasons(false)).toEqual([null, null]);
     });
   });
 
@@ -317,11 +537,29 @@ describe("payments", () => {
       ]);
     });
 
-    it("stays paid when the member attends another day", async () => {
-      await pay(mia, "2026-12");
+    it("owes the days attended after paying, until they are paid too", async () => {
       await attend(mia, "2026-12-07");
+      await pay(mia, "2026-12");
+      await attend(mia, "2026-12-14");
 
-      expect(await miaOnSheet()).toMatchObject({ paid: true, subscription: { days: 1, amount: 800 } });
+      expect(await miaOnSheet()).toMatchObject({ paid: false, paidAmount: 800, subscription: { days: 2, amount: 1600 } });
+      expect(await dailySummary()).toMatchObject({ paid: 0, expected: 1600, collected: 800 });
+      expect(await listOverduePayments(prisma, actor.orgId, TODAY)).toMatchObject({
+        items: [{ id: mia, months: [{ amount: 800, paidAmount: 800 }] }],
+        total: 800,
+      });
+
+      await pay(mia, "2026-12");
+      expect(await miaOnSheet()).toMatchObject({ paid: true, paidAmount: 1600 });
+      expect(await listOverduePayments(prisma, actor.orgId, TODAY)).toEqual({ items: [], total: 0 });
+    });
+
+    it("keeps what was paid when the rest is waived", async () => {
+      await attend(mia, "2026-12-07");
+      await pay(mia, "2026-12");
+      await attend(mia, "2026-12-14");
+      await setMemberMonthWaived(prisma, actor, { memberId: mia, month: "2026-12" }, { waived: true, reason: null });
+
       expect(await dailySummary()).toMatchObject({ paid: 1, expected: 800, collected: 800 });
       expect(await listOverduePayments(prisma, actor.orgId, TODAY)).toEqual({ items: [], total: 0 });
     });

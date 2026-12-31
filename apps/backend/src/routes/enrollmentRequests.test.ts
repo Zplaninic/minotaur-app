@@ -1,12 +1,12 @@
 import { enrollmentRequestResponse, errorResponse, listEnrollmentRequestsResponse } from "@repo/shared";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authHeaders, createLoginMember, createOrg, resetDb } from "../../test/db.js";
+import { authHeaders, type AuthHeaders, createLoginMember, createOrg, resetDb } from "../../test/db.js";
 import { buildServer } from "../server.js";
 
 let app: FastifyInstance;
-let admin: { authorization: string };
-let trainer: { authorization: string };
+let admin: AuthHeaders;
+let trainer: AuthHeaders;
 let orgId: string;
 let groupId: string;
 

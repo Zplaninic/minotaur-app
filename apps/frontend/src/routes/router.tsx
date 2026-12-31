@@ -267,6 +267,13 @@ const settingsClimbersRoute = createRoute({
   component: lazyRouteComponent(() => import("./SettingsClimbersPage"), "SettingsClimbersPage"),
 });
 
+const settingsArchivedMembersRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "archived-members",
+  staticData: { title: "settings.archivedMembers" },
+  component: lazyRouteComponent(() => import("./SettingsArchivedMembersPage"), "SettingsArchivedMembersPage"),
+});
+
 const settingsActivityRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "activity",
@@ -305,7 +312,7 @@ const routeTree = rootRoute.addChildren([
     subscriptionsRoute,
     enrollmentsRoute,
     accountRoute,
-    settingsRoute.addChildren([settingsIndexRoute, settingsTeamRoute, settingsClimbersRoute, settingsSignupRoute, settingsGradeColorsRoute, settingsActivityRoute]),
+    settingsRoute.addChildren([settingsIndexRoute, settingsTeamRoute, settingsClimbersRoute, settingsArchivedMembersRoute, settingsSignupRoute, settingsGradeColorsRoute, settingsActivityRoute]),
   ]),
 ]);
 

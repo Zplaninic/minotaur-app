@@ -4,12 +4,17 @@ import {
   formatMonth as formatMonthIn,
   formatShortMonth as formatShortMonthIn,
   formatMoney as formatMoneyIn,
+  formatPersonName as formatPersonNameIn,
   formatSessionDate as formatSessionDateIn,
   formatTimeOfDay as formatTimeOfDayIn,
 } from "@repo/shared/client";
-import { currentLanguage } from "./i18n";
+import { currentLanguage, i18n } from "./i18n";
 
-export { formatPersonName } from "@repo/shared/client";
+// Someone whose personal data was erased has an empty name.
+export const formatFirstName = (name: string): string => (name === "" ? i18n.t("person.erased") : name);
+
+export const formatPersonName = (person: Parameters<typeof formatPersonNameIn>[0]): string =>
+  person.name === "" ? formatFirstName("") : formatPersonNameIn(person);
 
 export const formatCalendarDate = (isoDate: string): string => formatCalendarDateIn(isoDate, currentLanguage());
 

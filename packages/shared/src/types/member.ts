@@ -3,6 +3,7 @@ import { id, paginatedResponse, paginationQuery } from "./common.js";
 import { discountResponse } from "./discount.js";
 import { createGuardianBody, guardianResponse } from "./guardian.js";
 import { email, personName, phone } from "./person.js";
+import { totalCents } from "./subscription.js";
 import { memberUserResponse } from "./user.js";
 
 // Members younger than this need at least one guardian.
@@ -107,3 +108,19 @@ export type ListMembersQuery = z.infer<typeof listMembersQuery>;
 
 export const listMembersResponse = paginatedResponse(memberResponse);
 export type ListMembersResponse = z.infer<typeof listMembersResponse>;
+
+// An archived member whose personal data was not erased yet. For admins only.
+export const archivedMemberResponse = z.object({
+  id,
+  name: z.string(),
+  surname: z.string().nullable(),
+  archivedAt: z.iso.datetime(),
+  // What they still owe, and whether they can log in. Either one must be
+  // settled before their data can be erased.
+  owed: totalCents,
+  hasAccount: z.boolean(),
+});
+export type ArchivedMemberResponse = z.infer<typeof archivedMemberResponse>;
+
+export const listArchivedMembersResponse = z.object({ items: z.array(archivedMemberResponse) });
+export type ListArchivedMembersResponse = z.infer<typeof listArchivedMembersResponse>;

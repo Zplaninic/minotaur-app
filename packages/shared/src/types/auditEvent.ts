@@ -8,6 +8,7 @@ export const auditAction = z.enum([
   "member_created",
   "member_updated",
   "member_archived",
+  "member_erased",
   "member_role_changed",
   "member_new_set",
   "member_discount_set",
@@ -27,6 +28,7 @@ export const auditAction = z.enum([
   "month_member_removed",
   "month_subscription_set",
   "month_paid_set",
+  "month_waived_set",
   "month_comment_set",
   "subscription_created",
   "subscription_updated",
@@ -43,6 +45,7 @@ export const auditAction = z.enum([
   "user_member_linked",
   "user_member_unlinked",
   "user_archived",
+  "user_erased",
   "user_password_set",
   "org_join_code_reset",
 ]);
