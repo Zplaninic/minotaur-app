@@ -54,6 +54,11 @@ export const useAutosave = <T>(
 
   const dirty = !Object.is(value, savedValue);
 
+  // Back at the saved value, e.g. by undo, after a failed save: nothing is left to retry.
+  if (phase === "error" && !dirty) {
+    setPhase("idle");
+  }
+
   useEffect(() => {
     if (!dirty || paused) {
       return;
