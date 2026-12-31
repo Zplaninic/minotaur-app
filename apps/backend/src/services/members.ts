@@ -239,9 +239,6 @@ export const getMember = async (db: Db, orgId: number, memberId: string): Promis
   return toMemberResponse(member);
 };
 
-// Replaces the editable fields. A taken OIB is a unique constraint error,
-// answered as CONFLICT. Unlinked guardians are kept. A linked account takes
-// the changed name, surname and email (see syncUserFromMember).
 const editableSelect = {
   name: true,
   surname: true,
@@ -266,6 +263,9 @@ const editableFieldsOf = (member: Prisma.MemberGetPayload<{ select: typeof edita
   guardians: member.guardians.map(({ guardian }) => JSON.stringify(Object.values(toGuardianResponse(guardian)))).toSorted(),
 });
 
+// Replaces the editable fields. A taken OIB is a unique constraint error,
+// answered as CONFLICT. Unlinked guardians are kept. A linked account takes
+// the changed name, surname and email (see syncUserFromMember).
 export const updateMember = async (
   db: Db,
   actor: Actor,
